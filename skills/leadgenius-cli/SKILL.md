@@ -23,7 +23,8 @@ Operate the LeadGenius Pro B2B platform from the command line. This skill provid
 
 ## Credentials
 
-- Sign up: create a LeadGenius account at https://app.leadgenius.app.
+- Sign up: create a LeadGenius account at https://app.leadgenius.app. New accounts get 100 credits after the one-click setup.
+- The same LeadGenius account signs in to ContentGenius (https://app.cgenius.app).
 - Get your API key: in the LeadGenius app, open Settings → API, then create or copy your API key.
 
 | Variable | Status | Description |

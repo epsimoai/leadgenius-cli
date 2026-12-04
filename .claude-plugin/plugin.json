@@ -1,0 +1,12 @@
+{
+  "name": "leadgenius-cli",
+  "description": "Manage B2B leads, enrichment, AI scoring and sales automation on LeadGenius Pro with the lgp command line.",
+  "version": "2.0.15",
+  "author": {
+    "name": "Epsimo AI",
+    "url": "https://epsimoai.com"
+  },
+  "homepage": "https://app.leadgenius.app",
+  "repository": "https://github.com/epsimoai/leadgenius-cli",
+  "license": "MIT"
+}

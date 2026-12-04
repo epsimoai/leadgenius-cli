@@ -16,17 +16,61 @@ The `skills` CLI needs Node.js 22.20 or later. The skill itself runs the `lgp` c
 npm install -g leadgenius-cli
 ```
 
-Supported agent tools:
+### Claude Code
 
-| Agent tool | Command | Project path | Global path (with `-g`) |
-| --- | --- | --- | --- |
-| Claude Code | `npx skills add epsimoai/leadgenius-cli -a claude-code` | `.claude/skills/leadgenius-cli/` | `~/.claude/skills/leadgenius-cli/` |
-| OpenAI Codex CLI | `npx skills add epsimoai/leadgenius-cli -a codex` | `.agents/skills/leadgenius-cli/` | `~/.agents/skills/leadgenius-cli/` |
-| Cursor | `npx skills add epsimoai/leadgenius-cli -a cursor` | `.agents/skills/leadgenius-cli/` | `~/.cursor/skills/leadgenius-cli/` |
-| Kiro (IDE and CLI) | `npx skills add epsimoai/leadgenius-cli -a kiro-cli` | `.kiro/skills/leadgenius-cli/` | `~/.kiro/skills/leadgenius-cli/` |
-| Other tools | `npx skills add epsimoai/leadgenius-cli`, then pick the tool | per tool | per tool |
+Install it as a plugin from the [Epsimo AI marketplace](https://github.com/epsimoai/marketplace). In a Claude Code session:
 
-In the Kiro IDE you can also import the skill from GitHub with the URL `https://github.com/epsimoai/leadgenius-cli/tree/main/skills/leadgenius-cli`. See the [skills CLI agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) for other tools.
+```
+/plugin marketplace add epsimoai/marketplace
+/plugin install leadgenius-cli@epsimoai
+```
+
+From a terminal, the same steps are `claude plugin marketplace add epsimoai/marketplace` and `claude plugin install leadgenius-cli@epsimoai`. The plugin's skill runs as `/leadgenius-cli:leadgenius-cli`.
+
+Or install it as a personal skill in `~/.claude/skills/leadgenius-cli/` (drop `-g` for the project folder `.claude/skills/leadgenius-cli/`):
+
+```bash
+npx skills add epsimoai/leadgenius-cli -a claude-code -g
+```
+
+### Claude.ai and Claude Desktop
+
+Build a ZIP that contains the skill folder, not loose files:
+
+```bash
+git clone https://github.com/epsimoai/leadgenius-cli
+cd leadgenius-cli/skills && zip -r leadgenius-cli.zip leadgenius-cli
+```
+
+In Claude, open Customize > Skills and upload `leadgenius-cli.zip`. Skills need "Code execution and file creation" turned on in Settings > Capabilities. For the skill to call the LeadGenius API, also allow network egress (on Team and Enterprise plans, an owner controls the allowed domains).
+
+### Kiro
+
+```bash
+npx skills add epsimoai/leadgenius-cli -a kiro-cli
+```
+
+This installs into `.kiro/skills/leadgenius-cli/` (with `-g`, `~/.kiro/skills/leadgenius-cli/`). In the Kiro IDE you can instead open the Agent Steering & Skills panel, choose + > Import a skill > Import skill from a repository URL, and paste `https://github.com/epsimoai/leadgenius-cli/tree/main/skills/leadgenius-cli`.
+
+### Cursor
+
+```bash
+npx skills add epsimoai/leadgenius-cli -a cursor
+```
+
+This installs into `.agents/skills/leadgenius-cli/` (with `-g`, `~/.cursor/skills/leadgenius-cli/`). Invoke it with `/` in Agent chat.
+
+### OpenAI Codex
+
+```bash
+npx skills add epsimoai/leadgenius-cli -a codex
+```
+
+This installs into `.agents/skills/leadgenius-cli/` (with `-g`, `~/.agents/skills/leadgenius-cli/`). In Codex you can also ask `$skill-installer` to install `https://github.com/epsimoai/leadgenius-cli/tree/main/skills/leadgenius-cli`. Invoke it with `$leadgenius-cli` or `/skills`.
+
+### Any agent that supports Agent Skills
+
+Run `npx skills add epsimoai/leadgenius-cli` and pick your agent, or copy the `skills/leadgenius-cli/` folder into the agent's skills folder. See the [skills CLI agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) for supported agents and their paths.
 
 ### Credentials
 
