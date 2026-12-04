@@ -43,7 +43,7 @@
     "type": "git",
     "url": "git+https://github.com/epsimoai/leadgenius-cli.git"
   },
-  "homepage": "https://last.leadgenius.app",
+  "homepage": "https://app.leadgenius.app",
   "engines": {
     "node": ">=18.0.0"
   },

@@ -6,7 +6,7 @@ compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
   version: "2.0.15"
-  homepage: https://last.leadgenius.app
+  homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
 ---
@@ -23,7 +23,7 @@ Operate the LeadGenius Pro B2B platform from the command line. This skill provid
 
 ## Credentials
 
-- Sign up: create a LeadGenius account at https://last.leadgenius.app.
+- Sign up: create a LeadGenius account at https://app.leadgenius.app.
 - Get your API key: in the LeadGenius app, open Settings → API, then create or copy your API key.
 
 | Variable | Status | Description |
@@ -89,7 +89,7 @@ lgp fsd status <pipelineId>
 lgp fsd campaigns
 ```
 
-### Provision a new user for UI login at last.leadgenius.app
+### Provision a new user for UI login at app.leadgenius.app
 
 ```bash
 # Creates Cognito user + CompanyUser + optional API key

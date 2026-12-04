@@ -107,7 +107,7 @@ $('authTest').addEventListener('click', async () => {
 
 // Open app
 $('openApp').addEventListener('click', () => {
-  chrome.tabs.create({ url: 'https://last.leadgenius.app' });
+  chrome.tabs.create({ url: 'https://app.leadgenius.app' });
 });
 
 // Sign out

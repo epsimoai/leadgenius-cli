@@ -1,6 +1,6 @@
 # LeadGenius CLI
 
-The official command-line interface for [LeadGenius Pro](https://last.leadgenius.app) — B2B lead management, enrichment, AI scoring, and automation.
+The official command-line interface for [LeadGenius Pro](https://app.leadgenius.app) — B2B lead management, enrichment, AI scoring, and automation.
 
 This repository holds the `leadgenius-cli` agent skill (in [`skills/leadgenius-cli/`](skills/leadgenius-cli/SKILL.md)) and the source of the `leadgenius-cli` npm package that provides the `lgp` command. It is maintained by Epsimo AI.
 
@@ -32,17 +32,17 @@ In the Kiro IDE you can also import the skill from GitHub with the URL `https://
 
 | Variable | Status | Where to get it |
 | --- | --- | --- |
-| `LGP_API_KEY` | Required | In the [LeadGenius app](https://last.leadgenius.app), open Settings → API, then create or copy your API key |
+| `LGP_API_KEY` | Required | In the [LeadGenius app](https://app.leadgenius.app), open Settings → API, then create or copy your API key |
 | `LGP_URL` | Optional | Defaults to `https://api.leadgenius.app`; set it only to target another API base URL |
 | `LGP_ADMIN_KEY` | Optional | LeadGenius administrator key, needed only for `cognito` and `admin` commands |
 
-Create a LeadGenius account at https://last.leadgenius.app. Keep keys out of chats, prompts and commits.
+Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chats, prompts and commits.
 
 ### Sample prompt
 
 > List my LeadGenius clients, then show the 20 most recent leads for the first client.
 
-[LeadGenius homepage](https://last.leadgenius.app)
+[LeadGenius homepage](https://app.leadgenius.app)
 
 ## Features
 
@@ -400,7 +400,7 @@ The `dist/extension/` folder contains a Manifest V3 Chrome Extension with:
 - **Google OAuth sign-in** via Cognito hosted UI
 - **Email/password sign-in**
 - **API connection test**
-- **Quick link** to last.leadgenius.app
+- **Quick link** to app.leadgenius.app
 
 ### Setup
 
