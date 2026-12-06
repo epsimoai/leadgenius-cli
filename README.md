@@ -96,7 +96,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 - **Client picker** — dropdown selection instead of typing client IDs
 - **Smart search** — case-insensitive, auto-detects email/name/URL
 - **CSV import** — import leads from CSV files with auto-header mapping
-- **Session persistence** — credentials saved to `~/.leadgenius-cli/session.json`, auto-loaded on next run
+- **Session persistence** — values saved with `lgp config set` go to `~/.leadgenius-cli/session.json` (file mode 0600, folder 0700) and load on the next run. A key from `LGP_API_KEY` is never written to disk.
 - **EpsimoAI integration** — Cognito → EpsimoAI token exchange, cached for session
 - **Chrome Extension** — Google OAuth + email sign-in, API test from browser
 - **Cross-platform binaries** — macOS (Intel + Apple Silicon), Windows, Linux
@@ -116,10 +116,11 @@ npx leadgenius-cli --help
 ## Quick Start
 
 ```bash
-# First run — saves credentials for future sessions
-lgp --api-key lgp_your_key_here auth test
+# Make your API key available: set LGP_API_KEY in your shell profile or from
+# your secret manager, or save it once (hidden prompt):
+lgp config set api-key
 
-# From now on, just run:
+# Check the connection
 lgp auth test
 
 # Launch interactive TUI
@@ -137,29 +138,31 @@ lgp leads import --file leads.csv
 
 ## Authentication
 
-Set your API key via any of these methods (in priority order):
+The CLI looks for your API key in this order:
 
-1. **CLI flag:** `lgp --api-key lgp_xxx ...`
-2. **Environment variable:** `export LGP_API_KEY=lgp_xxx`
-3. **Saved session:** `lgp config set api-key lgp_xxx` (persists to `~/.leadgenius-cli/session.json`)
+1. **CLI flag:** `--api-key`. Kept for backward compatibility; the CLI warns when it is used, because the key ends up in shell history and the process list.
+2. **Environment variable:** `LGP_API_KEY`. Recommended. Set it in your shell profile or load it from a secret manager. It is never written to disk.
+3. **Saved session:** `lgp config set api-key` with no value asks for the key with hidden input (or reads it from stdin) and saves it to `~/.leadgenius-cli/session.json` with file mode 0600.
 
 ```bash
 # Verify connection
 lgp auth test
 
 # Manage saved credentials
-lgp config show       # view (tokens masked)
-lgp config set api-key lgp_xxx
+lgp config show       # shows the API key source; secrets masked
+lgp config set api-key    # hidden prompt
 lgp config reset      # clear all
 ```
+
+Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) ask for it with hidden input when `--password` is left out. Deletes (`users delete`, `org delete`, `org remove-user`, `tables delete`, `leads prune-blanks`, `generate schedule delete`, `admin backup delete/restore`, `admin pitr disable`) ask for confirmation, and need `--yes` when there is no terminal.
 
 ## Global Options
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-k, --api-key <key>` | `LGP_API_KEY` env / saved session | API key (lgp_ prefix) |
+| `-k, --api-key <key>` | `LGP_API_KEY` env / saved session | API key (lgp_ prefix). Prefer `LGP_API_KEY`. |
 | `-u, --url <url>` | `https://api.leadgenius.app` | API base URL |
-| `-a, --admin-key <key>` | `LGP_ADMIN_KEY` env | Admin key for admin commands |
+| `-a, --admin-key <key>` | `LGP_ADMIN_KEY` env / saved session | Admin key for admin commands. Prefer `LGP_ADMIN_KEY`. |
 | `-f, --format <fmt>` | smart | `json` for raw JSON output |
 
 ## Command Reference
@@ -229,10 +232,11 @@ lgp companies events radar
 ```bash
 lgp users list
 lgp users get <id>
-lgp users create -e user@example.com --role admin --group admin
+lgp users create -e user@example.com --role member --group user
 lgp users update <id> --role member
-lgp users delete <id>
-lgp users provision -e user@example.com -p "Pass123!" --company-id <id>
+lgp users delete <id>            # asks for confirmation (--yes to skip)
+lgp users provision -e user@example.com --company-id <id> --role member --group user \
+  --menu-access dashboard,enrich-leads --no-create-api-key   # asks for the password
 lgp users menu-config            # available menus per group
 ```
 
@@ -243,11 +247,11 @@ lgp org list                     # list companies
 lgp org get <id>
 lgp org create -n "Acme Corp"
 lgp org rename <id> -n "New Name"
-lgp org delete <id>
+lgp org delete <id>              # asks for confirmation (--yes to skip)
 lgp org users <companyId>
 lgp org add-user <companyId> -e user@example.com --role member
-lgp org update-user <userId> --role admin
-lgp org remove-user <userId>
+lgp org update-user <userId> --role member
+lgp org remove-user <userId>     # asks for confirmation (--yes to skip)
 ```
 
 ### cognito — User Pool (requires admin key)
@@ -255,22 +259,21 @@ lgp org remove-user <userId>
 ```bash
 lgp cognito list                 # list Cognito users
 lgp cognito get -e user@example.com
-lgp cognito create -e user@example.com -p "Pass123!"
+lgp cognito create -e user@example.com          # asks for the password
 lgp cognito enable -e user@example.com
 lgp cognito disable -e user@example.com
-lgp cognito set-password -e user@example.com -p "NewPass!"
-lgp cognito set-attributes -e user@example.com --attributes '{"custom:allowed_views":"role:companyAdmin|*"}'
+lgp cognito set-password -e user@example.com    # asks for the password
+lgp cognito set-attributes -e user@example.com --attributes '{"custom:allowed_views":"role:sales|focus"}'
 ```
 
 ### epsimo — EpsimoAI
 
 ```bash
-lgp epsimo activate -e user@example.com -p "pass"  # login mode
-lgp epsimo activate --cognito-token <jwt>           # exchange mode
-lgp epsimo info -t <token>       # profile & plan
-lgp epsimo credits -t <token>    # credit balance
-lgp epsimo purchase -t <token> -a 100
-lgp epsimo threads -t <token>    # thread usage
+lgp epsimo activate -e user@example.com   # asks for the password, saves the token
+lgp epsimo info                  # profile & plan
+lgp epsimo credits               # credit balance
+lgp epsimo purchase -a 100
+lgp epsimo threads               # thread usage
 ```
 
 In TUI mode, EpsimoAI authenticates automatically via Cognito → EpsimoAI token exchange.
@@ -282,7 +285,7 @@ lgp tables list <TableName>      # list records
 lgp tables get <TableName> <id>
 lgp tables create <TableName> -d '{"name":"test"}'
 lgp tables update <TableName> <id> -d '{"status":"active"}'
-lgp tables delete <TableName> <id>
+lgp tables delete <TableName> <id>   # asks for confirmation (--yes to skip)
 ```
 
 Supported tables: `Company`, `CompanyUser`, `ICP`, `ABMCampaign`, `TargetAccount`, `Agent`, `AgentSettings`, `SdrAiSettings`, `UrlSettings`, `Client`, `Maintenance`, `EnrichmentService`, and [many more](skills/leadgenius-cli/SKILL.md).
@@ -330,8 +333,9 @@ lgp shares reactivate <id> --days 30
 ### webhooks — Inbound Events
 
 ```bash
-lgp webhooks list --platform woodpecker
-lgp webhooks get <id>
+lgp webhooks list --platform woodpecker   # metadata only; --include-data for payloads
+lgp webhooks list --match-status unmatched
+lgp webhooks get <id>                     # full event, including the raw payload
 lgp webhooks reprocess <id>
 ```
 
@@ -383,10 +387,10 @@ lgp admin clients
 ### config — Session Management
 
 ```bash
-lgp config show                  # view saved session (tokens masked)
-lgp config set api-key lgp_xxx   # save a value
+lgp config show                  # view saved session (secrets masked) and the API key source
+lgp config set api-key           # save a secret (hidden prompt or stdin)
 lgp config set url https://api.leadgenius.app
-lgp config get api-key           # retrieve a value
+lgp config get api-key           # masked; add --reveal to print it
 lgp config reset                 # clear all saved data
 ```
 

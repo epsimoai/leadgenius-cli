@@ -47,7 +47,7 @@ export function formatEpsimo(action: string, res: ApiResponse): boolean {
     console.log(`
   🔑 Activated
   ───────────────────────────────
-  Token:      ${d.epsimoToken ? d.epsimoToken.slice(0, 20) + '...' : d.token ? d.token.slice(0, 20) + '...' : '—'}
+  Token:      ${d.epsimoToken || d.token ? 'saved to session (hidden)' : '—'}
   User:       ${d.email || '—'}
   User ID:    ${d.userId || '—'}
 `);

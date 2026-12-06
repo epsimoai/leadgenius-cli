@@ -22,6 +22,7 @@
     "build:extension": "esbuild src/extension/popup.ts src/extension/options.ts --bundle --outdir=dist/extension --format=esm --target=chrome100 && cp src/extension/manifest.json src/extension/*.html dist/extension/",
     "build:binary": "esbuild src/cli/index.ts --bundle --platform=node --format=cjs --outfile=dist/bundle/cli.cjs && pkg dist/bundle/cli.cjs --out-path dist/bin --targets node18-macos-x64,node18-macos-arm64,node18-win-x64,node18-linux-x64",
     "package": "npm run build:binary",
+    "test": "npm run build:cli && node --test test/*.test.mjs",
     "prepublishOnly": "npm run build",
     "clean": "rm -rf dist"
   },

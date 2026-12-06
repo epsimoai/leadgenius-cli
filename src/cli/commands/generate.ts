@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { confirmDestructive } from '../secrets.js';
 import { resolveClient } from '../client-picker.js';
 
 export function registerGenerateCommands(program: Command) {
@@ -86,7 +87,8 @@ export function registerGenerateCommands(program: Command) {
     formatOutput(await getClient().put(`/generate/schedules/${id}`, { status: 'active' }));
   });
 
-  schedule.command('delete <scheduleId>').description('Delete a schedule').action(async (id) => {
+  schedule.command('delete <scheduleId>').description('Delete a schedule (asks for confirmation unless --yes)').option('-y, --yes', 'Confirm the delete without prompting', false).action(async (id, options) => {
+    if (!await confirmDestructive(`Delete generation schedule ${id}`, options.yes)) return;
     formatOutput(await getClient().delete(`/generate/schedules/${id}`));
   });
 }

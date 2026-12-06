@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { confirmDestructive } from '../secrets.js';
 
 export function registerOrgCommands(program: Command) {
   const org = program.command('org').description('Organization management commands');
@@ -28,9 +29,14 @@ export function registerOrgCommands(program: Command) {
       formatOutput(await getClient().put('/companies/manage', { id, action: 'rename', name: options.name }));
     });
 
-  org.command('delete <id>').description('Delete company').action(async (id) => {
-    formatOutput(await getClient().delete(`/companies/manage?id=${id}`));
-  });
+  org
+    .command('delete <id>')
+    .description('Delete company (asks for confirmation unless --yes)')
+    .option('-y, --yes', 'Confirm the delete without prompting', false)
+    .action(async (id, options) => {
+      if (!await confirmDestructive(`Delete company ${id}`, options.yes)) return;
+      formatOutput(await getClient().delete(`/companies/manage?id=${id}`));
+    });
 
   org.command('users <companyId>').description('List company users').action(async (companyId) => {
     formatOutput(await getClient().get(`/companies/manage?id=${companyId}&users=true`));
@@ -62,7 +68,12 @@ export function registerOrgCommands(program: Command) {
       }));
     });
 
-  org.command('remove-user <userId>').description('Remove user from company').action(async (userId) => {
-    formatOutput(await getClient().put('/companies/manage', { action: 'remove-user', userId }));
-  });
+  org
+    .command('remove-user <userId>')
+    .description('Remove user from company (asks for confirmation unless --yes)')
+    .option('-y, --yes', 'Confirm the removal without prompting', false)
+    .action(async (userId, options) => {
+      if (!await confirmDestructive(`Remove user ${userId} from their company`, options.yes)) return;
+      formatOutput(await getClient().put('/companies/manage', { action: 'remove-user', userId }));
+    });
 }
