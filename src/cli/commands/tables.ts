@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { confirmDestructive } from '../secrets.js';
 
 export function registerTablesCommands(program: Command) {
   const tables = program.command('tables').description('Generic table CRUD commands');
@@ -55,8 +56,10 @@ export function registerTablesCommands(program: Command) {
 
   tables
     .command('delete <tableName> <id>')
-    .description('Delete a record')
-    .action(async (tableName, id) => {
+    .description('Delete a record (asks for confirmation unless --yes)')
+    .option('-y, --yes', 'Confirm the delete without prompting', false)
+    .action(async (tableName, id, options) => {
+      if (!await confirmDestructive(`Delete record ${id} from table ${tableName}`, options.yes)) return;
       const client = getClient();
       const response = await client.delete(`/tables/${tableName}/${id}`);
       formatOutput(response);

@@ -3,6 +3,7 @@ import { getClient, formatOutput } from '../index.js';
 import { resolveClient } from '../client-picker.js';
 import { smartSearch } from '../smart-search.js';
 import { readFileSync } from 'fs';
+import { confirmDestructive } from '../secrets.js';
 
 export function registerLeadsCommands(program: Command) {
   const leads = program.command('leads').description('Lead management commands');
@@ -158,13 +159,15 @@ export function registerLeadsCommands(program: Command) {
 
   leads
     .command('prune-blanks')
-    .description('Remove blank leads')
+    .description('Remove blank leads (run with --dry-run first; a real run asks for confirmation unless --yes)')
     .option('--client-id <id>', 'Client ID (prompts if omitted)')
     .option('--dry-run', 'Preview only', false)
+    .option('-y, --yes', 'Confirm the delete without prompting', false)
     .action(async (options) => {
       const client = getClient();
       const clientId = await resolveClient(client, options.clientId);
       if (!clientId) return;
+      if (!options.dryRun && !await confirmDestructive(`Delete blank leads in client ${clientId}`, options.yes)) return;
       formatOutput(await client.post('/leads/prune-blanks', { client_id: clientId, dryRun: options.dryRun }));
     });
 }

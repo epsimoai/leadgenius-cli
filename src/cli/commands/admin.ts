@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { confirmDestructive } from '../secrets.js';
 
 export function registerAdminCommands(program: Command) {
   const admin = program.command('admin').description('Administration commands (requires LGP_ADMIN_KEY)');
@@ -47,9 +48,11 @@ export function registerAdminCommands(program: Command) {
 
   backup
     .command('delete')
-    .description('Delete a backup')
+    .description('Delete a backup (asks for confirmation unless --yes)')
     .requiredOption('--arn <arn>', 'Backup ARN')
+    .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
+      if (!await confirmDestructive(`Delete backup ${options.arn}`, options.yes)) return;
       formatOutput(await getClient().delete(`/admin/backup/delete?arn=${encodeURIComponent(options.arn)}`));
     });
 
@@ -58,7 +61,9 @@ export function registerAdminCommands(program: Command) {
     .description('Restore from backup')
     .requiredOption('--arn <arn>', 'Backup ARN')
     .requiredOption('--target-table <name>', 'Target table name')
+    .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
+      if (!await confirmDestructive(`Restore backup ${options.arn} into table ${options.targetTable}`, options.yes)) return;
       formatOutput(await getClient().post('/admin/backup/restore', { arn: options.arn, targetTableName: options.targetTable }));
     });
 
@@ -84,9 +89,11 @@ export function registerAdminCommands(program: Command) {
 
   pitr
     .command('disable')
-    .description('Disable PITR')
+    .description('Disable PITR (asks for confirmation unless --yes)')
     .requiredOption('--table <name>', 'Table name')
+    .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
+      if (!await confirmDestructive(`Disable point-in-time recovery on table ${options.table}`, options.yes)) return;
       formatOutput(await getClient().post('/admin/backup/pitr-disable', { tableName: options.table }));
     });
 

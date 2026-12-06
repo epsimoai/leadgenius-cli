@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { confirmDestructive, readSecret, warnSecretOnCommandLine } from '../secrets.js';
 
 export function registerUsersCommands(program: Command) {
   const users = program.command('users').description('User management commands');
@@ -65,15 +66,20 @@ export function registerUsersCommands(program: Command) {
       formatOutput(await getClient().put(`/users/${id}`, body));
     });
 
-  users.command('delete <id>').description('Remove user').action(async (id) => {
-    formatOutput(await getClient().delete(`/users/${id}`));
-  });
+  users
+    .command('delete <id>')
+    .description('Remove user (asks for confirmation unless --yes)')
+    .option('-y, --yes', 'Confirm the delete without prompting', false)
+    .action(async (id, options) => {
+      if (!await confirmDestructive(`Delete user ${id}`, options.yes)) return;
+      formatOutput(await getClient().delete(`/users/${id}`));
+    });
 
   users
     .command('provision')
     .description('Full provisioning: Cognito + Company + CompanyUser + API key')
     .requiredOption('-e, --email <email>', 'User email')
-    .requiredOption('-p, --password <pwd>', 'Password (min 8 chars)')
+    .option('-p, --password <pwd>', 'Password (min 8 chars). Omit it: the CLI then reads it from a hidden prompt or stdin')
     .option('-n, --name <name>', 'Display name')
     .option('--company-name <name>', 'New company name')
     .option('--company-id <id>', 'Existing company ID to join')
@@ -87,7 +93,11 @@ export function registerUsersCommands(program: Command) {
     .option('--no-create-api-key', 'Skip API key generation')
     .option('--api-key-name <name>', 'API key display name')
     .action(async (options) => {
-      const body: any = { email: options.email, password: options.password, createApiKey: options.createApiKey };
+      let password: string = options.password;
+      if (password) warnSecretOnCommandLine('--password', 'Omit --password to type it in a hidden prompt.');
+      else password = await readSecret(`Password for ${options.email} (min 8 chars):`);
+      if (!password) { console.error('Error: a password is required.'); process.exitCode = 1; return; }
+      const body: any = { email: options.email, password, createApiKey: options.createApiKey };
       if (options.name) body.name = options.name;
       if (options.companyName) body.companyName = options.companyName;
       if (options.companyId) body.company_id = options.companyId;

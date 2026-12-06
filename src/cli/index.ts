@@ -2,7 +2,8 @@
 import { Command } from 'commander';
 import dotenv from 'dotenv';
 import { ApiClient } from '../core/api.js';
-import { loadSession, saveSession, clearSession, sessionSummary, sessionPath } from './session.js';
+import { loadSession, saveSession } from './session.js';
+import { resolveCredential, warnSecretOnCommandLine } from './secrets.js';
 
 dotenv.config();
 
@@ -15,23 +16,39 @@ program
   .version('2.0.7');
 
 program
-  .option('-k, --api-key <key>', 'API key with lgp_ prefix', process.env.LGP_API_KEY || session.apiKey)
+  .option('-k, --api-key <key>', 'API key (prefer the LGP_API_KEY environment variable; a key passed here is visible in shell history)')
   .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || session.baseUrl || 'https://api.leadgenius.app')
-  .option('-a, --admin-key <key>', 'Admin key for admin commands', process.env.LGP_ADMIN_KEY || session.adminKey)
+  .option('-a, --admin-key <key>', 'Admin key for admin commands (prefer the LGP_ADMIN_KEY environment variable)')
   .option('-f, --format <format>', 'Output format: json or table', 'json');
+
+let warnedFlagSecret = false;
 
 export function getClient(): ApiClient {
   const opts = program.opts();
-  if (!opts.apiKey) {
-    console.error('Error: API key is required. Use --api-key, LGP_API_KEY, or `lgp config set api-key <key>`.');
+  // Precedence: --api-key flag, then LGP_API_KEY, then the saved session.
+  const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
+  const adminKey = resolveCredential(opts.adminKey, process.env.LGP_ADMIN_KEY, session.adminKey);
+  if (!apiKey.value) {
+    console.error('Error: API key is required. Set the LGP_API_KEY environment variable, or run `lgp config set api-key` (it prompts for the key).');
     process.exit(1);
   }
-  // Save successful connection info to session
-  saveSession({ apiKey: opts.apiKey, baseUrl: opts.url, adminKey: opts.adminKey });
+  // Save connection info to the session. Keys from the environment are never
+  // written to disk; a key passed with a flag is saved for backward compatibility.
+  const updates: Record<string, string | undefined> = { baseUrl: opts.url };
+  if (apiKey.source === 'flag') {
+    if (!warnedFlagSecret) warnSecretOnCommandLine('--api-key', 'Set LGP_API_KEY in your environment instead.');
+    updates.apiKey = apiKey.value;
+  }
+  if (adminKey.source === 'flag') {
+    if (!warnedFlagSecret) warnSecretOnCommandLine('--admin-key', 'Set LGP_ADMIN_KEY in your environment instead.');
+    updates.adminKey = adminKey.value;
+  }
+  if (apiKey.source === 'flag' || adminKey.source === 'flag') warnedFlagSecret = true;
+  saveSession(updates);
   return new ApiClient({
-    apiKey: opts.apiKey,
+    apiKey: apiKey.value,
     baseUrl: opts.url,
-    adminKey: opts.adminKey
+    adminKey: adminKey.value
   });
 }
 

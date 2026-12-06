@@ -1,5 +1,16 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { readSecret, warnSecretOnCommandLine } from '../secrets.js';
+
+async function passwordFrom(flagValue: string | undefined, prompt: string): Promise<string | null> {
+  if (flagValue) {
+    warnSecretOnCommandLine('--password', 'Omit --password to type it in a hidden prompt.');
+    return flagValue;
+  }
+  const value = await readSecret(prompt);
+  if (!value) { console.error('Error: a password is required.'); process.exitCode = 1; return null; }
+  return value;
+}
 
 export function registerCognitoCommands(program: Command) {
   const cognito = program.command('cognito').description('Cognito user pool commands');
@@ -24,10 +35,12 @@ export function registerCognitoCommands(program: Command) {
     .command('create')
     .description('Create Cognito user with permanent password')
     .requiredOption('-e, --email <email>', 'User email')
-    .requiredOption('-p, --password <pwd>', 'Password (min 8 chars)')
+    .option('-p, --password <pwd>', 'Password (min 8 chars). Omit it: the CLI then reads it from a hidden prompt or stdin')
     .option('-n, --name <name>', 'Display name')
     .action(async (options) => {
-      const body: any = { email: options.email, password: options.password };
+      const password = await passwordFrom(options.password, `Password for ${options.email} (min 8 chars):`);
+      if (!password) return;
+      const body: any = { email: options.email, password };
       if (options.name) body.name = options.name;
       formatOutput(await getClient().post('/users/cognito', body));
     });
@@ -52,9 +65,11 @@ export function registerCognitoCommands(program: Command) {
     .command('set-password')
     .description('Set a new password for a Cognito user')
     .requiredOption('-e, --email <email>', 'User email')
-    .requiredOption('-p, --password <pwd>', 'New password')
+    .option('-p, --password <pwd>', 'New password. Omit it: the CLI then reads it from a hidden prompt or stdin')
     .action(async (options) => {
-      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'set-password', password: options.password }));
+      const password = await passwordFrom(options.password, `New password for ${options.email}:`);
+      if (!password) return;
+      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'set-password', password }));
     });
 
   cognito

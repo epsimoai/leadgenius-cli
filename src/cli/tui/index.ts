@@ -5,17 +5,26 @@ import { fsdMenu, companiesMenu, webhooksMenu, tablesMenu } from './menus-data.j
 import { usersMenu, orgMenu, cognitoMenu, epsimoMenu } from './menus-users.js';
 import { adminMenu, generateMenu, campaignsMenu, clientsMenu, sharesMenu, maintenanceMenu, pipelineMenu, accountAnalysisMenu } from './menus-extra.js';
 import { loadSession, saveSession, clearSession, sessionSummary, sessionPath } from '../session.js';
+import { isSecretKey } from '../secrets.js';
 
 async function setup(): Promise<boolean> {
   const session = loadSession();
-  const apiKey = process.env.LGP_API_KEY || session.apiKey || await input({ message: 'API Key (lgp_...):', validate: v => v.startsWith('lgp_') || 'Must start with lgp_' });
+  // Precedence: LGP_API_KEY, then the saved session, then a hidden prompt.
+  const envApiKey = process.env.LGP_API_KEY;
+  const envAdminKey = process.env.LGP_ADMIN_KEY;
+  const apiKey = envApiKey || session.apiKey || await password({ message: 'API Key (lgp_...):', mask: '*', validate: v => v.startsWith('lgp_') || 'Must start with lgp_' });
   const baseUrl = process.env.LGP_URL || session.baseUrl || await input({ message: 'Base URL:', default: 'https://api.leadgenius.app' });
-  const adminKey = process.env.LGP_ADMIN_KEY || session.adminKey || '';
+  const adminKey = envAdminKey || session.adminKey || '';
   try {
     const client = getOrCreateClient(apiKey, baseUrl, adminKey || undefined);
     const res = await client.get('/auth/test');
     if (res.success) {
-      saveSession({ apiKey, baseUrl, adminKey: adminKey || undefined, companyId: res.data?.companyId, owner: res.data?.owner });
+      // Keys that come from the environment are not written to disk.
+      saveSession({
+        ...(envApiKey ? {} : { apiKey }),
+        ...(envAdminKey ? {} : { adminKey: adminKey || undefined }),
+        baseUrl, companyId: res.data?.companyId, owner: res.data?.owner,
+      });
       console.log(`\n✓ Connected as ${res.data?.owner} (company: ${res.data?.companyId})\n`);
       return true;
     }
@@ -43,7 +52,7 @@ async function configMenu() {
       console.log();
     } else if (action === 'set') {
       const key = await inp({ message: 'Key (e.g. apiKey, baseUrl, epsimoToken):' });
-      const val = await inp({ message: 'Value:' });
+      const val = isSecretKey(key) ? await password({ message: 'Value:', mask: '*' }) : await inp({ message: 'Value:' });
       saveSession({ [key]: val });
       console.log(`\n  \x1b[32m✓\x1b[0m Saved ${key}\n`);
     } else if (action === 'reset') {
