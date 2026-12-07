@@ -30,7 +30,12 @@ program
 
 let warnedFlagSecret = false;
 
-export function getClient(options: { epsimoToken?: string } = {}): ApiClient {
+/**
+ * Client for /api/automation. The admin key (X-Admin-Key) is sent only when the
+ * command asks for it with { admin: true } (cognito, users provision): with it the
+ * server skips the API key's permission checks and rate limits.
+ */
+export function getClient(options: { epsimoToken?: string; admin?: boolean } = {}): ApiClient {
   const opts = program.opts();
   // Precedence: --api-key flag, then LGP_API_KEY, then the saved session.
   const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
@@ -55,7 +60,7 @@ export function getClient(options: { epsimoToken?: string } = {}): ApiClient {
   return new ApiClient({
     apiKey: apiKey.value,
     baseUrl: opts.url,
-    adminKey: adminKey.value,
+    adminKey: options.admin ? adminKey.value : undefined,
     epsimoToken: options.epsimoToken,
   });
 }

@@ -489,3 +489,15 @@ test('a saved api.leadgenius.app base URL is moved to app.leadgenius.app', async
   assert.match(help, /https:\/\/app\.leadgenius\.app/);
   assert.doesNotMatch(help, /api\.leadgenius\.app/);
 });
+
+test('the admin key is sent only by commands that need it', async () => {
+  const env = { ...KEY, LGP_ADMIN_KEY: 'admin_test_key' };
+  let r = await runWith(['auth', 'test'], { env });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).adminKey, undefined);
+  r = await runWith(['leads', 'list', '-c', 'cl1'], { env });
+  assert.equal(requests.at(-1).adminKey, undefined);
+  r = await runWith(['cognito', 'list'], { env });
+  assert.equal(requests.at(-1).url, '/api/automation/users/cognito?limit=20');
+  assert.equal(requests.at(-1).adminKey, 'admin_test_key');
+});

@@ -1,4 +1,4 @@
-import { getTuiClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
+import { getTuiClient, getTuiAdminClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
 import { pickClient } from '../client-picker.js';
 import { NOT_AVAILABLE_MESSAGE } from '../utils.js';
 import { getSessionValue } from '../session.js';
@@ -30,7 +30,7 @@ export async function adminMenu() {
       backChoice(),
     ]);
     if (action === BACK) return;
-    const c = getTuiClient();
+    const c = getTuiAdminClient();
     try {
       if (action === 'tables') { printJson(await c.get('/backups/tables', ADMIN)); }
       else if (action === 'backup-create') {

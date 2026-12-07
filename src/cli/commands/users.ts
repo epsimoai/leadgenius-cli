@@ -108,7 +108,8 @@ export function registerUsersCommands(program: Command) {
       if (options.clientAccessMode) body.clientAccessMode = options.clientAccessMode;
       if (options.allowedClientIds) body.allowedClientIds = options.allowedClientIds.split(',');
       if (options.apiKeyName) body.apiKeyName = options.apiKeyName;
-      formatOutput(await getClient().post('/users/provision', body));
+      // The admin key, when set, lets provisioning mark the email as verified.
+      formatOutput(await getClient({ admin: true }).post('/users/provision', body));
     });
 
   users.command('menu-config').description('Get menu keys and group defaults').action(async () => {

@@ -20,7 +20,7 @@ export function registerCognitoCommands(program: Command) {
     .description('List Cognito users (requires admin key)')
     .option('-l, --limit <n>', 'Maximum users (max 60)', '20')
     .action(async (options) => {
-      formatOutput(await getClient().get(`/users/cognito?limit=${options.limit}`));
+      formatOutput(await getClient({ admin: true }).get(`/users/cognito?limit=${options.limit}`));
     });
 
   cognito
@@ -28,7 +28,7 @@ export function registerCognitoCommands(program: Command) {
     .description('Get Cognito user by email')
     .requiredOption('-e, --email <email>', 'User email')
     .action(async (options) => {
-      formatOutput(await getClient().get(`/users/cognito?email=${encodeURIComponent(options.email)}`));
+      formatOutput(await getClient({ admin: true }).get(`/users/cognito?email=${encodeURIComponent(options.email)}`));
     });
 
   cognito
@@ -42,7 +42,7 @@ export function registerCognitoCommands(program: Command) {
       if (!password) return;
       const body: any = { email: options.email, password };
       if (options.name) body.name = options.name;
-      formatOutput(await getClient().post('/users/cognito', body));
+      formatOutput(await getClient({ admin: true }).post('/users/cognito', body));
     });
 
   cognito
@@ -50,7 +50,7 @@ export function registerCognitoCommands(program: Command) {
     .description('Enable a Cognito user')
     .requiredOption('-e, --email <email>', 'User email')
     .action(async (options) => {
-      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'enable' }));
+      formatOutput(await getClient({ admin: true }).put('/users/cognito', { email: options.email, action: 'enable' }));
     });
 
   cognito
@@ -58,7 +58,7 @@ export function registerCognitoCommands(program: Command) {
     .description('Disable a Cognito user')
     .requiredOption('-e, --email <email>', 'User email')
     .action(async (options) => {
-      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'disable' }));
+      formatOutput(await getClient({ admin: true }).put('/users/cognito', { email: options.email, action: 'disable' }));
     });
 
   cognito
@@ -69,7 +69,7 @@ export function registerCognitoCommands(program: Command) {
     .action(async (options) => {
       const password = await passwordFrom(options.password, `New password for ${options.email}:`);
       if (!password) return;
-      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'set-password', password }));
+      formatOutput(await getClient({ admin: true }).put('/users/cognito', { email: options.email, action: 'set-password', password }));
     });
 
   cognito
@@ -80,6 +80,6 @@ export function registerCognitoCommands(program: Command) {
     .action(async (options) => {
       let attributes: any;
       try { attributes = JSON.parse(options.attributes); } catch { console.error('Error: Invalid JSON for --attributes.'); process.exitCode = 1; return; }
-      formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'set-attributes', attributes }));
+      formatOutput(await getClient({ admin: true }).put('/users/cognito', { email: options.email, action: 'set-attributes', attributes }));
     });
 }

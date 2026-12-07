@@ -1,4 +1,4 @@
-import { getTuiClient, menuSelect, menuInput, menuPassword, menuConfirm, printJson, pause, BACK, backChoice, cognitoAuth, epsimoExchange } from './engine.js';
+import { getTuiClient, getTuiAdminClient, menuSelect, menuInput, menuPassword, menuConfirm, printJson, pause, BACK, backChoice, cognitoAuth, epsimoExchange } from './engine.js';
 import { formatEpsimo as fmtEpsimo } from '../epsimo-fmt.js';
 import { saveSession, getSessionValue } from '../session.js';
 
@@ -46,7 +46,7 @@ export async function usersMenu() {
         const body: any = { email, password: pwd, createApiKey: await menuConfirm('Create API key?', true) };
         if (name) body.name = name;
         if (companyId) body.company_id = companyId; else if (companyName) body.companyName = companyName;
-        printJson(await c.post('/users/provision', body));
+        printJson(await getTuiAdminClient().post('/users/provision', body));
       } else if (action === 'menu-config') { printJson(await c.get('/users/menu-config')); }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
@@ -106,7 +106,7 @@ export async function cognitoMenu() {
       backChoice(),
     ]);
     if (action === BACK) return;
-    const c = getTuiClient();
+    const c = getTuiAdminClient();
     try {
       if (action === 'list') { printJson(await c.get(`/users/cognito?limit=${await menuInput('Limit:', '20')}`)); }
       else if (action === 'get') { printJson(await c.get(`/users/cognito?email=${encodeURIComponent(await menuInput('Email:'))}`)); }
