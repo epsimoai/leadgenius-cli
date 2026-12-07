@@ -490,6 +490,31 @@ test('a saved api.leadgenius.app base URL is moved to app.leadgenius.app', async
   assert.doesNotMatch(help, /api\.leadgenius\.app/);
 });
 
+test('LGP_URL and the default URL are not written to the session; --url is', async () => {
+  const home = freshHome();
+  // run() sets LGP_URL to the test server
+  let r = await run(['auth', 'test'], { home, env: { LGP_API_KEY: 'lgp_test_key' } });
+  assert.equal(r.code, 0, r.stderr);
+  const saved = existsSync(sessionFile(home)) ? JSON.parse(readFileSync(sessionFile(home), 'utf-8')) : {};
+  assert.equal(saved.baseUrl, undefined, 'LGP_URL must not be persisted');
+
+  // Without LGP_URL, a later run targets the default host again
+  const cleanEnv = { ...process.env };
+  for (const k of Object.keys(cleanEnv)) if (k.startsWith('LGP_')) delete cleanEnv[k];
+  const help = await new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, '--help'], { cwd: home, env: { ...cleanEnv, HOME: home, USERPROFILE: home, APPDATA: home } });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.on('close', () => resolve(out));
+  });
+  assert.match(help, /default:\s+"https:\/\/app\.leadgenius\.app"/);
+
+  // An explicit --url is saved, as before
+  r = await run(['--url', baseUrl, 'auth', 'test'], { home, env: { LGP_API_KEY: 'lgp_test_key', LGP_URL: '' } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(JSON.parse(readFileSync(sessionFile(home), 'utf-8')).baseUrl, baseUrl);
+});
+
 test('the admin key is sent only by commands that need it', async () => {
   const env = { ...KEY, LGP_ADMIN_KEY: 'admin_test_key' };
   let r = await runWith(['auth', 'test'], { env });

@@ -44,9 +44,12 @@ export function getClient(options: { epsimoToken?: string; admin?: boolean } = {
     console.error('Error: API key is required. Set the LGP_API_KEY environment variable, or run `lgp config set api-key` (it prompts for the key).');
     process.exit(1);
   }
-  // Save connection info to the session. Keys from the environment are never
-  // written to disk; a key passed with a flag is saved for backward compatibility.
-  const updates: Record<string, string | undefined> = { baseUrl: opts.url };
+  // Save connection info to the session. Values from the environment (LGP_URL,
+  // LGP_API_KEY, LGP_ADMIN_KEY) and the built-in default URL are never written to
+  // disk: a later run without LGP_URL must not keep using it. Values passed with a
+  // flag (--url, --api-key, --admin-key) are saved for backward compatibility.
+  const updates: Record<string, string | undefined> = {};
+  if (program.getOptionValueSource('url') === 'cli') updates.baseUrl = opts.url;
   if (apiKey.source === 'flag') {
     if (!warnedFlagSecret) warnSecretOnCommandLine('--api-key', 'Set LGP_API_KEY in your environment instead.');
     updates.apiKey = apiKey.value;
@@ -56,7 +59,7 @@ export function getClient(options: { epsimoToken?: string; admin?: boolean } = {
     updates.adminKey = adminKey.value;
   }
   if (apiKey.source === 'flag' || adminKey.source === 'flag') warnedFlagSecret = true;
-  saveSession(updates);
+  if (Object.keys(updates).length > 0) saveSession(updates);
   return new ApiClient({
     apiKey: apiKey.value,
     baseUrl: opts.url,

@@ -16,17 +16,19 @@ async function setup(): Promise<boolean> {
   const apiKey = envApiKey || session.apiKey || await password({ message: 'API Key (lgp_...):', mask: '*', validate: v => v.startsWith('lgp_') || 'Must start with lgp_' });
   // A saved api.leadgenius.app (retired host) is moved to app.leadgenius.app.
   const savedUrl = session.baseUrl?.replace(/\/$/, '') === RETIRED_BASE_URL ? DEFAULT_BASE_URL : session.baseUrl;
+  const promptUrl = !process.env.LGP_URL && !savedUrl;
   const baseUrl = process.env.LGP_URL || savedUrl || await input({ message: 'Base URL:', default: DEFAULT_BASE_URL });
   const adminKey = envAdminKey || session.adminKey || '';
   try {
     const client = getOrCreateClient(apiKey, baseUrl, adminKey || undefined);
     const res = await client.get('/auth/test');
     if (res.success) {
-      // Keys that come from the environment are not written to disk.
+      // Values that come from the environment (keys, LGP_URL) are not written to disk.
       saveSession({
         ...(envApiKey ? {} : { apiKey }),
         ...(envAdminKey ? {} : { adminKey: adminKey || undefined }),
-        baseUrl, companyId: res.data?.companyId, owner: res.data?.owner,
+        ...(promptUrl ? { baseUrl } : {}),
+        companyId: res.data?.companyId, owner: res.data?.owner,
       });
       console.log(`\n✓ Connected as ${res.data?.owner} (company: ${res.data?.companyId})\n`);
       return true;
