@@ -1,29 +1,41 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import dotenv from 'dotenv';
-import { ApiClient } from '../core/api.js';
+import { ApiClient, DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../core/api.js';
 import { loadSession, saveSession } from './session.js';
 import { resolveCredential, warnSecretOnCommandLine } from './secrets.js';
+import { packageVersion } from './utils.js';
 
 dotenv.config();
 
 const session = loadSession();
 const program = new Command();
 
+/** Saved base URL, with the retired api.leadgenius.app host moved to app.leadgenius.app. */
+function savedBaseUrl(): string | undefined {
+  const saved = session.baseUrl?.replace(/\/$/, '');
+  return saved === RETIRED_BASE_URL ? DEFAULT_BASE_URL : session.baseUrl;
+}
+
 program
   .name('lgp')
   .description('LeadGenius Pro Automation CLI')
-  .version('2.0.7');
+  .version(packageVersion());
 
 program
   .option('-k, --api-key <key>', 'API key (prefer the LGP_API_KEY environment variable; a key passed here is visible in shell history)')
-  .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || session.baseUrl || 'https://api.leadgenius.app')
+  .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || savedBaseUrl() || DEFAULT_BASE_URL)
   .option('-a, --admin-key <key>', 'Admin key for admin commands (prefer the LGP_ADMIN_KEY environment variable)')
   .option('-f, --format <format>', 'Output format: json or table', 'json');
 
 let warnedFlagSecret = false;
 
-export function getClient(): ApiClient {
+/**
+ * Client for /api/automation. The admin key (X-Admin-Key) is sent only when the
+ * command asks for it with { admin: true } (cognito, users provision): with it the
+ * server skips the API key's permission checks and rate limits.
+ */
+export function getClient(options: { epsimoToken?: string; admin?: boolean } = {}): ApiClient {
   const opts = program.opts();
   // Precedence: --api-key flag, then LGP_API_KEY, then the saved session.
   const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
@@ -48,14 +60,42 @@ export function getClient(): ApiClient {
   return new ApiClient({
     apiKey: apiKey.value,
     baseUrl: opts.url,
-    adminKey: adminKey.value
+    adminKey: options.admin ? adminKey.value : undefined,
+    epsimoToken: options.epsimoToken,
   });
+}
+
+/**
+ * Client for the admin routes under /api/admin, which authenticate with the
+ * X-Admin-Key header only. Exits with an error when no admin key is set.
+ */
+export function getAdminClient(): ApiClient {
+  const opts = program.opts();
+  const adminKey = resolveCredential(opts.adminKey, process.env.LGP_ADMIN_KEY, session.adminKey);
+  if (!adminKey.value) {
+    console.error('Error: this admin command needs an admin key. Set the LGP_ADMIN_KEY environment variable.');
+    process.exit(1);
+  }
+  if (adminKey.source === 'flag' && !warnedFlagSecret) {
+    warnSecretOnCommandLine('--admin-key', 'Set LGP_ADMIN_KEY in your environment instead.');
+    warnedFlagSecret = true;
+  }
+  const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
+  return new ApiClient({ apiKey: apiKey.value || '', baseUrl: opts.url, adminKey: adminKey.value });
 }
 
 import { smartFormat } from './smart-fmt.js';
 
+/** True when the caller asked for raw JSON output (--format json). */
+export function jsonOutput(): boolean {
+  return process.argv.includes('--format') && program.opts().format === 'json';
+}
+
+/** Print an API response. A failed response (success: false) sets exit code 1. */
 export function formatOutput(data: any) {
-  if (process.argv.includes('--format') && program.opts().format === 'json') {
+  const failed = !!data && typeof data === 'object' && data.success === false;
+  if (failed) process.exitCode = 1;
+  if (jsonOutput()) {
     console.log(JSON.stringify(data, null, 2));
   } else {
     smartFormat(data);

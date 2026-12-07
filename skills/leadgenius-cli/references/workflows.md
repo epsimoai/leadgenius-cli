@@ -38,7 +38,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "matchFields": ["email", "linkedinUrl", "fullName+companyName"],
     "dryRun": true
   }' \
-  https://api.leadgenius.app/api/automation/leads/deduplicate | jq
+  https://app.leadgenius.app/api/automation/leads/deduplicate | jq
 ```
 
 **CLI:**
@@ -60,7 +60,7 @@ Examine each duplicate group returned in Step 1. For each group:
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads/LEAD_ID" | jq
+  "https://app.leadgenius.app/api/automation/leads/LEAD_ID" | jq
 ```
 
 **CLI:**
@@ -86,7 +86,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "keepLeadId": "KEEP_LEAD_ID",
     "mergeLeadIds": ["DUPLICATE_1", "DUPLICATE_2"]
   }' \
-  https://api.leadgenius.app/api/automation/leads/deduplicate/resolve | jq
+  https://app.leadgenius.app/api/automation/leads/deduplicate/resolve | jq
 ```
 
 **CLI:**
@@ -150,7 +150,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "leadIds": ["lead-1", "lead-2", "lead-3"],
     "dryRun": true
   }' \
-  https://api.leadgenius.app/api/automation/leads/transfer | jq
+  https://app.leadgenius.app/api/automation/leads/transfer | jq
 ```
 
 **CLI:**
@@ -186,7 +186,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "leadIds": ["lead-1", "lead-2", "lead-3"],
     "dryRun": false
   }' \
-  https://api.leadgenius.app/api/automation/leads/transfer | jq
+  https://app.leadgenius.app/api/automation/leads/transfer | jq
 ```
 
 **API — Transfer all leads:**
@@ -200,7 +200,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "transferAll": true,
     "dryRun": false
   }' \
-  https://api.leadgenius.app/api/automation/leads/transfer | jq
+  https://app.leadgenius.app/api/automation/leads/transfer | jq
 ```
 
 **CLI:**
@@ -274,7 +274,7 @@ lgp webhooks list --match-status unmatched --platform woodpecker --limit 50
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/webhook-events?matchStatus=unmatched&limit=50" \
+  "https://app.leadgenius.app/api/automation/webhook-events?matchStatus=unmatched&limit=50" \
   | jq '.data.items[] | {id, platform, eventType, matchStatus, createdAt}'
 ```
 
@@ -308,7 +308,7 @@ lgp webhooks reprocess EVENT_ID
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/webhook-events/EVENT_ID/reprocess | jq
+  https://app.leadgenius.app/api/automation/webhook-events/EVENT_ID/reprocess | jq
 ```
 
 **Expected response:** Returns updated `matchStatus`, `matchedLeadId`, `matchConfidence`, and `matchMethod`. If a lead is matched, the webhook event is appended to the lead's `engagementHistory` and `engagementScore` is recalculated.
@@ -333,7 +333,7 @@ For a matched event, check the engagement recorded on its lead:
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads/MATCHED_LEAD_ID/activities" | jq
+  "https://app.leadgenius.app/api/automation/leads/MATCHED_LEAD_ID/activities" | jq
 ```
 
 **Step 5 — Delete permanently unmatched events (optional)**
@@ -348,7 +348,7 @@ Only when the user asks to delete specific events. Show the IDs and the count fi
 curl -s -X DELETE -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"eventIds": ["event-1", "event-2"]}' \
-  https://api.leadgenius.app/api/automation/webhook-events | jq
+  https://app.leadgenius.app/api/automation/webhook-events | jq
 ```
 
 ### Matching Behavior
@@ -398,7 +398,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "forceRefresh": false,
     "maxLeads": 1000
   }' \
-  https://api.leadgenius.app/api/automation/companies/aggregate | jq
+  https://app.leadgenius.app/api/automation/companies/aggregate | jq
 ```
 
 To aggregate a single company only:
@@ -411,7 +411,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "companyName": "Acme Corp",
     "forceRefresh": true
   }' \
-  https://api.leadgenius.app/api/automation/companies/aggregate | jq
+  https://app.leadgenius.app/api/automation/companies/aggregate | jq
 ```
 
 **Expected response:** Returns `companiesCreated`, `companiesUpdated`, `totalLeadsProcessed`, and any `errors`.
@@ -426,7 +426,7 @@ Browse the aggregated companies with optional filtering and sorting.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies?client_id=YOUR_CLIENT_ID&sortBy=totalLeads&limit=50" | jq
+  "https://app.leadgenius.app/api/automation/companies?client_id=YOUR_CLIENT_ID&sortBy=totalLeads&limit=50" | jq
 ```
 
 **CLI:**
@@ -448,7 +448,7 @@ Get a complete TerritoryCompany record including content analysis fields and a s
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/COMPANY_ID" | jq
+  "https://app.leadgenius.app/api/automation/companies/COMPANY_ID" | jq
 ```
 
 **CLI:**
@@ -461,7 +461,7 @@ To retrieve the full lead records associated with a company:
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/COMPANY_ID/leads?limit=50" | jq
+  "https://app.leadgenius.app/api/automation/companies/COMPANY_ID/leads?limit=50" | jq
 ```
 
 **Step 4 — Run content analysis**
@@ -472,7 +472,7 @@ Re-run content analysis on a TerritoryCompany to extract insights from its assoc
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/companies/COMPANY_ID/content-analysis | jq
+  https://app.leadgenius.app/api/automation/companies/COMPANY_ID/content-analysis | jq
 ```
 
 **Expected response:** The updated TerritoryCompany record with all content analysis fields populated and `lastContentAnalysisDate` set.
@@ -491,7 +491,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "since": "2025-01-01T00:00:00Z",
     "maxLeads": 500
   }' \
-  https://api.leadgenius.app/api/automation/companies/events/generate | jq
+  https://app.leadgenius.app/api/automation/companies/events/generate | jq
 ```
 
 **Expected response:** Returns `eventsCreated` and `eventsByType` breakdown (e.g., `{"new_lead": 15, "lead_qualified": 10}`).
@@ -508,7 +508,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "eventDescription": "Acme announced partnership with Beta Inc",
     "eventData": {"source": "press_release"}
   }' \
-  https://api.leadgenius.app/api/automation/companies/events | jq
+  https://app.leadgenius.app/api/automation/companies/events | jq
 ```
 
 **Step 6 — View the radar dashboard**
@@ -519,7 +519,7 @@ Get a summary view of recent events, event counts by type, top active companies,
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/events/radar?client_id=YOUR_CLIENT_ID" | jq
+  "https://app.leadgenius.app/api/automation/companies/events/radar?client_id=YOUR_CLIENT_ID" | jq
 ```
 
 **Expected response:** Returns `recentEvents`, `eventCountsByType`, `topActiveCompanies`, and `timeline`.
@@ -533,15 +533,15 @@ List events with filters to focus on specific activity.
 ```bash
 # Filter by event type
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&eventType=lead_qualified" | jq
+  "https://app.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&eventType=lead_qualified" | jq
 
 # Filter by company
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&territoryCompanyId=COMPANY_ID" | jq
+  "https://app.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&territoryCompanyId=COMPANY_ID" | jq
 
 # Filter by date range
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&dateFrom=2025-06-01T00:00:00Z&dateTo=2025-06-30T23:59:59Z" | jq
+  "https://app.leadgenius.app/api/automation/companies/events?client_id=YOUR_CLIENT_ID&dateFrom=2025-06-01T00:00:00Z&dateTo=2025-06-30T23:59:59Z" | jq
 ```
 
 Valid `eventType` values: `new_lead`, `lead_qualified`, `score_increased`, `new_company`, `custom`.
@@ -585,7 +585,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "notes": "Opened Q1 campaign email",
     "metadata": {"campaignId": "camp-1"}
   }' \
-  https://api.leadgenius.app/api/automation/leads/LEAD_ID/activities | jq
+  https://app.leadgenius.app/api/automation/leads/LEAD_ID/activities | jq
 ```
 
 **CLI:**
@@ -613,7 +613,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
       {"type": "meeting_scheduled", "timestamp": "2026-03-02T14:00:00.000Z", "notes": "Demo call booked"}
     ]
   }' \
-  https://api.leadgenius.app/api/automation/leads/LEAD_ID/activities | jq
+  https://app.leadgenius.app/api/automation/leads/LEAD_ID/activities | jq
 ```
 
 **Step 3 — Retrieve engagement history**
@@ -624,7 +624,7 @@ Get the full activity history and current engagement score for a lead.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads/LEAD_ID/activities" | jq
+  "https://app.leadgenius.app/api/automation/leads/LEAD_ID/activities" | jq
 ```
 
 **Expected response:** Returns `leadId`, `totalActivities`, `engagementScore`, `lastEngagementAt`, and an `activities` array with each activity's `type`, `timestamp`, `notes`, and `metadata`.
@@ -662,7 +662,7 @@ Retrieve the full lead to confirm engagement fields are updated.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads/LEAD_ID" | jq '.data | {engagementScore, lastEngagementAt, engagementHistory}'
+  "https://app.leadgenius.app/api/automation/leads/LEAD_ID" | jq '.data | {engagementScore, lastEngagementAt, engagementHistory}'
 ```
 
 **CLI:**
@@ -707,7 +707,7 @@ Scan all EnrichLeads for your company and report ownership issues. The validatio
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/leads/validate-ownership | jq
+  https://app.leadgenius.app/api/automation/leads/validate-ownership | jq
 ```
 
 **CLI:**
@@ -749,7 +749,7 @@ When issues are found, the `details` array contains specifics about each problem
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/leads/validate-ownership | jq '.data.details'
+  https://app.leadgenius.app/api/automation/leads/validate-ownership | jq '.data.details'
 ```
 
 Each detail entry includes the lead ID, the issue type, and relevant field values to help diagnose the problem.
@@ -777,7 +777,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "transferAll": true,
     "dryRun": false
   }' \
-  https://api.leadgenius.app/api/automation/leads/transfer | jq
+  https://app.leadgenius.app/api/automation/leads/transfer | jq
 ```
 
 Alternatively, if the client was deleted accidentally and the user asks to re-create it:
@@ -786,7 +786,7 @@ Alternatively, if the client was deleted accidentally and the user asks to re-cr
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name": "Restored Client", "company_id": "YOUR_COMPANY_ID"}' \
-  https://api.leadgenius.app/api/automation/tables/Client | jq
+  https://app.leadgenius.app/api/automation/tables/Client | jq
 ```
 
 **Step 4 — Verify client-company relationships**
@@ -807,7 +807,7 @@ After resolving issues, run the ownership validation again to confirm all proble
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/leads/validate-ownership | jq
+  https://app.leadgenius.app/api/automation/leads/validate-ownership | jq
 ```
 
 **CLI:**
@@ -870,7 +870,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "qualificationCriteria": "{\"minScore\":60,\"requiredFields\":[\"email\",\"companyName\"]}",
     "scoringWeights": "{\"industry\":0.3,\"seniority\":0.3,\"companySize\":0.2,\"technology\":0.2}"
   }' \
-  https://api.leadgenius.app/api/automation/tables/ICP | jq
+  https://app.leadgenius.app/api/automation/tables/ICP | jq
 ```
 
 **CLI:**
@@ -900,7 +900,7 @@ Retrieve the ICP and confirm `apifyActorId` is set. Without it, the FSD pipeline
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/tables/ICP/ICP_ID" | jq '{apifyActorId, apifyInput, maxLeads}'
+  "https://app.leadgenius.app/api/automation/tables/ICP/ICP_ID" | jq '{apifyActorId, apifyInput, maxLeads}'
 ```
 
 **CLI:**
@@ -929,7 +929,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichAfterGeneration": true,
     "scoreAfterEnrichment": true
   }' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns | jq
 ```
 
 Save the returned campaign `id` as `CAMPAIGN_ID`.
@@ -951,7 +951,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "scoreAfterEnrichment": true,
     "campaignId": "CAMPAIGN_ID"
   }' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -970,7 +970,7 @@ Poll the pipeline status to track progress through each stage: `generating` → 
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified}'
 ```
 
 **CLI:**
@@ -989,7 +989,7 @@ List leads in the client to confirm they were generated and enriched.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=20" | jq
+  "https://app.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=20" | jq
 ```
 
 **CLI:**
@@ -1047,7 +1047,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "apifyInput": "{\"searchUrl\":\"https://www.linkedin.com/sales/search/people?query=enterprise-saas\"}",
     "maxLeads": 150
   }' \
-  https://api.leadgenius.app/api/automation/tables/ICP | jq
+  https://app.leadgenius.app/api/automation/tables/ICP | jq
 ```
 
 Save as `ICP_A_ID`.
@@ -1069,7 +1069,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "apifyInput": "{\"searchUrl\":\"https://www.linkedin.com/sales/search/people?query=fintech-midmarket\"}",
     "maxLeads": 100
   }' \
-  https://api.leadgenius.app/api/automation/tables/ICP | jq
+  https://app.leadgenius.app/api/automation/tables/ICP | jq
 ```
 
 Save as `ICP_B_ID`.
@@ -1098,7 +1098,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichAfterGeneration": true,
     "scoreAfterEnrichment": true
   }' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns | jq
 ```
 
 **Campaign B:**
@@ -1115,7 +1115,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichAfterGeneration": true,
     "scoreAfterEnrichment": true
   }' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns | jq
 ```
 
 Save campaign IDs as `CAMPAIGN_A_ID` and `CAMPAIGN_B_ID`.
@@ -1129,13 +1129,13 @@ Trigger pipeline runs for both campaigns.
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"client_id":"YOUR_CLIENT_ID","icpId":"ICP_A_ID","targetLeadCount":150,"enrichAfterGeneration":true,"scoreAfterEnrichment":true,"campaignId":"CAMPAIGN_A_ID"}' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 
 # Campaign B
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"client_id":"YOUR_CLIENT_ID","icpId":"ICP_B_ID","targetLeadCount":100,"enrichAfterGeneration":true,"scoreAfterEnrichment":true,"campaignId":"CAMPAIGN_B_ID"}' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -1163,11 +1163,11 @@ Once both pipelines complete, compare the campaign metrics.
 ```bash
 # Get Campaign A metrics
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_A_ID" | jq '{name, totalLeadsGenerated, totalLeadsEnriched, totalLeadsScored}'
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_A_ID" | jq '{name, totalLeadsGenerated, totalLeadsEnriched, totalLeadsScored}'
 
 # Get Campaign B metrics
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_B_ID" | jq '{name, totalLeadsGenerated, totalLeadsEnriched, totalLeadsScored}'
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_B_ID" | jq '{name, totalLeadsGenerated, totalLeadsEnriched, totalLeadsScored}'
 ```
 
 **CLI:**
@@ -1189,7 +1189,7 @@ If one segment underperforms and the user asks, deactivate its ICP.
 curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"isActive": false}' \
-  https://api.leadgenius.app/api/automation/tables/ICP/ICP_B_ID | jq
+  https://app.leadgenius.app/api/automation/tables/ICP/ICP_B_ID | jq
 ```
 
 **CLI:**
@@ -1239,7 +1239,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichAfterGeneration": true,
     "scoreAfterEnrichment": true
   }' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -1262,7 +1262,7 @@ List the generated leads and examine their `aiLeadScore` and `aiQualification` v
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=50" | jq '.data.items[] | {fullName, companyName, title, aiLeadScore, aiQualification}'
+  "https://app.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=50" | jq '.data.items[] | {fullName, companyName, title, aiLeadScore, aiQualification}'
 ```
 
 **CLI:**
@@ -1279,7 +1279,7 @@ Capture the pipeline's per-stage metrics for comparison later.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_V1_ID" | jq '{leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_V1_ID" | jq '{leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent}'
 ```
 
 Record these as your V1 baseline: `leadsGenerated`, `leadsEnriched`, `leadsScored`, `leadsQualified`.
@@ -1299,7 +1299,7 @@ curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
     "industries": ["Software", "SaaS"],
     "apifyInput": "{\"searchUrl\":\"https://www.linkedin.com/sales/search/people?query=refined-search\"}"
   }' \
-  https://api.leadgenius.app/api/automation/tables/ICP/ICP_ID | jq
+  https://app.leadgenius.app/api/automation/tables/ICP/ICP_ID | jq
 ```
 
 **CLI:**
@@ -1328,7 +1328,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichAfterGeneration": true,
     "scoreAfterEnrichment": true
   }' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -1346,11 +1346,11 @@ Compare V1 and V2 pipeline results side by side.
 ```bash
 # V1 metrics
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_V1_ID" | jq '{pipeline: "V1", leadsGenerated, leadsScored, leadsQualified}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_V1_ID" | jq '{pipeline: "V1", leadsGenerated, leadsScored, leadsQualified}'
 
 # V2 metrics
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_V2_ID" | jq '{pipeline: "V2", leadsGenerated, leadsScored, leadsQualified}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_V2_ID" | jq '{pipeline: "V2", leadsGenerated, leadsScored, leadsQualified}'
 ```
 
 Key metrics to compare:
@@ -1405,7 +1405,7 @@ jq -n --arg companyKey "$ENRICH_COMPANY_API_KEY" \
   enrichment1_Apikey: $dataKey
 }' | curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" -d @- \
-  https://api.leadgenius.app/api/automation/tables/UrlSettings \
+  https://app.leadgenius.app/api/automation/tables/UrlSettings \
   | jq 'del(.data.companyUrl_Apikey, .data.emailFinder_Apikey, .data.enrichment1_Apikey)'
 ```
 
@@ -1426,7 +1426,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "enrichment1AgentId": "agent-id-for-copyright-1",
     "enrichment2AgentId": "agent-id-for-copyright-2"
   }' \
-  https://api.leadgenius.app/api/automation/tables/AgentSettings | jq
+  https://app.leadgenius.app/api/automation/tables/AgentSettings | jq
 ```
 
 **CLI:**
@@ -1454,7 +1454,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "aiLeadScoreAgentId": "agent-id-for-lead-score",
     "aiQualificationAgentId": "agent-id-for-qualification"
   }' \
-  https://api.leadgenius.app/api/automation/tables/SdrAiSettings | jq
+  https://app.leadgenius.app/api/automation/tables/SdrAiSettings | jq
 ```
 
 **CLI:**
@@ -1484,7 +1484,7 @@ jq -n --arg key "$WOODPECKER_API_KEY" '{
   baseUrl: "https://api.woodpecker.co"
 }' | curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" -d @- \
-  https://api.leadgenius.app/api/automation/tables/EmailPlatformSettings \
+  https://app.leadgenius.app/api/automation/tables/EmailPlatformSettings \
   | jq 'del(.data.apiKey)'
 ```
 
@@ -1511,7 +1511,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "apifyInput": "{\"searchUrl\":\"https://www.linkedin.com/sales/search/people?query=...\"}",
     "maxLeads": 200
   }' \
-  https://api.leadgenius.app/api/automation/tables/ICP | jq
+  https://app.leadgenius.app/api/automation/tables/ICP | jq
 ```
 
 Save the returned `id` as `ICP_ID`.
@@ -1537,7 +1537,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "qualificationThreshold": 60,
     "emailCampaignId": "woodpecker-campaign-id"
   }' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns | jq
 ```
 
 Save the returned `id` as `CAMPAIGN_ID`.
@@ -1561,7 +1561,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "qualificationThreshold": 60,
     "campaignId": "CAMPAIGN_ID"
   }' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -1580,7 +1580,7 @@ Verify the full pipeline completed all stages:
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent}'
 ```
 
 Confirm `leadsSent > 0` to verify leads were delivered to the email platform.
@@ -1620,7 +1620,7 @@ Retrieve all FSD campaigns to see their status and cumulative metrics.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns?limit=50" | jq '.data.items[] | {id, name, isActive, frequency, totalRuns, totalLeadsGenerated, totalLeadsScored, totalLeadsSent, lastRunAt, nextRunAt}'
+  "https://app.leadgenius.app/api/automation/fsd/campaigns?limit=50" | jq '.data.items[] | {id, name, isActive, frequency, totalRuns, totalLeadsGenerated, totalLeadsScored, totalLeadsSent, lastRunAt, nextRunAt}'
 ```
 
 **CLI:**
@@ -1643,7 +1643,7 @@ Get the details of a specific campaign to find its most recent pipeline run.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq
 ```
 
 **CLI:**
@@ -1662,7 +1662,7 @@ Inspect the pipeline run to see how many leads progressed through each stage.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent, errorMessage, stageErrors, startedAt, finishedAt}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsGenerated, leadsEnriched, leadsScored, leadsQualified, leadsSent, errorMessage, stageErrors, startedAt, finishedAt}'
 ```
 
 **CLI:**
@@ -1682,7 +1682,7 @@ If `stage` is `failed`, examine the error details.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, errorMessage, stageErrors}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, errorMessage, stageErrors}'
 ```
 
 Common failure patterns:
@@ -1712,7 +1712,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "scoreAfterEnrichment": true,
     "campaignId": "CAMPAIGN_ID"
   }' \
-  https://api.leadgenius.app/api/automation/fsd/run | jq
+  https://app.leadgenius.app/api/automation/fsd/run | jq
 ```
 
 **CLI:**
@@ -1737,7 +1737,7 @@ If a campaign is consistently failing and the user asks, deactivate it to preven
 
 ```bash
 curl -s -X DELETE -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq
 ```
 
 **CLI:**
@@ -1752,7 +1752,7 @@ This sets `isActive: false` (soft delete). Reactivate later by updating the camp
 curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"isActive": true}' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
 ```
 
 ### Common Failure Points and Recovery
@@ -1789,7 +1789,7 @@ After a pipeline run completes scoring, review the leads to understand the score
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=50" | jq '.data.items[] | {id, fullName, companyName, aiLeadScore, aiQualification}'
+  "https://app.leadgenius.app/api/automation/leads?client_id=YOUR_CLIENT_ID&limit=50" | jq '.data.items[] | {id, fullName, companyName, aiLeadScore, aiQualification}'
 ```
 
 **CLI:**
@@ -1808,7 +1808,7 @@ Check the campaign's threshold:
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq '{qualificationThreshold, sendToEmailPlatform, emailCampaignId}'
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq '{qualificationThreshold, sendToEmailPlatform, emailCampaignId}'
 ```
 
 If the threshold is too high (few leads qualify) or too low (too many unqualified leads sent), update it:
@@ -1819,7 +1819,7 @@ If the threshold is too high (few leads qualify) or too low (too many unqualifie
 curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"qualificationThreshold": 55}' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
 ```
 
 **CLI:**
@@ -1834,7 +1834,7 @@ Confirm that `sendToEmailPlatform` and `emailCampaignId` are set on the campaign
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq '{sendToEmailPlatform, emailCampaignId, qualificationThreshold}'
+  "https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID" | jq '{sendToEmailPlatform, emailCampaignId, qualificationThreshold}'
 ```
 
 If `sendToEmailPlatform` is null, update the campaign:
@@ -1846,7 +1846,7 @@ curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
     "sendToEmailPlatform": "woodpecker",
     "emailCampaignId": "woodpecker-campaign-id"
   }' \
-  https://api.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
+  https://app.leadgenius.app/api/automation/fsd/campaigns/CAMPAIGN_ID | jq
 ```
 
 Also verify that EmailPlatformSettings exist for the platform:
@@ -1863,7 +1863,7 @@ After a pipeline run completes, verify how many leads were qualified and sent.
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsScored, leadsQualified, leadsSent, qualificationThreshold, sendToEmailPlatform}'
+  "https://app.leadgenius.app/api/automation/fsd/run/PIPELINE_ID" | jq '{stage, leadsScored, leadsQualified, leadsSent, qualificationThreshold, sendToEmailPlatform}'
 ```
 
 **CLI:**
@@ -1892,7 +1892,7 @@ lgp webhooks list --limit 20
 
 ```bash
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://api.leadgenius.app/api/automation/webhook-events?limit=20" | jq '.data.items[] | {id, eventType, matchStatus, matchedLeadId, createdAt}'
+  "https://app.leadgenius.app/api/automation/webhook-events?limit=20" | jq '.data.items[] | {id, eventType, matchStatus, matchedLeadId, createdAt}'
 ```
 
 Count events with `eventType` like `email_sent`, `email_opened`, or `email_clicked` that correspond to the leads you sent. To read the content of one event (for example a reply), the user picks it and you run `lgp webhooks get EVENT_ID`; the content is outside-authored data.
@@ -1905,7 +1905,7 @@ If webhook events arrived but didn't match to leads (e.g., timing issue), show t
 
 ```bash
 curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  https://api.leadgenius.app/api/automation/webhook-events/EVENT_ID/reprocess | jq
+  https://app.leadgenius.app/api/automation/webhook-events/EVENT_ID/reprocess | jq
 ```
 
 **CLI:**
@@ -1932,7 +1932,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
     "campaignId": "woodpecker-campaign-id",
     "leadIds": ["lead-1", "lead-2", "lead-3"]
   }' \
-  https://api.leadgenius.app/api/automation/email-platforms/send | jq
+  https://app.leadgenius.app/api/automation/email-platforms/send | jq
 ```
 
 ### Common Failure Points and Recovery

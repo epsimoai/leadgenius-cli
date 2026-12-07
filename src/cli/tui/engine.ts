@@ -2,15 +2,25 @@ import { select, input, confirm, password } from '@inquirer/prompts';
 import { ApiClient } from '../../core/api.js';
 
 let client: ApiClient | null = null;
+let adminClient: ApiClient | null = null;
 
+// The admin key goes only on the admin, cognito and provisioning menus: with it the
+// server skips the API key's permission checks and rate limits.
 export function getOrCreateClient(apiKey: string, baseUrl: string, adminKey?: string): ApiClient {
-  client = new ApiClient({ apiKey, baseUrl, adminKey });
+  client = new ApiClient({ apiKey, baseUrl });
+  adminClient = new ApiClient({ apiKey, baseUrl, adminKey });
   return client;
 }
 
 export function getTuiClient(): ApiClient {
   if (!client) throw new Error('Not connected. Run auth setup first.');
   return client;
+}
+
+/** Same connection, plus X-Admin-Key when LGP_ADMIN_KEY / the session has one. */
+export function getTuiAdminClient(): ApiClient {
+  if (!adminClient) throw new Error('Not connected. Run auth setup first.');
+  return adminClient;
 }
 
 export type MenuChoice = { name: string; value: string; description?: string };

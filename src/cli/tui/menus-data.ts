@@ -77,15 +77,20 @@ export async function companiesMenu() {
       else if (action === 'aggregate') {
         const cid = await pickClient(c); if (!cid) continue;
         printJson(await c.post('/companies/aggregate', { client_id: cid })); }
-      else if (action === 'events-list') { printJson(await c.get('/companies/events')); }
+      else if (action === 'events-list') {
+        const cid = await pickClient(c); if (!cid) continue;
+        printJson(await c.get(`/companies/events?client_id=${encodeURIComponent(cid)}`)); }
       else if (action === 'events-create') {
         const companyId = await menuInput('Company ID:');
         const type = await menuInput('Event type:');
-        printJson(await c.post('/companies/events', { companyId, type }));
+        const title = await menuInput('Event title:', type);
+        printJson(await c.post('/companies/events', { territoryCompanyId: companyId, eventType: type, eventTitle: title }));
       } else if (action === 'events-gen') {
         const cid = await pickClient(c); if (!cid) continue;
         printJson(await c.post('/companies/events/generate', { client_id: cid })); }
-      else if (action === 'radar') { printJson(await c.get('/companies/events/radar')); }
+      else if (action === 'radar') {
+        const cid = await pickClient(c); if (!cid) continue;
+        printJson(await c.get(`/companies/events/radar?client_id=${encodeURIComponent(cid)}`)); }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
   }

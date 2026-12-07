@@ -20,10 +20,10 @@ function saveOptions() {
 
 function restoreOptions() {
   chrome.storage.local.get(
-    { lgpApiKey: '', lgpBaseUrl: 'https://api.leadgenius.app' },
+    { lgpApiKey: '', lgpBaseUrl: 'https://app.leadgenius.app' },
     (items) => {
       apiKeyInput.value = (items.lgpApiKey as string) || '';
-      baseUrlInput.value = (items.lgpBaseUrl as string) || 'https://api.leadgenius.app';
+      baseUrlInput.value = (items.lgpBaseUrl as string) || 'https://app.leadgenius.app';
     }
   );
 }

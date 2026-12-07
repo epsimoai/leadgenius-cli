@@ -31,13 +31,15 @@ export async function smartSearch(client: ApiClient, query: string, extraParams?
     p.append('firstName', titleCase(parts[0]));
     p.append('lastName', titleCase(parts.slice(1).join(' ')));
     const res = await client.get(`/leads/search?${p}`);
-    if (res.success && getCount(res) > 0) return res;
+    if (!res.success || getCount(res) > 0) return res;
 
     // Try original case
     const p2 = new URLSearchParams(base);
     p2.append('firstName', parts[0]);
     p2.append('lastName', parts.slice(1).join(' '));
-    return client.get(`/leads/search?${p2}`);
+    const res2 = await client.get(`/leads/search?${p2}`);
+    if (!res2.success || getCount(res2) > 0) return res2;
+    return noResults(q);
   }
 
   // Single word — try as firstName (title-case), then as lastName via listing
@@ -50,11 +52,21 @@ export async function smartSearch(client: ApiClient, query: string, extraParams?
     const p = new URLSearchParams(base);
     p.append('firstName', v);
     const res = await client.get(`/leads/search?${p}`);
-    if (res.success && getCount(res) > 0) return res;
+    // Stop on an API error (bad key, network): it must not look like "0 results".
+    if (!res.success || getCount(res) > 0) return res;
   }
 
-  // No results as firstName — return empty with hint
-  return { success: true, data: [], error: undefined, details: `No results for "${q}". The API searches by firstName (exact match). Try "FirstName LastName" for full name search.` };
+  return noResults(q);
+}
+
+/** Hint that matches what GET /api/automation/leads/search does. */
+export const SEARCH_HINT =
+  'Search is exact and case-sensitive, on one key: the email, the first name (optionally with the last name), ' +
+  'or the exact companyUrl / linkedinUrl. One word is tried as a first name only, in a few capitalisations. ' +
+  'Try the full name "First Last", the email, or browse with `lgp leads list`.';
+
+function noResults(q: string): ApiResponse {
+  return { success: true, data: [], details: `No leads match "${q}". ${SEARCH_HINT}` };
 }
 
 function getCount(res: ApiResponse): number {

@@ -74,7 +74,7 @@ export async function leadsMenu() {
         const to = await pickClient(c, 'To client');
         if (!to) continue;
         const dry = await menuConfirm('Dry run?', true);
-        printJson(await c.post('/leads/transfer', { fromClientId: from, toClientId: to, all: true, dryRun: dry }));
+        printJson(await c.post('/leads/transfer', { fromClientId: from, toClientId: to, transferAll: true, dryRun: dry }));
       } else if (action === 'activity') {
         const leadId = await menuInput('Lead ID:');
         const type = await menuInput('Activity type:');
@@ -88,10 +88,8 @@ export async function leadsMenu() {
       } else if (action === 'validate') {
         printJson(await c.post('/leads/validate-ownership'));
       } else if (action === 'prune') {
-        const clientId = await pickClient(c);
-        if (!clientId) continue;
-        const dry = await menuConfirm('Dry run?', true);
-        printJson(await c.post('/leads/prune-blanks', { client_id: clientId, dryRun: dry }));
+        // The API has no route to delete blank leads in bulk (same as `lgp leads prune-blanks`).
+        console.log('\n  Prune blanks is not available: the LeadGenius API has no route to delete blank leads in bulk. Use the LeadGenius web app.\n');
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
