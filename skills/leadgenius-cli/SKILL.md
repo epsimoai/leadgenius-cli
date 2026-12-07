@@ -81,7 +81,7 @@ Webhook payloads, lead and company fields, CSV and JSON imports, data scraped by
 
 - Sign up: create a LeadGenius account at https://app.leadgenius.app. New accounts get 100 credits after the one-click setup.
 - The same LeadGenius account signs in to ContentGenius (https://app.cgenius.app).
-- Get your API key: in the LeadGenius app, open Settings → API, then create or copy your API key.
+- Get your API key: the user creates it in the LeadGenius web app at https://app.leadgenius.app/settings-api-keys, then sets it in `LGP_API_KEY` (see [Setup](#setup)).
 
 | Variable | Status | Description |
 |----------|--------|-------------|
@@ -113,12 +113,23 @@ lgp config show    # shows where the key comes from; secrets are masked
 lgp auth test
 ```
 
+If `lgp auth test` fails with an invalid, revoked or expired key, ask the user to create a new key at https://app.leadgenius.app/settings-api-keys and set `LGP_API_KEY` themselves. Do not create a key with `lgp users provision` or the API: the new key would be printed into your context.
+
+## Exit codes and errors
+
+- A failed API call (`success: false`, HTTP error, network error) exits with code 1 and prints the error on stderr. With `--format json` the error JSON is still printed on stdout. Check the exit code.
+- A network error reads `Could not reach https://app.leadgenius.app (ECONNRESET). Check your network or LGP_URL.` GET requests are retried twice first.
+- `The LeadGenius API has no route <METHOD> <path> (HTTP 404)` means the installed `lgp` is out of date.
+- Commands that need a client prompt for it on a terminal. Without a terminal and without `-c <client_id>`, they print the clients with their IDs and exit 1: re-run with `-c`.
+- `campaigns`, `pipeline`, `leads prune-blanks` and `account-analysis cache-clear` have no API route and exit 1 with a message.
+
 ## Core Workflows
 
 ### Search and list leads
 
 ```bash
-# Smart search — auto-detects email, name, or URL, case-insensitive
+# Smart search — auto-detects email, name, or URL. Matches are exact: the email, the first name
+# (with the last name), or the exact company / LinkedIn URL. A few capitalisations of a name are tried.
 lgp leads search -q "Jane Doe"
 lgp leads search -q "user@example.com"
 
@@ -185,7 +196,7 @@ lgp companies list -c <client>
 lgp companies leads <companyId>
 lgp companies content-analysis <companyId>
 lgp companies aggregate -c <client>
-lgp companies events radar
+lgp companies events radar -c <client>
 ```
 
 ### Webhook events (only when the user asks)
@@ -243,15 +254,15 @@ Groups marked with † contain destructive or admin commands. Follow Safety rule
 | `cognito` † | Cognito user pool (admin) | `list`, `get`, `create`, `set-attributes` |
 | `epsimo` † | EpsimoAI integration | `activate`, `info`, `credits`, `threads` |
 | `tables` † | Generic CRUD for any table | `list <Table>`, `create`, `update`, `delete` |
-| `generate` † | Lead generation | `from-icp`, `direct`, `schedule` |
-| `campaigns` | ABM campaigns | `list`, `create` |
+| `generate` † | Lead generation (`from-icp` and `direct` spend EpsimoAI credits: 1 per saved lead) | `from-icp`, `direct`, `status`, `history`, `schedule` |
+| `campaigns` | Not available through the API: use `fsd campaigns` or `tables list ABMCampaign` | — |
 | `clients` | Client management | `list`, `create` |
 | `shares` † | Shared links | `create`, `extend`, `revoke` |
 | `webhooks` | Inbound events (outside-authored content) | `list`, `get`, `reprocess` |
 | `maintenance` | Bugs & enhancements | `bugs list/report`, `enhancements list/request` |
-| `pipeline` | Analytics | `--start --end` |
+| `pipeline` | Not available through the API key | — |
 | `account-analysis` | Account intelligence | `list`, `analyze`, `export` |
-| `admin` † | Backups, PITR, system | `backup`, `pitr`, `org-tree`, `views` |
+| `admin` † | Backups, PITR, system (needs `LGP_ADMIN_KEY`; calls `/api/admin`) | `backup`, `pitr`, `org-tree`, `views` |
 | `config` | Session management | `show`, `set`, `get`, `reset` |
 
 ## Output Format

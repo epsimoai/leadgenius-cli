@@ -16,8 +16,8 @@ npm install -g leadgenius-cli
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `LGP_API_KEY` | API key with `lgp_` prefix. Set by the user. Takes precedence over a saved session. | — (required) |
-| `LGP_ADMIN_KEY` | Admin key for `admin` and `cognito` commands and rate-limit bypass. Set by the user. | — (optional) |
+| `LGP_API_KEY` | API key with `lgp_` prefix. The user creates it at https://app.leadgenius.app/settings-api-keys and sets it. Takes precedence over a saved session. | — (required) |
+| `LGP_ADMIN_KEY` | Admin key for the `admin`, `cognito` and `users provision` commands. Set by the user. | — (optional) |
 | `LGP_URL` | Base URL of the LeadGenius API | `https://app.leadgenius.app` |
 | `LGP_EPSIMO_TOKEN` | EpsimoAI token for `epsimo` commands. Usually not needed: `lgp epsimo activate` saves it to the session. | — (optional) |
 
@@ -45,7 +45,15 @@ These options apply to every command.
 | `--url <url>` | string | No | `LGP_URL` env var or `https://app.leadgenius.app` | Base URL of the LeadGenius API |
 | `--format <fmt>` | string | No | `json` | Output format: `json` or `table` |
 
-When `LGP_ADMIN_KEY` is set, the CLI sends an `X-Admin-Key` header alongside `X-API-Key`. This bypasses all rate limits. The API key is still required for authentication — the admin key only removes rate limiting.
+The CLI sends the `X-Admin-Key` header (from `LGP_ADMIN_KEY`) only on the commands that need it: `admin` (routes under `/api/admin`), `cognito` and `users provision`. Other commands send only `X-API-Key`.
+
+### Exit codes and errors
+
+- `0`: the command succeeded. `1`: the API call failed (`success: false`, HTTP error, network error), a flag was invalid, or the command has no API route. The error goes to stderr; with `--format json` the error JSON is also printed on stdout.
+- Network errors read `Could not reach <base URL> (<code>). Check your network or LGP_URL.` GET requests are retried twice (short backoff) on `ECONNRESET`, `ETIMEDOUT` and `ECONNREFUSED`.
+- A non-JSON 404/405 reads `The LeadGenius API has no route <METHOD> <path> (HTTP 404). Your lgp version may be out of date.`
+- Commands with a `-c, --client` option prompt for the client on a terminal. Without a terminal and without `-c`, they print the clients (`client_id` and name) on stderr and exit 1: re-run with `-c <client_id>`.
+- If `lgp auth test` reports an invalid, revoked or expired key, ask the user to create a new key at https://app.leadgenius.app/settings-api-keys and set `LGP_API_KEY` themselves.
 
 ---
 
@@ -115,10 +123,10 @@ lgp leads list --client <id> [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <id>` | string | Yes | — | Client ID to list leads for |
-| `--limit <n>` | integer | No | `50` | Maximum number of records to return |
-| `--next-token <token>` | string | No | — | Pagination token from a previous response |
-| `--fields <f1,f2,...>` | string | No | all fields | Comma-separated list of fields to include in the response |
+| `-c, --client <id>` | string | Yes without a terminal | picker on a terminal | Client ID to list leads for. Without a terminal and without `-c`, the CLI lists the clients and exits 1. |
+| `-l, --limit <n>` | integer | No | `50` | Maximum number of records to return |
+| `-t, --next-token <token>` | string | No | — | Pagination token from a previous response |
+| `--fields <f1,f2,...>` | string | No | all fields | Comma-separated list of fields to include in the response (no short flag: `-f` is the global `--format`) |
 
 **Example:**
 
@@ -244,7 +252,9 @@ lgp leads import --file ./leads-batch.json
 
 ### `leads search`
 
-Search for leads by email, name, company URL, or LinkedIn URL.
+Search for leads (`GET /api/automation/leads/search`). The API looks up one key, with an exact, case-sensitive match: the email, else the first name (narrowed by the last name when given), else the exact `companyUrl` / `linkedinUrl`. Results are limited to your company, and to `--client` when given.
+
+With `-q`, the CLI detects the kind of query: an email, a URL, `First Last` (tried title-cased, then as typed), or one word (tried as a first name in a few capitalisations). When nothing matches it returns 0 results with that explanation. An API error (for example an invalid key) exits 1.
 
 **Syntax:**
 
@@ -256,13 +266,13 @@ lgp leads search [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--email <email>` | string | No | — | Search by email address |
-| `--first-name <name>` | string | No | — | Search by first name |
-| `--last-name <name>` | string | No | — | Search by last name (use with `--first-name`) |
-| `--company-url <url>` | string | No | — | Search by company URL |
-| `--linkedin-url <url>` | string | No | — | Search by LinkedIn profile URL |
+| `-q, --query <text>` | string | No | — | Smart search: email, `First Last`, first name, or URL |
+| `--email <email>` | string | No | — | Exact email |
+| `--first-name <name>` | string | No | — | Exact first name |
+| `--last-name <name>` | string | No | — | Exact last name. Only with `--first-name`: alone it is refused (exit 1) |
+| `--company-url <url>` | string | No | — | Exact company URL |
+| `--linkedin-url <url>` | string | No | — | Exact LinkedIn profile URL |
 | `--client <id>` | string | No | — | Narrow search to a specific client |
-| `--limit <n>` | integer | No | `50` | Maximum results to return |
 
 **Example:**
 
@@ -342,8 +352,7 @@ lgp leads transfer --from <clientId> --to <clientId> [options]
 |------|------|----------|---------|-------------|
 | `--from <clientId>` | string | Yes | — | Source client ID |
 | `--to <clientId>` | string | Yes | — | Target client ID |
-| `--leads <id1,id2,...>` | string | No | — | Comma-separated lead IDs to transfer (omit for `--all`) |
-| `--all` | boolean | No | `false` | Transfer all leads from source to target |
+| `--all` | boolean | No | `false` | Transfer all leads from source to target (sent as `transferAll`) |
 | `--dry-run` | boolean | No | `false` | Simulate the transfer without making changes |
 
 **Example — dry run:**
@@ -435,68 +444,36 @@ Batch update a single field on leads from a CSV file. The CSV must contain an `i
 **Syntax:**
 
 ```bash
-lgp leads update-batch --client-id <id> --field <field> --csv <path>
+lgp leads update-batch --field <field> --csv <path>
 ```
 
 **Flags:**
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client-id <id>` | string | Yes | — | Client ID that owns the leads |
+| `--client-id <id>` | string | No | — | Accepted for backward compatibility and not used: the API checks that each lead belongs to your company |
 | `--field <field>` | string | Yes | — | Field name to update on each lead |
 | `--csv <path>` | string | Yes | — | Path to CSV file with `id` and target field columns |
 
 **Behavior:**
 - Reads the CSV file and validates it contains `id` and the specified `--field` column
 - Processes rows in batches of 25, sending `PUT /api/automation/leads` with `{leads: [{id, [field]: value}, ...]}`
-- Reports success/failure counts after completion
+- Reports `updated`, `failed`, per-lead `errors` and `skipped` rows (no id or no value). Exits 1 when any row was not updated, or stops at the first failed request
 
 **Example:**
 
 ```bash
 lgp leads update-batch \
-  --client-id cl_9f3a2b7e \
   --field companyName \
   --csv ./leads-update.csv
 ```
 
 ### `leads prune-blanks`
 
-> **Warning: deletes data.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed. Run `--dry-run` first and show the blank-lead count.
-
-Scan a client partition and remove leads where firstName, lastName, and companyName are all empty, null, or whitespace.
-
-**Syntax:**
+**Not available.** The LeadGenius API has no route to delete blank leads in bulk (`POST /api/automation/leads/prune-blanks` does not exist). The command prints an error and exits 1 without sending a request. `POST /api/automation/leads/purge` is different: it permanently removes leads that are already soft-deleted, and needs the admin key. To remove blank leads, use the LeadGenius web app.
 
 ```bash
-lgp leads prune-blanks --client-id <id> [--dry-run] [--yes]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--client-id <id>` | string | Yes | — | Client ID to scan for blank leads |
-| `--dry-run` | boolean | No | `false` | Report blank lead count without deleting |
-| `--yes` | boolean | No | `false` | Skip the confirmation prompt for a real run. Use only after the user agreed. |
-
-**Behavior:**
-- Paginates through all leads via `GET /api/automation/leads?client_id=<id>&limit=1000`
-- Identifies blank leads: firstName, lastName, and companyName are all empty/null/whitespace
-- In dry-run mode: reports count of blank leads found
-- In normal mode: deletes blank leads in batches of 25 via `DELETE /api/automation/leads` with `{ids: [...]}`
-- Reports total scanned, blank found, and deleted counts
-
-**Example — dry run:**
-
-```bash
-lgp leads prune-blanks --client-id cl_9f3a2b7e --dry-run
-```
-
-**Example — delete blank leads:**
-
-```bash
-lgp leads prune-blanks --client-id cl_9f3a2b7e
+lgp leads prune-blanks --client-id <id> [--dry-run] [--yes]   # exits 1: not available
 ```
 
 ### `leads delete`
@@ -732,7 +709,7 @@ lgp companies list --client <id> [options]
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `--client <id>` | string | Yes | — | Client ID to list companies for |
-| `--sort <field>` | string | No | — | Sort field: `totalLeads`, `qualifiedLeads`, `averageLeadScore`, `lastActivityDate`, `companyName` |
+| `--sort <field>` | string | No | — | Sort field (sent as `sortBy`): `totalLeads`, `qualifiedLeads`, `averageLeadScore`, `lastActivityDate`, `companyName` |
 | `--limit <n>` | integer | No | `50` | Maximum number of companies to return |
 
 **Example:**
@@ -811,6 +788,21 @@ lgp companies content-analysis <id>
 ```bash
 lgp companies content-analysis tc_1a2b3c4d-5678-9abc-def0-123456789abc
 ```
+
+---
+
+### `companies events`
+
+Company events (`/api/automation/companies/events`). `list` and `radar` need a client: they prompt on a terminal, and without one they need `-c`.
+
+```bash
+lgp companies events list -c <client> [--limit <n>]          # GET /companies/events?client_id=
+lgp companies events create --company-id <territoryCompanyId> --type <eventType> [--title <text>] [--description <text>]
+lgp companies events generate -c <client>                     # POST /companies/events/generate
+lgp companies events radar -c <client>                        # GET /companies/events/radar?client_id=
+```
+
+`create` sends `{territoryCompanyId, eventType, eventTitle, eventDescription?}`. `eventTitle` defaults to the event type. The server rejects unknown event types and lists the valid ones.
 
 ---
 
@@ -2033,141 +2025,81 @@ lgp maintenance enhancements request \
 
 ## pipeline
 
-View pipeline analytics with optional date range filtering.
-
 ### `pipeline`
 
-Show pipeline analytics for a date range.
-
-**Syntax:**
+**Not available through the API key.** The automation API has no pipeline analytics route (the old `GET /api/analytics/pipeline` call does not exist). The command prints `This command is not available through the API key. Use the LeadGenius web app.` and exits 1 without sending a request.
 
 ```bash
-lgp pipeline [--start <date>] [--end <date>]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--start <date>` | string | No | 30 days ago | Start date (ISO format, e.g., `2026-01-01`) |
-| `--end <date>` | string | No | today | End date (ISO format, e.g., `2026-02-01`) |
-
-**Behavior:**
-- Calls `GET /api/analytics/pipeline` with `startDate` and `endDate` query params
-- Defaults to the last 30 days when dates are omitted
-- Supports `--format json|table`
-
-**Example:**
-
-```bash
-lgp pipeline --start 2026-01-01 --end 2026-02-01
-lgp pipeline --format table
+lgp pipeline [--start <date>] [--end <date>]   # exits 1: not available
 ```
 
 ---
 
 ## campaigns
 
-Manage marketing campaigns: list and create.
+**Not available through the API.** The server has no `/api/automation/campaigns` route. `lgp campaigns list` and `lgp campaigns create` print an error and exit 1 without sending a request. These were ABM campaigns, which are not the FSD pipeline campaigns, so the commands are not aliases of `lgp fsd`. Use instead:
 
-### `campaigns list`
-
-List all campaigns.
-
-**Syntax:**
-
-```bash
-lgp campaigns list
-```
-
-**Flags:** None (uses global options only). Supports `--format json|table`.
-
-**Example:**
-
-```bash
-lgp campaigns list
-lgp campaigns list --format table
-```
-
-### `campaigns create`
-
-Create a new campaign.
-
-**Syntax:**
-
-```bash
-lgp campaigns create --name <name> [--type <type>]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--name <name>` | string | Yes | — | Campaign name |
-| `--type <type>` | string | No | `abm` | Campaign type (e.g., `abm`, `outbound`) |
-
-**Behavior:**
-- Calls `POST /api/campaigns` with `{name, campaignType: type || 'abm', status: 'active'}`
-
-**Example:**
-
-```bash
-lgp campaigns create --name "Q3 Enterprise Outreach"
-lgp campaigns create --name "Q3 Outbound" --type outbound
-```
+- FSD pipeline campaigns: `lgp fsd campaigns`, `lgp fsd create-campaign` (see [fsd](#fsd)).
+- ABM campaign records (ABMCampaign table): `lgp tables list ABMCampaign`, `lgp tables create ABMCampaign -d '<json>'` (see [tables](#tables)).
 
 ---
 
 ## clients
 
-Manage clients: list and create. Clients provide data isolation for leads.
+Manage clients: list and create. Clients provide data isolation for leads. Clients are records of the Client table: the commands call `GET` / `POST /api/automation/tables/Client`. A client's `client_id` is the value other commands take with `-c, --client`.
 
 ### `clients list`
 
-List all clients with their details.
+List the company's clients (`GET /api/automation/tables/Client`).
 
 **Syntax:**
 
 ```bash
-lgp clients list
-```
-
-**Flags:** None (uses global options only). Supports `--format json|table`.
-
-**Table columns (--format table):** `id`, `client_id`, `clientName`
-
-**Example:**
-
-```bash
-lgp clients list
-lgp clients list --format table
-```
-
-### `clients create`
-
-Create a new client.
-
-**Syntax:**
-
-```bash
-lgp clients create --name <name> [--url <url>]
+lgp clients list [--limit <n>] [--next-token <token>]
 ```
 
 **Flags:**
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--name <name>` | string | Yes | — | Client display name |
-| `--url <url>` | string | No | — | Company website URL |
+| `-l, --limit <n>` | integer | No | `100` | Maximum records (max 1000) |
+| `-t, --next-token <token>` | string | No | - | Pagination token from a previous response |
+
+**Fields returned:** `id`, `client_id`, `clientName`, `companyURL`, `description`, `owner`, `company_id`, `createdAt`, `updatedAt`
+
+**Example:**
+
+```bash
+lgp clients list
+lgp clients list --format json
+```
+
+### `clients create`
+
+Create a new client (`POST /api/automation/tables/Client`). The server generates `client_id`.
+
+**Syntax:**
+
+```bash
+lgp clients create --name <name> [--company-url <url>] [--description <text>]
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-n, --name <name>` | string | Yes | - | Client display name (`clientName`) |
+| `--company-url <url>` | string | No | - | Company website URL (`companyURL`). Not `--url`: that is the global base-URL option |
+| `--description <text>` | string | No | - | Client description |
 
 **Behavior:**
-- Calls `POST /api/automation/tables/Client` with `{clientName, companyURL?}`
+- Calls `POST /api/automation/tables/Client` with `{clientName, companyURL?, description?}`. The response is `{data: {record: {...}}}`.
 
 **Example:**
 
 ```bash
 lgp clients create --name "Acme Corp"
-lgp clients create --name "Beta Inc" --url "https://example.com"
+lgp clients create --name "Beta Inc" --company-url "https://example.com"
 ```
 
 ---
@@ -2318,6 +2250,10 @@ lgp epsimo threads --format table
 
 Trigger, monitor, and schedule multi-provider lead generation. Supports ICP-based runs (resolve provider config from an ICP record) and direct provider runs (specify provider and config inline).
 
+Routes: `POST /api/automation/lead-generation`, `GET /lead-generation/[runId]`, `GET /lead-generation/history`, `GET`/`POST /lead-generation/schedules`, `PATCH`/`DELETE /lead-generation/schedules/[scheduleId]`.
+
+> **Spends credits.** `from-icp` and `direct` bill 1 EpsimoAI credit per saved lead. The CLI sends the EpsimoAI token (`X-Epsimo-Token`) from `LGP_EPSIMO_TOKEN` or the token saved by `lgp epsimo activate`. Without a token the server can refuse the run with HTTP 402 `EPSIMO_TOKEN_REQUIRED`. Run them only when the user asks (Safety rule 2).
+
 ### `generate from-icp`
 
 Trigger lead generation from an ICP profile. The ICP's `providerType` determines which provider is used (defaults to `apify`).
@@ -2333,11 +2269,11 @@ lgp generate from-icp --icp <icpId> --client <clientId> [options]
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `--icp <icpId>` | string | Yes | — | ICP record ID |
-| `--client <clientId>` | string | Yes | — | Client ID for lead data isolation |
-| `--max-leads <n>` | integer | No | ICP default | Override max leads per run |
-| `--save-to-source` | boolean | No | `true` | Save leads to SourceLeads table |
-| `--save-to-enrich` | boolean | No | `false` | Save leads to EnrichLeads table |
-| `--provider <name>` | string | No | ICP default | Override provider: `apify`, `vayne`, `generic` |
+| `-c, --client <clientId>` | string | Yes without a terminal | picker | Client ID for lead data isolation |
+| `--max-leads <n>` | integer | No | the ICP's `maxLeads` (100 if unset) | Override max leads for this run |
+| `--provider <name>` | string | No | — | Refused (exit 1): the ICP sets the provider, and the API rejects `icpId` together with `provider`. Use `generate direct` |
+
+**Behavior:** sends `POST /api/automation/lead-generation` with `{icpId, clientId, maxLeads?}`. Leads are saved to SourceLeads (server default).
 
 **Example:**
 
@@ -2345,8 +2281,7 @@ lgp generate from-icp --icp <icpId> --client <clientId> [options]
 lgp generate from-icp \
   --icp icp_a1b2c3d4-5678-9abc-def0-123456789abc \
   --client cl_9f3a2b7e \
-  --max-leads 200 \
-  --save-to-enrich
+  --max-leads 200
 ```
 
 **Expected output (json):**
@@ -2375,18 +2310,18 @@ lgp generate direct --provider <name> --config <json> --client <clientId> [optio
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `--provider <name>` | string | Yes | — | Provider name: `apify`, `vayne`, `generic` |
-| `--config <json>` | string | Yes | — | JSON string with provider-specific configuration |
-| `--client <clientId>` | string | Yes | — | Client ID for lead data isolation |
-| `--sales-nav-url <url>` | string | No | — | LinkedIn Sales Navigator URL (shorthand for Vayne; injected into `providerConfig.salesNavigatorUrl`) |
+| `--config <json>` | string | Yes | — | JSON string with provider-specific configuration, sent as `providerConfig`. For Vayne, put the Sales Navigator URL in `salesNavigatorUrl` |
+| `-c, --client <clientId>` | string | Yes without a terminal | picker | Client ID for lead data isolation |
+
+**Behavior:** sends `POST /api/automation/lead-generation` with `{provider, providerConfig, clientId}`. A deployment that runs lead searches on the AWS batch runtime accepts only ICP runs and answers that direct provider runs are not available.
 
 **Example — Vayne with Sales Navigator URL:**
 
 ```bash
 lgp generate direct \
   --provider vayne \
-  --config '{"maxLeads":100}' \
-  --client cl_9f3a2b7e \
-  --sales-nav-url "https://www.linkedin.com/sales/search/people?query=..."
+  --config '{"maxLeads":100,"salesNavigatorUrl":"https://www.linkedin.com/sales/search/people?query=..."}' \
+  --client cl_9f3a2b7e
 ```
 
 **Example — Generic HTTP provider:**
@@ -2400,7 +2335,7 @@ lgp generate direct \
 
 ### `generate status`
 
-Check the status of a lead generation run.
+Check the status of a lead generation run (`GET /api/automation/lead-generation/[runId]`).
 
 **Syntax:**
 
@@ -2440,7 +2375,7 @@ lgp generate status run_abc123def456
 
 ### `generate history`
 
-List past lead generation runs with optional filters.
+List past lead generation runs with optional filters (`GET /api/automation/lead-generation/history`, newest first).
 
 **Syntax:**
 
@@ -2452,10 +2387,13 @@ lgp generate history [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <clientId>` | string | No | — | Filter by client ID |
+| `-c, --client <clientId>` | string | No | — | Filter by client ID (sent as `clientId`) |
 | `--icp <icpId>` | string | No | — | Filter by ICP ID |
-| `--status <status>` | string | No | — | Filter by status: `initiated`, `running`, `completed`, `failed` |
-| `--limit <n>` | integer | No | 20 | Maximum records to return |
+| `-s, --status <status>` | string | No | — | Filter by status: `initiated`, `running`, `completed`, `failed` |
+| `-l, --limit <n>` | integer | No | 20 | Maximum records to return (max 100) |
+| `-t, --next-token <token>` | string | No | — | Pagination token from a previous response |
+
+**Response:** `{success, items: [...], count, nextToken}` (fields at the top level, not under `data`).
 
 **Example:**
 
@@ -2467,7 +2405,7 @@ lgp generate history --client cl_9f3a2b7e --status completed --limit 10
 
 ### `generate schedule create`
 
-Create an FSD schedule for recurring lead generation.
+Create an FSD schedule for recurring lead generation (`POST /api/automation/lead-generation/schedules` with `{icpId, clientId, frequency, maxLeadsPerRun?}`).
 
 **Syntax:**
 
@@ -2480,9 +2418,9 @@ lgp generate schedule create --icp <icpId> --client <clientId> --frequency <freq
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `--icp <icpId>` | string | Yes | — | ICP record ID |
-| `--client <clientId>` | string | Yes | — | Client ID for lead isolation |
-| `--frequency <freq>` | string | Yes | — | Preset (`daily`, `weekly`, `biweekly`, `monthly`) or cron expression |
-| `--max-leads <n>` | integer | No | 100 | Max leads per scheduled run |
+| `-c, --client <clientId>` | string | Yes without a terminal | picker | Client ID for lead isolation |
+| `--frequency <freq>` | string | Yes | — | Preset (`daily`, `weekly`, `biweekly`, `monthly`; 08:00 UTC) or a 5-field UTC cron expression that runs at most once an hour |
+| `--max-leads <n>` | integer | No | 100 | Max leads per scheduled run (sent as `maxLeadsPerRun`) |
 
 **Example:**
 
@@ -2507,7 +2445,7 @@ lgp generate schedule create \
 
 ### `generate schedule list`
 
-List all FSD schedules for the company.
+List all FSD schedules for the company (`GET /api/automation/lead-generation/schedules`; response `{success, items, count}`).
 
 **Syntax:**
 
@@ -2527,7 +2465,7 @@ lgp generate schedule list --format table
 
 ### `generate schedule pause`
 
-Pause an active FSD schedule without deleting it.
+Pause an active FSD schedule without deleting it (`PATCH /api/automation/lead-generation/schedules/[scheduleId]` with `{enabled: false}`).
 
 **Syntax:**
 
@@ -2549,7 +2487,7 @@ lgp generate schedule pause sched-uuid
 
 ### `generate schedule resume`
 
-Resume a paused FSD schedule.
+Resume a paused FSD schedule (`PATCH /api/automation/lead-generation/schedules/[scheduleId]` with `{enabled: true}`; the next run time is recomputed from now).
 
 **Syntax:**
 
@@ -2573,7 +2511,7 @@ lgp generate schedule resume sched-uuid
 
 > **Warning: deletes data.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed.
 
-Delete an FSD schedule and cancel any pending runs.
+Delete an FSD schedule (`DELETE /api/automation/lead-generation/schedules/[scheduleId]`).
 
 **Syntax:**
 
@@ -2598,7 +2536,9 @@ lgp generate schedule delete sched-uuid
 
 ## admin
 
-Manage platform administration: companies, members, users, views, clients, backups, and organisation trees. All admin commands require the `LGP_ADMIN_KEY` environment variable, set by the user. The CLI sends `X-Admin-Key` header on every admin request for authentication.
+Platform administration: backups, point-in-time recovery, companies, organisation trees, users, views and clients.
+
+The admin commands call the routes under `/api/admin` (not `/api/automation`). Those routes authenticate with the `X-Admin-Key` header only, which the CLI reads from `LGP_ADMIN_KEY`. No `X-API-Key` is needed for them. Responses are plain JSON (no `success` field); the CLI wraps them as `{success: true, data: <body>}`. A 403 `Unauthorized - Master Admin access required` means the admin key is missing or wrong.
 
 > **Admin commands act on a shared hosted service.** Read-only commands (`org-tree`, `companies list/show`, `users list`, `views`, `clients`, `backup tables/list/describe`, `pitr status`) are fine when the user asks for them. Every command that changes something is marked with a warning below. See [Safety rules](../SKILL.md#safety-rules).
 
@@ -2606,888 +2546,176 @@ Manage platform administration: companies, members, users, views, clients, backu
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `LGP_ADMIN_KEY` | Admin secret key for `X-Admin-Key` header | Yes (for all admin commands) |
+| `LGP_ADMIN_KEY` | Admin secret key for the `X-Admin-Key` header | Yes (for all admin commands) |
 
-If `LGP_ADMIN_KEY` is not set, admin requests fail. Ask the user to set it; do not ask for the key in the chat.
+If `LGP_ADMIN_KEY` is not set, the admin commands exit 1 before sending a request. Ask the user to set it; do not ask for the key in the chat.
+
+| Command | Route |
+|---------|-------|
+| `admin backup tables [--prefix <p>]` | `GET /api/admin/backups/tables?prefix=` |
+| `admin backup create --table <name>` / `--all` | `POST /api/admin/backups/create` `{tableName, all}` |
+| `admin backup list [--table <name>] [-s <status>] [--from <iso>] [--to <iso>]` | `GET /api/admin/backups?tableName=&status=&from=&to=` |
+| `admin backup describe --arn <arn>` | `GET /api/admin/backups/describe?arn=` |
+| `admin backup delete --arn <arn> [--yes]` | `DELETE /api/admin/backups?arn=` |
+| `admin backup restore --arn <arn> --target-table <name> [--yes]` | `POST /api/admin/backups/restore` `{backupArn, targetTableName}` |
+| `admin pitr status [--table <name>]` | `GET /api/admin/backups/pitr?tableName=` |
+| `admin pitr enable --table <name>` | `POST /api/admin/backups/pitr` `{tableName, enabled: true}` |
+| `admin pitr disable --table <name> [--yes]` | `POST /api/admin/backups/pitr` `{tableName, enabled: false}` |
+| `admin org-tree --company <id>` | `GET /api/admin/companies/<id>/org-tree` |
+| `admin companies list` | `GET /api/admin/companies` |
+| `admin companies show --id <id>` | `GET /api/admin/companies/<id>` |
+| `admin users list [--search <term>]` | `GET /api/admin/users?search=` |
+| `admin views` | `GET /api/admin/views` |
+| `admin clients` | `GET /api/admin/clients` |
 
 ---
 
 ### `admin org-tree`
 
-Display the organisation tree for a company showing members, roles, client access, and views. Shorthand for `admin companies org-tree`.
-
-**Syntax:**
+Show the organisation tree of a company: members, roles, client access and views (JSON).
 
 ```bash
 lgp admin org-tree --company <id> [--detailed] [--json]
 ```
 
-**Flags:**
-
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID to display org tree for |
-| `--detailed` | boolean | No | `false` | Show full view lists, client names, menuAccess, and permissions for each member |
-| `--json` | boolean | No | `false` | Output raw JSON from the org-tree API instead of ASCII tree |
-
-**Behavior:**
-- Calls `GET /api/admin/companies/<id>/org-tree` using `adminApiRequest`
-- Sorts members by role priority: owner > admin > member > viewer
-- Renders ASCII tree with Unicode box-drawing characters (├──, └──, │)
-- Basic mode shows `email [role, group]`, `Client Access: <mode>`, `Views: <count>`
-- Detailed mode additionally shows menu access and permissions for each member
-
-**Example (default):**
-
-```bash
-lgp admin org-tree --company company-abc123
-```
-
-**Expected output (default):**
-
-```
-Acme Corp
-├── owner@acme.com [owner, admin]
-│   ├── Client Access: all
-│   └── Views: 6 views
-├── user1@acme.com [member, user]
-│   ├── Client Access: specific (2 clients)
-│   └── Views: 3 views
-└── user2@acme.com [viewer, viewer]
-    ├── Client Access: all
-    └── Views: 1 view
-```
-
-**Example (detailed):**
-
-```bash
-lgp admin org-tree --company company-abc123 --detailed
-```
-
-**Expected output (detailed):**
-
-```
-Acme Corp
-├── owner@acme.com [owner, admin]
-│   ├── Client Access: all
-│   ├── Views: full, prod2, focus, marketing, sales, analyst
-│   ├── Menu Access: (none)
-│   └── Permissions: (none)
-└── user1@acme.com [member, user]
-    ├── Client Access: specific
-    │   ├── Q1 Campaign (client-abc)
-    │   └── Q2 Outbound (client-def)
-    ├── Views: prod2, focus
-    ├── Menu Access: dashboard, leads
-    └── Permissions: canExport=true, canDelete=false
-```
-
----
+| `--company <id>` | string | Yes | — | Company ID |
+| `--detailed` | boolean | No | `false` | Sent as `detailed=true`; the current route returns the same data either way |
+| `--json` | boolean | No | `false` | Sent as `format=json`; the current route always returns JSON |
 
 ### `admin companies list`
 
-List all companies with owner details, member counts, and client counts.
-
-**Syntax:**
-
-```bash
-lgp admin companies list [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Table columns:** `ID`, `Name`, `Owner Email`, `Members`, `Clients`, `Created`
-
-**Example:**
+List all companies with their owner, member and client counts.
 
 ```bash
 lgp admin companies list
 ```
 
-**Expected output (table):**
-
-```
-ID                                    Name           Owner Email          Members  Clients  Created
-------------------------------------  -------------  -------------------  -------  -------  ----------
-company-abc123                        Acme Corp      owner@acme.com       5        3        2026-01-15
-company-def456                        Beta Inc       admin@beta.io        2        1        2026-02-01
-```
-
----
-
 ### `admin companies show`
 
-Show detailed information for a specific company including members and data counts.
-
-**Syntax:**
+Show one company with its members.
 
 ```bash
-lgp admin companies show --id <companyId> [--json]
+lgp admin companies show --id <companyId>
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--id <companyId>` | string | Yes | — | Company ID to show details for |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin companies show --id company-abc123
-```
-
----
-
-### `admin companies members list`
-
-List all members of a specific company.
-
-**Syntax:**
-
-```bash
-lgp admin companies members list --company <id> [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID to list members for |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin companies members list --company company-abc123
-```
-
----
-
-### `admin companies members add`
-
-> **Warning: changes user access.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
-
-Add a new member to a company.
-
-**Syntax:**
-
-```bash
-lgp admin companies members add --company <id> --email <email> --role <role> [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID to add the member to |
-| `--email <email>` | string | Yes | — | Email address of the user to add |
-| `--role <role>` | string | Yes | — | Role: `owner`, `admin`, `member`, `viewer` |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
-
-```bash
-lgp admin companies members add --company company-abc123 --email newuser@acme.com --role member
-```
-
----
-
-### `admin companies members update`
-
-> **Warning: changes user access.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
-
-Update a company member's role, client access, and organisation rights.
-
-**Syntax:**
-
-```bash
-lgp admin companies members update --company <id> --user <userId> [options] [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID |
-| `--user <userId>` | string | Yes | — | User ID of the member to update |
-| `--role <role>` | string | No | — | New role: `owner`, `admin`, `member`, `viewer` |
-| `--access-mode <mode>` | string | No | — | Client access mode: `all`, `own`, `specific` |
-| `--client-ids <ids>` | string | No | — | Comma-separated client IDs (required when access-mode is `specific`) |
-| `--group <group>` | string | No | — | Organisation group: `admin`, `manager`, `user`, `viewer` |
-| `--menu-access <json>` | string | No | — | JSON array of menu keys (e.g., `'["dashboard","leads"]'`) |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
-
-```bash
-lgp admin companies members update --company company-abc123 --user usr-456 \
-  --role member --access-mode specific --client-ids "client-1,client-2" --group user
-```
-
----
-
-### `admin companies members remove`
-
-> **Warning: changes user access.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
-
-Remove a member from a company. Cannot remove the company owner.
-
-**Syntax:**
-
-```bash
-lgp admin companies members remove --company <id> --user <userId> [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID |
-| `--user <userId>` | string | Yes | — | User ID of the member to remove |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
-
-```bash
-lgp admin companies members remove --company company-abc123 --user usr-456
-```
-
----
-
-### `admin companies clients list`
-
-List all clients belonging to a specific company.
-
-**Syntax:**
-
-```bash
-lgp admin companies clients list --company <id> [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID to list clients for |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin companies clients list --company company-abc123
-```
-
----
-
-### `admin companies org-tree`
-
-Display the organisation tree for a company showing members, roles, client access, and views.
-
-**Syntax:**
-
-```bash
-lgp admin companies org-tree --company <id> [--detailed] [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--company <id>` | string | Yes | — | Company ID to display org tree for |
-| `--detailed` | boolean | No | `false` | Show full view lists, client names, menuAccess, and permissions for each member |
-| `--json` | boolean | No | `false` | Output raw JSON from the org-tree API instead of ASCII tree |
-
-**Example (default):**
-
-```bash
-lgp admin companies org-tree --company company-abc123
-```
-
-**Expected output (default):**
-
-```
-Acme Corp
-├── owner@acme.com [owner, admin]
-│   ├── Client Access: all
-│   └── Views: 6 views
-├── user1@acme.com [member, user]
-│   ├── Client Access: specific (2 clients)
-│   └── Views: 3 views
-└── user2@acme.com [viewer, viewer]
-    ├── Client Access: all
-    └── Views: 1 view
-```
-
-**Example (detailed):**
-
-```bash
-lgp admin companies org-tree --company company-abc123 --detailed
-```
-
-**Expected output (detailed):**
-
-```
-Acme Corp
-├── owner@acme.com [owner, admin]
-│   ├── Client Access: all
-│   ├── Views: full, prod2, focus, marketing, sales, analyst
-│   ├── Menu Access: (none)
-│   └── Permissions: (none)
-├── user1@acme.com [member, user]
-│   ├── Client Access: specific
-│   │   ├── Q1 Campaign (client-abc)
-│   │   └── Q2 Outbound (client-def)
-│   ├── Views: prod2, focus
-│   ├── Menu Access: dashboard, leads
-│   └── Permissions: canExport=true, canDelete=false
-└── user2@acme.com [viewer, viewer]
-    ├── Client Access: all
-    ├── Views: prod2
-    ├── Menu Access: (none)
-    └── Permissions: (none)
-```
-
----
 
 ### `admin users list`
 
-List all Cognito users with roles and view assignments. Supports search filtering.
-
-**Syntax:**
+List Cognito users with their role and allowed views.
 
 ```bash
-lgp admin users list [--search <term>] [--json]
+lgp admin users list [--search <term>]
 ```
-
-**Flags:**
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--search <term>` | string | No | — | Filter users by email substring (case-insensitive) |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
+| `--search <term>` | string | No | — | Case-insensitive substring of the email |
 
-**Table columns:** `Username`, `Email`, `Role`, `Views`, `Status`, `Master Admin`
+### `admin views`
 
-**Example:**
-
-```bash
-lgp admin users list --search acme
-```
-
----
-
-### `admin users set-role`
-
-> **Warning: changes user access.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Use an admin role only when the user explicitly asks for an admin.
-
-Set a user's role in Cognito.
-
-**Syntax:**
+List the view configurations.
 
 ```bash
-lgp admin users set-role --username <username> --role <role> [--json]
+lgp admin views
 ```
 
-**Flags:**
+### `admin clients`
 
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--username <username>` | string | Yes | — | Cognito username |
-| `--role <role>` | string | Yes | — | Role ID: `admin`, `companyAdmin`, `marketing`, `sales`, `analyst`, `viewer`, `custom` |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
+List all clients across companies.
 
 ```bash
-lgp admin users set-role --username user-abc123 --role marketing
+lgp admin clients
 ```
-
----
-
-### `admin users set-views`
-
-> **Warning: changes user access.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Grant only the views the person needs; never `*`.
-
-Set a user's allowed views in Cognito.
-
-**Syntax:**
-
-```bash
-lgp admin users set-views --username <username> --views <views> [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--username <username>` | string | Yes | — | Cognito username |
-| `--views <views>` | string | Yes | — | Comma-separated view IDs (e.g., `full,prod2,focus`) |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
-
-```bash
-lgp admin users set-views --username user-abc123 --views focus
-```
-
-Use `full` or several views only when the user asked for that access.
-
----
-
-### `admin views list`
-
-List all available view configurations and role definitions.
-
-**Syntax:**
-
-```bash
-lgp admin views list [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted tables |
-
-**Example:**
-
-```bash
-lgp admin views list
-```
-
----
-
-### `admin clients list`
-
-List all clients across all companies with company name resolution.
-
-**Syntax:**
-
-```bash
-lgp admin clients list [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin clients list
-```
-
-
----
 
 ### `admin backup tables`
 
-List all DynamoDB tables, optionally filtered by name prefix. Useful for discovering Amplify-managed tables before creating backups.
-
-**Syntax:**
+List DynamoDB tables.
 
 ```bash
-lgp admin backup tables [--prefix PREFIX] [--json]
+lgp admin backup tables [--prefix <p>]
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--prefix <PREFIX>` | string | No | — | Filter table names by prefix string |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin backup tables
-lgp admin backup tables --prefix Company
-lgp admin backup tables --json
-```
-
-**Expected output (table):**
-
-```
-Table Name
-------------------------------------
-Company-abc123def
-CompanyUser-abc123def
-Client-abc123def
-EnrichLeads-abc123def
-SourceLeads-abc123def
-...
-Found 25 tables
-```
-
-**Expected output (json):**
-
-```json
-{
-  "tables": ["Company-abc123def", "CompanyUser-abc123def", "Client-abc123def"],
-  "count": 3
-}
-```
-
----
 
 ### `admin backup create`
 
 > **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
 
-Create an on-demand backup for a single table or all discovered tables.
-
-**Syntax:**
+Create an on-demand backup of one table, or of all tables.
 
 ```bash
-lgp admin backup create --table <TABLE> [--json]
-lgp admin backup create --all [--json]
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--table <TABLE>` | string | One of `--table` or `--all` | — | DynamoDB table name to back up |
-| `--all` | boolean | One of `--table` or `--all` | `false` | Back up all discovered tables |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Backup naming convention:** `<tableName>-<YYYYMMDD>-<HHmmss>` (UTC)
-
-**Example — single table:**
-
-```bash
-lgp admin backup create --table Company-abc123def
-```
-
-**Expected output (single table):**
-
-```json
-{
-  "backup": {
-    "backupArn": "arn:aws:dynamodb:us-east-1:123456789012:table/Company-abc123def/backup/01234567890123-abcdef",
-    "tableName": "Company-abc123def",
-    "backupName": "Company-abc123def-20260315-143022",
-    "backupStatus": "CREATING",
-    "createdAt": "2026-03-15T14:30:22.000Z"
-  }
-}
-```
-
-**Example — all tables:**
-
-```bash
+lgp admin backup create --table <name>
 lgp admin backup create --all
 ```
 
-**Expected output (all tables, table format):**
-
-```
-Creating backups for 25 tables...
-✓ Company-abc123          Company-abc123-20260315-143022
-✓ CompanyUser-abc123      CompanyUser-abc123-20260315-143023
-✗ SomeTable-xyz           Table not found
-...
-Summary: 24 succeeded, 1 failed
-```
-
----
-
 ### `admin backup list`
 
-List existing backups with optional table name and status filters.
-
-**Syntax:**
+List existing backups.
 
 ```bash
-lgp admin backup list [--table TABLE] [--status STATUS] [--json]
+lgp admin backup list [--table <name>] [--status AVAILABLE|CREATING|DELETED] [--from <iso>] [--to <iso>]
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--table <TABLE>` | string | No | — | Filter backups by table name |
-| `--status <STATUS>` | string | No | — | Filter by status: `AVAILABLE`, `CREATING`, `DELETED` |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
-
-```bash
-lgp admin backup list
-lgp admin backup list --table Company-abc123def --status AVAILABLE
-lgp admin backup list --json
-```
-
-**Expected output (table):**
-
-```
-ARN (truncated)          Table              Status     Size       Created
------------------------  -----------------  ---------  ---------  ----------
-...abc123/backup-001     Company-abc123     AVAILABLE  1.0 MB     2026-03-15
-...abc123/backup-002     CompanyUser-abc    AVAILABLE  512.0 KB   2026-03-15
-```
-
----
 
 ### `admin backup describe`
 
-Get detailed information about a specific backup by ARN.
-
-**Syntax:**
+Show one backup.
 
 ```bash
-lgp admin backup describe --arn <ARN> [--json]
+lgp admin backup describe --arn <arn>
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--arn <ARN>` | string | Yes | — | Full backup ARN |
-| `--json` | boolean | No | `false` | Output raw JSON instead of key-value pairs |
-
-**Example:**
-
-```bash
-lgp admin backup describe --arn arn:aws:dynamodb:us-east-1:123456789012:table/Company-abc123/backup/01234567890123-abcdef
-```
-
-**Expected output (json):**
-
-```json
-{
-  "backup": {
-    "backupArn": "arn:aws:dynamodb:us-east-1:...",
-    "tableName": "Company-abc123",
-    "tableId": "abc123-def456",
-    "backupStatus": "AVAILABLE",
-    "backupType": "USER",
-    "backupSizeBytes": 1048576,
-    "itemCount": 5000,
-    "createdAt": "2026-03-15T14:30:22.000Z",
-    "expiryDate": null
-  }
-}
-```
-
----
 
 ### `admin backup delete`
 
 > **Warning: deletes data.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed. A deleted backup cannot be recovered.
 
-Delete a specific backup by ARN.
-
-**Syntax:**
-
 ```bash
-lgp admin backup delete --arn <ARN> [--yes] [--json]
+lgp admin backup delete --arn <arn> [--yes]
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--arn <ARN>` | string | Yes | — | Full backup ARN to delete |
-| `--yes` | boolean | No | `false` | Skip the confirmation prompt. Use only after the user agreed. |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted confirmation |
-
-**Example:**
-
-```bash
-lgp admin backup delete --arn arn:aws:dynamodb:us-east-1:123456789012:table/Company-abc123/backup/01234567890123-abcdef
-```
-
-**Expected output (json):**
-
-```json
-{
-  "deleted": {
-    "backupArn": "arn:aws:dynamodb:us-east-1:...",
-    "tableName": "Company-abc123"
-  }
-}
-```
-
-**Error cases:**
-- Backup not found → 404
-- Backup still in CREATING status → 400 "Cannot delete a backup that is still being created"
-
----
 
 ### `admin backup restore`
 
 > **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed.
 
-Restore a table from a backup to a new target table name.
-
-**Syntax:**
+Restore a backup into a new table.
 
 ```bash
-lgp admin backup restore --arn <ARN> --target-table <NAME> [--yes] [--json]
+lgp admin backup restore --arn <arn> --target-table <name> [--yes]
 ```
 
-**Flags:**
+### `admin pitr status`
 
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--arn <ARN>` | string | Yes | — | Full backup ARN to restore from |
-| `--target-table <NAME>` | string | Yes | — | Name for the restored table (must not already exist) |
-| `--yes` | boolean | No | `false` | Skip the confirmation prompt. Use only after the user agreed. |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted output |
-
-**Example:**
+Show point-in-time recovery status, for one table or all tables.
 
 ```bash
-lgp admin backup restore \
-  --arn arn:aws:dynamodb:us-east-1:123456789012:table/Company-abc123/backup/01234567890123-abcdef \
-  --target-table Company-abc123-restored-20260315
+lgp admin pitr status [--table <name>]
 ```
 
-**Expected output (json):**
+### `admin pitr enable`
 
-```json
-{
-  "restored": {
-    "targetTableName": "Company-abc123-restored-20260315",
-    "tableArn": "arn:aws:dynamodb:us-east-1:...",
-    "tableStatus": "CREATING",
-    "sourceBackupArn": "arn:aws:dynamodb:us-east-1:..."
-  }
-}
-```
-
-**Error cases:**
-- Backup not found → 404
-- Target table already exists → 409
-
----
-
-### `admin backup pitr-status`
-
-Check Point-in-Time Recovery (PITR) status for one or all tables.
-
-**Syntax:**
+> **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
 
 ```bash
-lgp admin backup pitr-status [--table TABLE] [--json]
+lgp admin pitr enable --table <name>
 ```
 
-**Flags:**
+### `admin pitr disable`
 
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--table <TABLE>` | string | No | — | Specific table to check; if omitted, checks all tables |
-| `--json` | boolean | No | `false` | Output raw JSON instead of formatted table |
-
-**Example:**
+> **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed.
 
 ```bash
-lgp admin backup pitr-status
-lgp admin backup pitr-status --table Company-abc123def
-lgp admin backup pitr-status --json
+lgp admin pitr disable --table <name> [--yes]
 ```
 
-**Expected output (table):**
-
-```
-Table Name               PITR     Earliest Restore     Latest Restore
------------------------  -------  -------------------  -------------------
-Company-abc123           Enabled  2026-03-10 00:00     2026-03-15 14:30
-CompanyUser-abc123       Disabled -                    -
-```
-
----
-
-### `admin backup pitr-enable`
-
-> **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). In the CLI this command is `lgp admin pitr enable --table <name>`.
-
-Enable Point-in-Time Recovery on a specific table.
-
-**Syntax:**
-
-```bash
-lgp admin backup pitr-enable --table <TABLE>
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--table <TABLE>` | string | Yes | — | DynamoDB table name to enable PITR on |
-
-**Example:**
-
-```bash
-lgp admin backup pitr-enable --table Company-abc123def
-```
-
-**Expected output:**
-
-```json
-{
-  "tableName": "Company-abc123def",
-  "pitrEnabled": true,
-  "message": "PITR enabled successfully"
-}
-```
-
----
-
-### `admin backup pitr-disable`
-
-> **Warning: platform admin action on a shared service.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Without a terminal the CLI refuses to run unless you add `--yes`; add it only after the user agreed. In the CLI this command is `lgp admin pitr disable --table <name> [--yes]`. Disabling PITR removes the ability to restore to a point in time.
-
-Disable Point-in-Time Recovery on a specific table.
-
-**Syntax:**
-
-```bash
-lgp admin backup pitr-disable --table <TABLE>
-```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--table <TABLE>` | string | Yes | — | DynamoDB table name to disable PITR on |
-
-**Example:**
-
-```bash
-lgp admin backup pitr-disable --table Company-abc123def
-```
-
-**Expected output:**
-
-```json
-{
-  "tableName": "Company-abc123def",
-  "pitrEnabled": false,
-  "message": "PITR disabled successfully"
-}
-```
-
+The server has more admin routes that the CLI does not wrap (company members, user roles and views, invitations). Use the LeadGenius web app for those.
 
 ---
 
 ## account-analysis
 
-Company-level lead analytics: group leads by company, compute aggregate metrics, and export results. All subcommands default to `--format table` (unlike the global `json` default).
+Company-level lead analytics: group leads by company, compute aggregate metrics, and export results. Routes: `GET /api/automation/account-analysis/companies`, `/account-analysis/analyze`, `/account-analysis/export`. The CLI has no local cache: the `--no-cache` and `--refresh` flags of earlier docs do not exist.
 
 ### `account-analysis list`
 
-List company groups with sorting and filtering.
+List company groups with sorting and filtering (`GET /api/automation/account-analysis/companies` with `client_id`, `sort_by`, `order`, `limit`, `min_leads`).
 
 **Syntax:**
 
@@ -3499,14 +2727,11 @@ lgp account-analysis list --client <ID> [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <ID>` | string | Yes | — | Client ID to analyze |
-| `--sort <field>` | string | No | `count` | Sort field: `count`, `avg_score`, `total_score` |
+| `-c, --client <ID>` | string | Yes without a terminal | picker | Client ID to analyze |
+| `--sort <field>` | string | No | `count` | Sort field (`sort_by`): `count`, `avg_score`, `total_score` |
 | `--order <dir>` | string | No | `desc` | Sort direction: `asc`, `desc` |
-| `--limit <n>` | integer | No | all | Return top N companies |
-| `--min-leads <n>` | integer | No | — | Exclude companies with fewer leads |
-| `--format <fmt>` | string | No | `table` | Output format: `json` or `table` |
-| `--no-cache` | boolean | No | `false` | Bypass local cache |
-| `--refresh` | boolean | No | `false` | Invalidate cache and fetch fresh data |
+| `-l, --limit <n>` | integer | No | all | Return top N companies |
+| `--min-leads <n>` | integer | No | — | Exclude companies with fewer leads (`min_leads`) |
 
 **Table columns:** Company Name, Domain, Lead Count, Avg Score, Total Score
 
@@ -3536,12 +2761,8 @@ lgp account-analysis analyze --client <ID> [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <ID>` | string | Yes | — | Client ID to analyze |
+| `-c, --client <ID>` | string | Yes without a terminal | picker | Client ID to analyze |
 | `--company <name>` | string | No | — | Specific company name (case-insensitive) |
-| `--limit <n>` | integer | No | all | Return top N companies |
-| `--format <fmt>` | string | No | `table` | Output format: `json` or `table` |
-| `--no-cache` | boolean | No | `false` | Bypass local cache |
-| `--refresh` | boolean | No | `false` | Invalidate cache and fetch fresh data |
 
 **Without `--company`:** Table with columns: Company, Leads, Avg Score, Median, Max, Min, Velocity, Champion
 
@@ -3565,7 +2786,7 @@ lgp account-analysis analyze \
 
 ### `account-analysis export`
 
-Export analysis results to CSV or JSON file (or stdout).
+Export analysis results to CSV or JSON file (or stdout), via `GET /api/automation/account-analysis/export?client_id=&format=`. The format comes from the global `--format` option (`csv` or `json`; default `json`). The CSV is written as is to `--output` or stdout.
 
 **Syntax:**
 
@@ -3577,11 +2798,9 @@ lgp account-analysis export --client <ID> --format <csv|json> [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <ID>` | string | Yes | — | Client ID to analyze |
-| `--format <fmt>` | string | Yes | — | Export format: `csv` or `json` |
+| `-c, --client <ID>` | string | Yes without a terminal | picker | Client ID to analyze |
+| `--format <fmt>` | string | No | `json` | Export format: `csv` or `json` (global option) |
 | `--output <path>` | string | No | stdout | File path to write output to |
-| `--no-cache` | boolean | No | `false` | Bypass local cache |
-| `--refresh` | boolean | No | `false` | Invalidate cache and fetch fresh data |
 
 **Example — export CSV to file:**
 
@@ -3604,37 +2823,17 @@ lgp account-analysis export \
 
 ### `account-analysis cache-clear`
 
-Clear the local ABLA cache for a specific client or all clients.
-
-**Syntax:**
+**Not available through the API key.** The server has no account-analysis cache route (`POST /api/automation/account-analysis/cache-clear` does not exist). The command prints `This command is not available through the API key. Use the LeadGenius web app.` and exits 1 without sending a request.
 
 ```bash
-lgp account-analysis cache-clear [options]
+lgp account-analysis cache-clear [--client <ID>]   # exits 1: not available
 ```
-
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `--client <ID>` | string | No | — | Clear cache for a specific client (omit to clear all) |
-
-**Example:**
-
-```bash
-lgp account-analysis cache-clear --client cl_9f3a2b7e
-```
-
-**Cache details:**
-- Location: `~/.leadgenius/abla-cache.json`
-- TTL: 15 minutes
-- Use `--no-cache` on any subcommand to bypass cache for a single request
-- Use `--refresh` to invalidate and re-fetch
 
 ---
 
 ## shares
 
-Manage shared CRM/SDR view links: list, create, extend expiration, revoke, and reactivate.
+Manage shared CRM/SDR view links: list, create, extend expiration, revoke, and reactivate. Routes: `GET`/`POST /api/automation/shares`, `GET`/`PATCH`/`DELETE /api/automation/shares/[id]`.
 
 ### `shares list`
 
@@ -3650,9 +2849,8 @@ lgp shares list [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--status <status>` | string | No | `all` | Filter: `active`, `revoked`, `expired`, `all` |
-| `--client <id>` | string | No | — | Filter by client ID |
-| `--limit <n>` | integer | No | `50` | Maximum results |
+| `-s, --status <status>` | string | No | `all` | Filter: `active`, `revoked`, `expired`, `all` |
+| `-c, --client <id>` | string | No | — | Filter by client ID |
 
 **Example:**
 
@@ -3693,7 +2891,6 @@ lgp shares create [options]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--client <id>` | string | No | — | Client ID to scope the shared view |
 | `--view-type <type>` | string | No | `sdr` | View type: `sdr` or `crm` |
 | `--allow-edit` | boolean | No | `false` | Allow recipients to edit lead status/notes |
 | `--days <n>` | integer | No | `7` | Expiration in days (1-365) |
@@ -3702,12 +2899,12 @@ lgp shares create [options]
 
 ```bash
 lgp shares create --view-type crm --days 30 --allow-edit
-lgp shares create --client cl_9f3a2b7e --days 14
+lgp shares create --days 14
 ```
 
 ### `shares extend`
 
-Extend the expiration of an existing shared link.
+Extend the expiration of an existing shared link (`PATCH /shares/[id]` with `{additionalDays}`; counted from now or the current expiry, whichever is later).
 
 **Syntax:**
 
@@ -3729,7 +2926,7 @@ lgp shares extend sv_abc123 --days 30
 
 ### `shares set-expiry`
 
-Set an explicit expiration date on a shared link.
+Set an explicit expiration date on a shared link (`PATCH /shares/[id]` with `{expiresAt}`; the date must be in the future).
 
 **Syntax:**
 
@@ -3751,7 +2948,7 @@ lgp shares set-expiry sv_abc123 --date 2026-06-30T00:00:00.000Z
 
 ### `shares revoke`
 
-Revoke (disable) a shared link. The link URL will stop working immediately.
+Revoke (disable) a shared link (`DELETE /shares/[id]`, a soft delete that sets `isActive: false`). The link URL will stop working immediately. `shares reactivate` undoes it.
 
 **Syntax:**
 
@@ -3767,7 +2964,7 @@ lgp shares revoke sv_abc123
 
 ### `shares reactivate`
 
-Re-enable a previously revoked shared link. Optionally extend its expiration.
+Re-enable a previously revoked shared link (`PATCH /shares/[id]` with `{reactivate: true, additionalDays?}`). Optionally extend its expiration.
 
 **Syntax:**
 

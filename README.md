@@ -76,9 +76,9 @@ Run `npx skills add epsimoai/leadgenius-cli` and pick your agent, or copy the `s
 
 | Variable | Status | Where to get it |
 | --- | --- | --- |
-| `LGP_API_KEY` | Required | In the [LeadGenius app](https://app.leadgenius.app), open Settings → API, then create or copy your API key |
+| `LGP_API_KEY` | Required | Create it in the LeadGenius web app at https://app.leadgenius.app/settings-api-keys |
 | `LGP_URL` | Optional | Defaults to `https://app.leadgenius.app`; set it only to target another API base URL |
-| `LGP_ADMIN_KEY` | Optional | LeadGenius administrator key, needed only for `cognito` and `admin` commands |
+| `LGP_ADMIN_KEY` | Optional | LeadGenius administrator key, needed only for `cognito`, `admin` and `users provision`. The CLI sends it only on those commands |
 
 Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chats, prompts and commits.
 
@@ -129,8 +129,8 @@ lgp
 # List leads (prompts for client selection)
 lgp leads list
 
-# Search leads (case-insensitive)
-lgp leads search -q "eric"
+# Search leads (exact match on email, first name [+ last name], or URL)
+lgp leads search -q "Eric"
 
 # Import from CSV
 lgp leads import --file leads.csv
@@ -170,7 +170,7 @@ Commands that need a password (`users provision`, `cognito create`, `cognito set
 ### auth — Authentication
 
 ```bash
-lgp auth test                    # verify API key
+lgp auth test                    # verify API key (exit code 1 if it is invalid)
 ```
 
 ### leads — Lead Management
@@ -179,16 +179,17 @@ lgp auth test                    # verify API key
 lgp leads list                   # list leads (shows client picker)
 lgp leads list -c <client-id>    # list with explicit client
 lgp leads get <id>               # get lead detail
-lgp leads search -q "Jane Doe"   # smart search (name, email, or URL)
+lgp leads search -q "Jane Doe"   # smart search: email, "First Last", first name, or URL (exact match)
 lgp leads import --file data.csv # import from CSV
 lgp leads import --file data.json
 lgp leads dedup -c <id> -m email # find duplicates
 lgp leads dedup-resolve --keep <id> --merge <id1>,<id2>
-lgp leads transfer --from <id> --to <id> --dry-run
+lgp leads transfer --from <id> --to <id> --all --dry-run
+lgp leads update-batch --field title --csv updates.csv   # CSV columns: id,title; PUT /leads, 25 per request
 lgp leads activity <leadId> -t email_sent --notes "Follow-up"
 lgp leads activities <leadId>    # engagement history
 lgp leads validate-ownership     # scan for orphaned leads
-lgp leads prune-blanks --client-id <id> --dry-run
+# lgp leads prune-blanks: not available (no API route), exits 1
 ```
 
 ### tasks — Background Jobs
@@ -221,10 +222,10 @@ lgp companies get <id>
 lgp companies leads <id>         # leads for a company
 lgp companies content-analysis <id>
 lgp companies aggregate -c <client>
-lgp companies events list
-lgp companies events create --company-id <id> --type new_lead
+lgp companies events list -c <client>
+lgp companies events create --company-id <territoryCompanyId> --type new_lead --title "New lead"
 lgp companies events generate -c <client>
-lgp companies events radar
+lgp companies events radar -c <client>
 ```
 
 ### users — User Management
@@ -272,7 +273,7 @@ lgp cognito set-attributes -e user@example.com --attributes '{"custom:allowed_vi
 lgp epsimo activate -e user@example.com   # asks for the password, saves the token
 lgp epsimo info                  # profile & plan
 lgp epsimo credits               # credit balance
-lgp epsimo purchase -a 100
+lgp epsimo purchase --amount 100
 lgp epsimo threads               # thread usage
 ```
 
@@ -293,6 +294,7 @@ Supported tables: `Company`, `CompanyUser`, `ICP`, `ABMCampaign`, `TargetAccount
 ### generate — Lead Generation
 
 ```bash
+# from-icp and direct spend EpsimoAI credits (1 per saved lead); run `lgp epsimo activate` first
 lgp generate from-icp --icp <id> -c <client> --max-leads 200
 lgp generate direct --provider <name> --config '{}' -c <client>
 lgp generate status <runId>
@@ -304,18 +306,19 @@ lgp generate schedule resume <id>
 lgp generate schedule delete <id>
 ```
 
-### campaigns — ABM Campaigns
+### campaigns - ABM Campaigns
+
+Not available: the API has no `/campaigns` route, so `lgp campaigns list/create` exit 1. Use `lgp fsd campaigns` for pipeline campaigns, or the ABMCampaign table:
 
 ```bash
-lgp campaigns list
-lgp campaigns create -n "Q2 Campaign" --type abm
+lgp tables list ABMCampaign
 ```
 
 ### clients — Client Management
 
 ```bash
 lgp clients list
-lgp clients create -n "Acme Corp" --url https://example.com
+lgp clients create -n "Acme Corp" --company-url https://example.com
 ```
 
 ### shares — Shared Links
@@ -348,11 +351,9 @@ lgp maintenance enhancements list
 lgp maintenance enhancements request --desc "Feature idea" --email dev@example.com
 ```
 
-### pipeline — Analytics
+### pipeline - Analytics
 
-```bash
-lgp pipeline --start 2026-04-01 --end 2026-05-01
-```
+Not available through the API key: `lgp pipeline` exits 1. Use the LeadGenius web app.
 
 ### account-analysis — Account Intelligence
 
@@ -360,7 +361,7 @@ lgp pipeline --start 2026-04-01 --end 2026-05-01
 lgp account-analysis list -c <client>
 lgp account-analysis analyze -c <client> --company "Acme"
 lgp account-analysis export -c <client> --format csv --output report.csv
-lgp account-analysis cache-clear
+# lgp account-analysis cache-clear: not available (no API route), exits 1
 ```
 
 ### admin — System Administration
