@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import dotenv from 'dotenv';
-import { ApiClient } from '../core/api.js';
+import { ApiClient, DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../core/api.js';
 import { loadSession, saveSession } from './session.js';
 import { resolveCredential, warnSecretOnCommandLine } from './secrets.js';
 import { packageVersion } from './utils.js';
@@ -11,6 +11,12 @@ dotenv.config();
 const session = loadSession();
 const program = new Command();
 
+/** Saved base URL, with the retired api.leadgenius.app host moved to app.leadgenius.app. */
+function savedBaseUrl(): string | undefined {
+  const saved = session.baseUrl?.replace(/\/$/, '');
+  return saved === RETIRED_BASE_URL ? DEFAULT_BASE_URL : session.baseUrl;
+}
+
 program
   .name('lgp')
   .description('LeadGenius Pro Automation CLI')
@@ -18,7 +24,7 @@ program
 
 program
   .option('-k, --api-key <key>', 'API key (prefer the LGP_API_KEY environment variable; a key passed here is visible in shell history)')
-  .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || session.baseUrl || 'https://api.leadgenius.app')
+  .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || savedBaseUrl() || DEFAULT_BASE_URL)
   .option('-a, --admin-key <key>', 'Admin key for admin commands (prefer the LGP_ADMIN_KEY environment variable)')
   .option('-f, --format <format>', 'Output format: json or table', 'json');
 

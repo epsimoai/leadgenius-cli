@@ -86,7 +86,7 @@ Webhook payloads, lead and company fields, CSV and JSON imports, data scraped by
 | Variable | Status | Description |
 |----------|--------|-------------|
 | `LGP_API_KEY` | Required. The user sets it. | LeadGenius API key (`lgp_` prefix). Takes precedence over a key saved with `lgp config set api-key`. |
-| `LGP_URL` | Optional | API base URL (default: https://api.leadgenius.app) |
+| `LGP_URL` | Optional | API base URL (default: https://app.leadgenius.app) |
 | `LGP_ADMIN_KEY` | Optional. The user sets it. | Administrator key, needed only for `cognito` and `admin` commands |
 | `LGP_EPSIMO_TOKEN` | Optional | EpsimoAI token. Usually not needed: `lgp epsimo activate` saves the token to the session. |
 
@@ -275,7 +275,7 @@ The TUI provides client picker dropdowns, auto-authentication for EpsimoAI, and 
 ## API Base URL
 
 ```
-https://api.leadgenius.app/api/automation/
+https://app.leadgenius.app/api/automation/
 ```
 
 ## Environment Variables

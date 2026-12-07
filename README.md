@@ -77,7 +77,7 @@ Run `npx skills add epsimoai/leadgenius-cli` and pick your agent, or copy the `s
 | Variable | Status | Where to get it |
 | --- | --- | --- |
 | `LGP_API_KEY` | Required | In the [LeadGenius app](https://app.leadgenius.app), open Settings → API, then create or copy your API key |
-| `LGP_URL` | Optional | Defaults to `https://api.leadgenius.app`; set it only to target another API base URL |
+| `LGP_URL` | Optional | Defaults to `https://app.leadgenius.app`; set it only to target another API base URL |
 | `LGP_ADMIN_KEY` | Optional | LeadGenius administrator key, needed only for `cognito` and `admin` commands |
 
 Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chats, prompts and commits.
@@ -161,7 +161,7 @@ Commands that need a password (`users provision`, `cognito create`, `cognito set
 | Flag | Default | Description |
 |------|---------|-------------|
 | `-k, --api-key <key>` | `LGP_API_KEY` env / saved session | API key (lgp_ prefix). Prefer `LGP_API_KEY`. |
-| `-u, --url <url>` | `https://api.leadgenius.app` | API base URL |
+| `-u, --url <url>` | `https://app.leadgenius.app` | API base URL |
 | `-a, --admin-key <key>` | `LGP_ADMIN_KEY` env / saved session | Admin key for admin commands. Prefer `LGP_ADMIN_KEY`. |
 | `-f, --format <fmt>` | smart | `json` for raw JSON output |
 
@@ -389,7 +389,7 @@ lgp admin clients
 ```bash
 lgp config show                  # view saved session (secrets masked) and the API key source
 lgp config set api-key           # save a secret (hidden prompt or stdin)
-lgp config set url https://api.leadgenius.app
+lgp config set url https://app.leadgenius.app
 lgp config get api-key           # masked; add --reveal to print it
 lgp config reset                 # clear all saved data
 ```
@@ -493,7 +493,7 @@ npx tsc --noEmit
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `LGP_API_KEY` | API key (lgp_ prefix) | — |
-| `LGP_URL` | API base URL | `https://api.leadgenius.app` |
+| `LGP_URL` | API base URL | `https://app.leadgenius.app` |
 | `LGP_ADMIN_KEY` | Admin key for admin commands | — |
 
 ## License

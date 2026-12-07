@@ -18,7 +18,7 @@ npm install -g leadgenius-cli
 |----------|-------------|---------|
 | `LGP_API_KEY` | API key with `lgp_` prefix. Set by the user. Takes precedence over a saved session. | — (required) |
 | `LGP_ADMIN_KEY` | Admin key for `admin` and `cognito` commands and rate-limit bypass. Set by the user. | — (optional) |
-| `LGP_URL` | Base URL of the LeadGenius API | `https://api.leadgenius.app` |
+| `LGP_URL` | Base URL of the LeadGenius API | `https://app.leadgenius.app` |
 | `LGP_EPSIMO_TOKEN` | EpsimoAI token for `epsimo` commands. Usually not needed: `lgp epsimo activate` saves it to the session. | — (optional) |
 
 **Setup (done by the user, not the agent):** the user puts `LGP_API_KEY` in their shell profile or loads it from a secret manager, or runs `lgp config set api-key` in their own terminal, which asks for the key with hidden input and saves it to `~/.leadgenius-cli/session.json` (file mode 0600, folder mode 0700). A key that comes from the environment is never written to disk.
@@ -42,7 +42,7 @@ These options apply to every command.
 |--------|------|----------|---------|-------------|
 | `--api-key <key>` | string | No | `LGP_API_KEY`, then saved session | API key. Kept for backward compatibility. Do not use it: the key ends up in shell history and the process list. The CLI prints a warning when it is used. |
 | `--admin-key <key>` | string | No | `LGP_ADMIN_KEY`, then saved session | Admin key. Same caveat as `--api-key`: use `LGP_ADMIN_KEY` instead. |
-| `--url <url>` | string | No | `LGP_URL` env var or `https://api.leadgenius.app` | Base URL of the LeadGenius API |
+| `--url <url>` | string | No | `LGP_URL` env var or `https://app.leadgenius.app` | Base URL of the LeadGenius API |
 | `--format <fmt>` | string | No | `json` | Output format: `json` or `table` |
 
 When `LGP_ADMIN_KEY` is set, the CLI sends an `X-Admin-Key` header alongside `X-API-Key`. This bypasses all rate limits. The API key is still required for authentication — the admin key only removes rate limiting.

@@ -5,6 +5,7 @@
   "description": "Browser interface for LeadGenius Pro Automation API",
   "permissions": ["storage", "identity"],
   "host_permissions": [
+    "https://app.leadgenius.app/*",
     "https://api.leadgenius.app/*",
     "http://localhost:3000/*",
     "https://*.auth.us-east-1.amazoncognito.com/*"
