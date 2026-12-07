@@ -53,6 +53,25 @@ export function getClient(options: { epsimoToken?: string } = {}): ApiClient {
   });
 }
 
+/**
+ * Client for the admin routes under /api/admin, which authenticate with the
+ * X-Admin-Key header only. Exits with an error when no admin key is set.
+ */
+export function getAdminClient(): ApiClient {
+  const opts = program.opts();
+  const adminKey = resolveCredential(opts.adminKey, process.env.LGP_ADMIN_KEY, session.adminKey);
+  if (!adminKey.value) {
+    console.error('Error: this admin command needs an admin key. Set the LGP_ADMIN_KEY environment variable.');
+    process.exit(1);
+  }
+  if (adminKey.source === 'flag' && !warnedFlagSecret) {
+    warnSecretOnCommandLine('--admin-key', 'Set LGP_ADMIN_KEY in your environment instead.');
+    warnedFlagSecret = true;
+  }
+  const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
+  return new ApiClient({ apiKey: apiKey.value || '', baseUrl: opts.url, adminKey: adminKey.value });
+}
+
 import { smartFormat } from './smart-fmt.js';
 
 /** True when the caller asked for raw JSON output (--format json). */

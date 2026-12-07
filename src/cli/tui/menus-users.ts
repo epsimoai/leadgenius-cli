@@ -83,10 +83,10 @@ export async function orgMenu() {
         const companyId = await menuInput('Company ID:');
         const email = await menuInput('User email:');
         const role = await menuInput('Role:', 'member');
-        printJson(await c.put('/companies/manage', { id: companyId, action: 'add-user', email, role }));
+        printJson(await c.put('/companies/manage', { company_id: companyId, action: 'add-user', email, role }));
       } else if (action === 'remove-user') {
         const userId = await menuInput('User ID:');
-        if (await menuConfirm(`Remove user ${userId}?`)) printJson(await c.put('/companies/manage', { action: 'remove-user', userId }));
+        if (await menuConfirm(`Remove user ${userId}?`)) printJson(await c.put('/companies/manage', { action: 'remove-user', id: userId }));
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
