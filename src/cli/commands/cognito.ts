@@ -79,7 +79,7 @@ export function registerCognitoCommands(program: Command) {
     .requiredOption('--attributes <json>', 'JSON object of attributes')
     .action(async (options) => {
       let attributes: any;
-      try { attributes = JSON.parse(options.attributes); } catch { console.error('Error: Invalid JSON for --attributes.'); return; }
+      try { attributes = JSON.parse(options.attributes); } catch { console.error('Error: Invalid JSON for --attributes.'); process.exitCode = 1; return; }
       formatOutput(await getClient().put('/users/cognito', { email: options.email, action: 'set-attributes', attributes }));
     });
 }

@@ -35,7 +35,7 @@ export function registerTablesCommands(program: Command) {
         const response = await client.post(`/tables/${tableName}`, body);
         formatOutput(response);
       } catch (e: any) {
-        console.error('Error: Invalid JSON data. ' + e.message);
+        console.error('Error: Invalid JSON data. ' + e.message); process.exitCode = 1;
       }
     });
 
@@ -50,7 +50,7 @@ export function registerTablesCommands(program: Command) {
         const response = await client.put(`/tables/${tableName}/${id}`, body);
         formatOutput(response);
       } catch (e: any) {
-        console.error('Error: Invalid JSON data. ' + e.message);
+        console.error('Error: Invalid JSON data. ' + e.message); process.exitCode = 1;
       }
     });
 

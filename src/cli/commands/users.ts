@@ -38,7 +38,7 @@ export function registerUsersCommands(program: Command) {
       if (options.group) body.group = options.group;
       if (options.userId) body.user_id = options.userId;
       if (options.menuAccess) body.menuAccess = options.menuAccess.split(',');
-      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); return; } }
+      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); process.exitCode = 1; return; } }
       if (options.clientAccessMode) body.clientAccessMode = options.clientAccessMode;
       if (options.allowedClientIds) body.allowedClientIds = options.allowedClientIds.split(',');
       formatOutput(await getClient().post('/users', body));
@@ -60,7 +60,7 @@ export function registerUsersCommands(program: Command) {
       if (options.group) body.group = options.group;
       if (options.status) body.status = options.status;
       if (options.menuAccess) body.menuAccess = options.menuAccess.split(',');
-      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); return; } }
+      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); process.exitCode = 1; return; } }
       if (options.clientAccessMode) body.clientAccessMode = options.clientAccessMode;
       if (options.allowedClientIds) body.allowedClientIds = options.allowedClientIds.split(',');
       formatOutput(await getClient().put(`/users/${id}`, body));
@@ -104,7 +104,7 @@ export function registerUsersCommands(program: Command) {
       if (options.role) body.role = options.role;
       if (options.group) body.group = options.group;
       if (options.menuAccess) body.menuAccess = options.menuAccess.split(',');
-      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); return; } }
+      if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); process.exitCode = 1; return; } }
       if (options.clientAccessMode) body.clientAccessMode = options.clientAccessMode;
       if (options.allowedClientIds) body.allowedClientIds = options.allowedClientIds.split(',');
       if (options.apiKeyName) body.apiKeyName = options.apiKeyName;

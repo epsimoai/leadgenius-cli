@@ -137,14 +137,21 @@ export function smartFormat(res: any) {
   if (!res || typeof res !== 'object') { console.log(res); return; }
 
   if (res.success === false) {
-    console.log(`\n  \x1b[31m✗ ${res.error || 'Request failed'}\x1b[0m`);
-    if (res.details) console.log(`  \x1b[90m${res.details}\x1b[0m`);
-    if (res.code) console.log(`  \x1b[90mCode: ${res.code}\x1b[0m`);
-    console.log();
+    // Errors go to stderr so stdout stays clean for callers that parse it.
+    console.error(`\n  \x1b[31m✗ ${res.error || 'Request failed'}\x1b[0m`);
+    if (res.details) console.error(`  \x1b[90m${res.details}\x1b[0m`);
+    if (res.code) console.error(`  \x1b[90mCode: ${res.code}\x1b[0m`);
+    if (res.data && typeof res.data === 'object') { console.error(); printRecord(res.data); }
+    console.error();
     return;
   }
 
-  const data = res.data;
+  let data = res.data;
+  if (data === undefined || data === null) {
+    // Some routes return their fields at the top level ({ success, items, count, runId, ... }).
+    const { success: _s, requestId: _r, message: _m, ...rest } = res;
+    if (Object.keys(rest).length > 0) data = rest;
+  }
   if (data === undefined || data === null) {
     console.log(`\n  \x1b[32m✓\x1b[0m ${res.message || 'Success'}\n`);
     return;

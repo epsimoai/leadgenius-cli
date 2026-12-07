@@ -23,7 +23,7 @@ program
 
 let warnedFlagSecret = false;
 
-export function getClient(): ApiClient {
+export function getClient(options: { epsimoToken?: string } = {}): ApiClient {
   const opts = program.opts();
   // Precedence: --api-key flag, then LGP_API_KEY, then the saved session.
   const apiKey = resolveCredential(opts.apiKey, process.env.LGP_API_KEY, session.apiKey);
@@ -48,14 +48,23 @@ export function getClient(): ApiClient {
   return new ApiClient({
     apiKey: apiKey.value,
     baseUrl: opts.url,
-    adminKey: adminKey.value
+    adminKey: adminKey.value,
+    epsimoToken: options.epsimoToken,
   });
 }
 
 import { smartFormat } from './smart-fmt.js';
 
+/** True when the caller asked for raw JSON output (--format json). */
+export function jsonOutput(): boolean {
+  return process.argv.includes('--format') && program.opts().format === 'json';
+}
+
+/** Print an API response. A failed response (success: false) sets exit code 1. */
 export function formatOutput(data: any) {
-  if (process.argv.includes('--format') && program.opts().format === 'json') {
+  const failed = !!data && typeof data === 'object' && data.success === false;
+  if (failed) process.exitCode = 1;
+  if (jsonOutput()) {
     console.log(JSON.stringify(data, null, 2));
   } else {
     smartFormat(data);
