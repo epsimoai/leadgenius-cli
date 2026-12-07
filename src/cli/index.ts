@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { ApiClient } from '../core/api.js';
 import { loadSession, saveSession } from './session.js';
 import { resolveCredential, warnSecretOnCommandLine } from './secrets.js';
+import { packageVersion } from './utils.js';
 
 dotenv.config();
 
@@ -13,7 +14,7 @@ const program = new Command();
 program
   .name('lgp')
   .description('LeadGenius Pro Automation CLI')
-  .version('2.0.7');
+  .version(packageVersion());
 
 program
   .option('-k, --api-key <key>', 'API key (prefer the LGP_API_KEY environment variable; a key passed here is visible in shell history)')
