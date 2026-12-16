@@ -1,5 +1,6 @@
 import { getTuiClient, getTuiAdminClient, menuSelect, menuInput, menuPassword, menuConfirm, printJson, pause, BACK, backChoice, cognitoAuth, epsimoExchange } from './engine.js';
 import { formatEpsimo as fmtEpsimo } from '../epsimo-fmt.js';
+import { BUY_CREDITS_MESSAGE } from '../utils.js';
 import { saveSession, getSessionValue } from '../session.js';
 
 export async function usersMenu() {
@@ -43,7 +44,8 @@ export async function usersMenu() {
         const name = await menuInput('Display name (or blank):');
         const companyId = await menuInput('Company ID to join (or blank for new):');
         const companyName = companyId ? undefined : await menuInput('New company name (or blank):');
-        const body: any = { email, password: pwd, createApiKey: await menuConfirm('Create API key?', true) };
+        // Server default: a key for a new company, none when joining an existing one.
+        const body: any = { email, password: pwd, createApiKey: await menuConfirm('Create API key?', !companyId) };
         if (name) body.name = name;
         if (companyId) body.company_id = companyId; else if (companyName) body.companyName = companyName;
         printJson(await getTuiAdminClient().post('/users/provision', body));
@@ -140,7 +142,7 @@ export async function epsimoMenu() {
   // Auto-authenticate on first entry
   async function ensureToken(): Promise<string | null> {
     if (epsimoToken) return epsimoToken;
-    console.log('\n🔐 EpsimoAI requires authentication. Sign in with your LeadGenius credentials.\n');
+    console.log('\n🔐 Epsimo AI requires authentication. Sign in with your LeadGenius credentials.\n');
     try {
       const email = await menuInput('LeadGenius email:');
       const pwd = await menuPassword('Password:');
@@ -151,13 +153,13 @@ export async function epsimoMenu() {
       if (!cognito) return null;
       console.log('✓ Cognito authenticated');
 
-      // Step 2: Exchange Cognito token for EpsimoAI token directly
-      console.log('Exchanging for EpsimoAI token...');
+      // Step 2: Exchange Cognito token for Epsimo AI token directly
+      console.log('Exchanging for Epsimo AI token...');
       const token = await epsimoExchange(cognito.idToken);
       if (token) {
         epsimoToken = token;
         saveSession({ epsimoToken: token, cognitoEmail: email });
-        console.log('✓ EpsimoAI token obtained\n');
+        console.log('✓ Epsimo AI token obtained\n');
         return epsimoToken;
       }
       console.error('✗ Token exchange failed');
@@ -169,11 +171,10 @@ export async function epsimoMenu() {
   }
 
   while (true) {
-    const action = await menuSelect('EpsimoAI' + (epsimoToken ? ' ✓' : ''), [
+    const action = await menuSelect('Epsimo AI' + (epsimoToken ? ' ✓' : ''), [
       { name: epsimoToken ? '🔑 Re-authenticate' : '🔑 Authenticate', value: 'activate' },
       { name: '👤 User info & plan', value: 'info' },
       { name: '💰 Credit balance', value: 'credits' },
-      { name: '🛒 Purchase credits', value: 'purchase' },
       { name: '📊 Thread usage', value: 'threads' },
       backChoice(),
     ]);
@@ -184,10 +185,9 @@ export async function epsimoMenu() {
       if (!token) continue;
       const h = { extraHeaders: { 'X-Epsimo-Token': token } };
       if (action === 'info') fmtEpsimo('info', await c.get('/epsimo/users/info', h));
-      else if (action === 'credits') fmtEpsimo('credits', await c.get('/epsimo/credits/balance', h));
-      else if (action === 'purchase') {
-        const amount = await menuInput('Amount (integer):');
-        fmtEpsimo('purchase', await c.post('/epsimo/credits/purchase', { amount: parseInt(amount) }, h));
+      else if (action === 'credits') {
+        fmtEpsimo('credits', await c.get('/epsimo/credits/balance', h));
+        console.log(`  ${BUY_CREDITS_MESSAGE}\n`);
       } else if (action === 'threads') fmtEpsimo('threads', await c.get('/epsimo/threads', h));
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();

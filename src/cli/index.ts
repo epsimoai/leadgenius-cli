@@ -26,7 +26,7 @@ program
   .option('-k, --api-key <key>', 'API key (prefer the LGP_API_KEY environment variable; a key passed here is visible in shell history)')
   .option('-u, --url <url>', 'Base URL of the LeadGenius API', process.env.LGP_URL || savedBaseUrl() || DEFAULT_BASE_URL)
   .option('-a, --admin-key <key>', 'Admin key for admin commands (prefer the LGP_ADMIN_KEY environment variable)')
-  .option('-f, --format <format>', 'Output format: json or table', 'json');
+  .option('-f, --format <format>', 'json prints the raw JSON response (default: formatted tables)');
 
 let warnedFlagSecret = false;
 
@@ -91,7 +91,7 @@ import { smartFormat } from './smart-fmt.js';
 
 /** True when the caller asked for raw JSON output (--format json). */
 export function jsonOutput(): boolean {
-  return process.argv.includes('--format') && program.opts().format === 'json';
+  return program.opts().format === 'json';
 }
 
 /** Print an API response. A failed response (success: false) sets exit code 1. */

@@ -47,7 +47,7 @@ export function registerAccountAnalysisCommands(program: Command) {
     .option('--output <path>', 'Output file path')
     .action(async (options) => {
       // --format is a global option, so commander hands it to the program, not to this command.
-      const format = process.argv.includes('--format') ? String(program.opts().format) : 'json';
+      const format = String(program.opts().format ?? 'json');
       if (format !== 'csv' && format !== 'json') { fail('--format must be csv or json.'); return; }
       const c = getClient();
       const clientId = await resolveClient(c, options.client);

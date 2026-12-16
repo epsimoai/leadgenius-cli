@@ -2,11 +2,14 @@ import { getTuiClient, getTuiAdminClient, menuSelect, menuInput, menuConfirm, pr
 import { pickClient } from '../client-picker.js';
 import { NOT_AVAILABLE_MESSAGE } from '../utils.js';
 import { getSessionValue } from '../session.js';
+import { explainLeadGenResult } from '../lead-gen-notes.js';
 
 // Admin routes live under /api/admin and authenticate with X-Admin-Key (LGP_ADMIN_KEY).
 const ADMIN = { apiPrefix: '/api/admin' };
 
-// POST /lead-generation bills 1 EpsimoAI credit per saved lead (X-Epsimo-Token).
+// Lead generation: POST /lead-generation needs X-Epsimo-Token on the Trigger.dev
+// runtime only (1 credit per saved lead); the AWS runtime bills the company owner
+// (1 credit per 10 saved leads, minimum 1) and needs no token. See commands/generate.ts.
 function epsimoHeader() {
   const token = process.env.LGP_EPSIMO_TOKEN || getSessionValue('epsimoToken');
   return token ? { extraHeaders: { 'X-Epsimo-Token': token } } : undefined;
@@ -88,14 +91,18 @@ export async function generateMenu() {
         const max = await menuInput('Max leads (blank = ICP default):');
         const body: any = { icpId: icp, clientId };
         if (max) body.maxLeads = parseInt(max);
-        printJson(await c.post('/lead-generation', body, epsimoHeader()));
+        const res = await c.post('/lead-generation', body, epsimoHeader());
+        printJson(res);
+        explainLeadGenResult(res, 'from-icp');
       } else if (action === 'direct') {
         const provider = await menuInput('Provider name:');
         const config = await menuInput('Config JSON:');
         const clientId = await pickClient(c); if (!clientId) continue;
         let providerConfig: any;
         try { providerConfig = JSON.parse(config); } catch { console.log('Invalid JSON.'); await pause(); continue; }
-        printJson(await c.post('/lead-generation', { provider, providerConfig, clientId }, epsimoHeader()));
+        const res = await c.post('/lead-generation', { provider, providerConfig, clientId }, epsimoHeader());
+        printJson(res);
+        explainLeadGenResult(res, 'direct');
       } else if (action === 'status') { printJson(await c.get(`/lead-generation/${encodeURIComponent(await menuInput('Run ID:'))}`)); }
       else if (action === 'history') { printJson(await c.get('/lead-generation/history')); }
       else if (action === 'sched-create') {

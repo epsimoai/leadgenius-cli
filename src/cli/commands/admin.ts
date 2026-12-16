@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { getAdminClient, formatOutput } from '../index.js';
 import { confirmDestructive } from '../secrets.js';
 
@@ -108,14 +108,15 @@ export function registerAdminCommands(program: Command) {
 
   admin
     .command('org-tree')
-    .description('Display organisation tree')
+    .description('Display organisation tree (use the global --format json for raw JSON)')
     .requiredOption('--company <id>', 'Company ID')
-    .option('--detailed', 'Show details', false)
-    .option('--json', 'JSON output', false)
+    // Removed in 3.1.0 (the server reads no query parameters); accepted so old scripts keep working.
+    .addOption(new Option('--detailed').hideHelp())
+    .addOption(new Option('--json').hideHelp())
     .action(async (options) => {
-      const params = new URLSearchParams({ detailed: String(options.detailed) });
-      if (options.json) params.append('format', 'json');
-      formatOutput(await getAdminClient().get(`/companies/${encodeURIComponent(options.company)}/org-tree?${params}`, ADMIN));
+      if (options.detailed) console.error('Warning: --detailed is ignored (the server always returns the same tree).');
+      if (options.json) console.error('Warning: --json is ignored. Use the global --format json.');
+      formatOutput(await getAdminClient().get(`/companies/${encodeURIComponent(options.company)}/org-tree`, ADMIN));
     });
 
   const adminCompanies = admin.command('companies').description('Company administration');

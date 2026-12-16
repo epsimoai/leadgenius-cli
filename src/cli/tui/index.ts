@@ -90,7 +90,7 @@ export async function startTui() {
       { name: '👤 Users — User management', value: 'users' },
       { name: '🏛️  Org — Company management', value: 'org' },
       { name: '🔐 Cognito — User pool', value: 'cognito' },
-      { name: '🤖 EpsimoAI — Credits & threads', value: 'epsimo' },
+      { name: '🤖 Epsimo AI — Credits & threads', value: 'epsimo' },
       { name: '🎯 Generate — Lead generation', value: 'generate' },
       { name: '📊 Campaigns — ABM campaigns', value: 'campaigns' },
       { name: '📁 Clients — Client management', value: 'clients' },

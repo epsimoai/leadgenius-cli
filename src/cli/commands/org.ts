@@ -5,12 +5,19 @@ import { confirmDestructive } from '../secrets.js';
 export function registerOrgCommands(program: Command) {
   const org = program.command('org').description('Organization management commands');
 
-  org.command('list').description('List companies').action(async () => {
-    formatOutput(await getClient().get('/companies/manage'));
-  });
+  org
+    .command('list')
+    .description('List companies')
+    .option('-l, --limit <n>', 'Maximum records (default 50, max 500)')
+    .action(async (options) => {
+      const params = new URLSearchParams();
+      if (options.limit) params.append('limit', options.limit);
+      const query = params.toString();
+      formatOutput(await getClient().get(`/companies/manage${query ? `?${query}` : ''}`));
+    });
 
   org.command('get <id>').description('Get company detail').action(async (id) => {
-    formatOutput(await getClient().get(`/companies/manage?id=${id}`));
+    formatOutput(await getClient().get(`/companies/manage?${new URLSearchParams({ id })}`));
   });
 
   org
@@ -35,12 +42,18 @@ export function registerOrgCommands(program: Command) {
     .option('-y, --yes', 'Confirm the delete without prompting', false)
     .action(async (id, options) => {
       if (!await confirmDestructive(`Delete company ${id}`, options.yes)) return;
-      formatOutput(await getClient().delete(`/companies/manage?id=${id}`));
+      formatOutput(await getClient().delete(`/companies/manage?${new URLSearchParams({ id })}`));
     });
 
-  org.command('users <companyId>').description('List company users').action(async (companyId) => {
-    formatOutput(await getClient().get(`/companies/manage?id=${companyId}&users=true`));
-  });
+  org
+    .command('users <companyId>')
+    .description('List company users')
+    .option('-l, --limit <n>', 'Maximum records (default 50, max 500)')
+    .action(async (companyId, options) => {
+      const params = new URLSearchParams({ id: companyId, users: 'true' });
+      if (options.limit) params.append('limit', options.limit);
+      formatOutput(await getClient().get(`/companies/manage?${params}`));
+    });
 
   org
     .command('add-user <companyId>')
@@ -48,10 +61,12 @@ export function registerOrgCommands(program: Command) {
     .requiredOption('-e, --email <email>', 'User email')
     .option('--role <role>', 'Role')
     .option('--group <group>', 'Group')
+    .option('--user-id <id>', 'Cognito sub of an existing login (without it the member is pending)')
     .action(async (companyId, options) => {
       formatOutput(await getClient().put('/companies/manage', {
         company_id: companyId, action: 'add-user',
-        email: options.email, role: options.role, group: options.group
+        email: options.email, role: options.role, group: options.group,
+        ...(options.userId ? { user_id: options.userId } : {}),
       }));
     });
 

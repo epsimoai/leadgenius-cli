@@ -47,6 +47,14 @@ export async function updateLeadsField(client: ApiClient, rows: Record<string, s
   return { success: true, data: summary, message: `Updated ${field} on ${updated} leads` };
 }
 
+/** Activity types accepted by POST /leads/{id}/activities (VALID_ACTIVITY_TYPES on the server). */
+export const ACTIVITY_TYPES = [
+  'linkedin_connection_sent', 'linkedin_connection_accepted', 'linkedin_message_sent', 'linkedin_message_received',
+  'linkedin_profile_viewed', 'email_sent', 'email_opened', 'email_clicked', 'email_answered', 'email_bounced',
+  'call_completed', 'call_no_answer', 'meeting_scheduled', 'meeting_completed', 'form_submitted', 'website_visited',
+  'content_downloaded', 'demo_requested', 'proposal_sent', 'contract_signed', 'custom',
+];
+
 export function registerLeadsCommands(program: Command) {
   const leads = program.command('leads').description('Lead management commands');
 
@@ -54,9 +62,10 @@ export function registerLeadsCommands(program: Command) {
     .command('list')
     .description('List leads for a specific client')
     .option('-c, --client <id>', 'Client ID (prompts if omitted)')
-    .option('-l, --limit <n>', 'Maximum records', '50')
+    .option('-l, --limit <n>', 'Maximum records per page (the server caps it at 50)', '50')
     .option('-t, --next-token <token>', 'Pagination token')
     .option('--fields <fields>', 'Comma-separated fields') // no -f: that is the global --format
+    .option('--include-deleted', 'Include soft-deleted leads', false)
     .action(async (options) => {
       const client = getClient();
       const clientId = await resolveClient(client, options.client);
@@ -64,6 +73,7 @@ export function registerLeadsCommands(program: Command) {
       const params = new URLSearchParams({ client_id: clientId, limit: options.limit });
       if (options.nextToken) params.append('nextToken', options.nextToken);
       if (options.fields) params.append('fields', options.fields);
+      if (options.includeDeleted) params.append('includeDeleted', 'true');
       formatOutput(await client.get(`/leads?${params}`));
     });
 
@@ -162,15 +172,21 @@ export function registerLeadsCommands(program: Command) {
     .requiredOption('--from <id>', 'Source client ID')
     .requiredOption('--to <id>', 'Target client ID')
     .option('--all', 'Transfer all leads', false)
+    .option('--lead-ids <ids>', 'Comma-separated lead IDs to transfer (instead of --all)')
+    .option('--skip-source-validation', 'Allow a source client that no longer exists (orphaned leads)', false)
     .option('--dry-run', 'Preview only', false)
     .action(async (options) => {
-      formatOutput(await getClient().post('/leads/transfer', { fromClientId: options.from, toClientId: options.to, transferAll: options.all, dryRun: options.dryRun }));
+      if (!options.all && !options.leadIds) { fail('Give --all or --lead-ids <ids>.'); return; }
+      const body: Record<string, any> = { fromClientId: options.from, toClientId: options.to, transferAll: options.all, dryRun: options.dryRun };
+      if (options.leadIds) body.leadIds = options.leadIds.split(',').map((s: string) => s.trim()).filter(Boolean);
+      if (options.skipSourceValidation) body.skipSourceValidation = true;
+      formatOutput(await getClient().post('/leads/transfer', body));
     });
 
   leads
     .command('activity <leadId>')
     .description('Log engagement activity')
-    .requiredOption('-t, --type <type>', 'Activity type')
+    .requiredOption('-t, --type <type>', `Activity type: ${ACTIVITY_TYPES.join(', ')}`)
     .option('--notes <text>', 'Activity notes')
     .option('--metadata <json>', 'JSON metadata')
     .action(async (leadId, options) => {
