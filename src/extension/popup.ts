@@ -98,7 +98,7 @@ $('authTest').addEventListener('click', async () => {
   showResult('Testing...');
   const { lgpApiKey, lgpBaseUrl } = await chrome.storage.local.get(['lgpApiKey', 'lgpBaseUrl']);
   if (!lgpApiKey) { showResult('No API Key. Go to Options to set it.'); return; }
-  const client = new ApiClient({ apiKey: lgpApiKey, baseUrl: lgpBaseUrl || 'https://api.leadgenius.app' });
+  const client = new ApiClient({ apiKey: lgpApiKey, baseUrl: lgpBaseUrl || 'https://app.leadgenius.app' });
   try {
     const response = await client.get('/auth/test');
     showResult(JSON.stringify(response, null, 2));

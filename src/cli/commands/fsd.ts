@@ -74,7 +74,7 @@ export function registerFsdCommands(program: Command) {
       };
       if (options.icp) body.icpId = options.icp;
       if (options.actor) body.apifyActorId = options.actor;
-      if (options.input) { try { body.apifyInput = JSON.parse(options.input); } catch { console.error('Error: Invalid JSON for --input.'); return; } }
+      if (options.input) { try { body.apifyInput = JSON.parse(options.input); } catch { console.error('Error: Invalid JSON for --input.'); process.exitCode = 1; return; } }
       formatOutput(await c.post('/fsd/run', body));
     });
 

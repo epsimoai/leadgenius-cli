@@ -16,7 +16,7 @@ export function registerCompaniesCommands(program: Command) {
       const clientId = await resolveClient(c, options.client);
       if (!clientId) return;
       const params = new URLSearchParams({ client_id: clientId });
-      if (options.sort) params.append('sort', options.sort);
+      if (options.sort) params.append('sortBy', options.sort);
       if (options.limit) params.append('limit', options.limit);
       formatOutput(await c.get(`/companies?${params}`));
     });
@@ -49,23 +49,30 @@ export function registerCompaniesCommands(program: Command) {
   events
     .command('list')
     .description('List company events')
-    .option('-c, --client <id>', 'Client ID')
+    .option('-c, --client <id>', 'Client ID (prompts if omitted)')
+    .option('-l, --limit <n>', 'Maximum records')
     .action(async (options) => {
-      const params = new URLSearchParams();
-      if (options.client) params.append('client_id', options.client);
-      formatOutput(await getClient().get(`/companies/events?${params}`));
+      const c = getClient();
+      const clientId = await resolveClient(c, options.client);
+      if (!clientId) return;
+      const params = new URLSearchParams({ client_id: clientId });
+      if (options.limit) params.append('limit', options.limit);
+      formatOutput(await c.get(`/companies/events?${params}`));
     });
 
   events
     .command('create')
     .description('Create manual event')
-    .requiredOption('--company-id <id>', 'Company ID')
+    .requiredOption('--company-id <id>', 'TerritoryCompany ID')
     .requiredOption('--type <type>', 'Event type')
+    .option('--title <text>', 'Event title (default: the event type)')
     .option('--description <text>')
     .action(async (options) => {
-      formatOutput(await getClient().post('/companies/events', {
-        companyId: options.companyId, type: options.type, description: options.description
-      }));
+      const body: Record<string, string> = {
+        territoryCompanyId: options.companyId, eventType: options.type, eventTitle: options.title || options.type,
+      };
+      if (options.description) body.eventDescription = options.description;
+      formatOutput(await getClient().post('/companies/events', body));
     });
 
   events
@@ -73,10 +80,20 @@ export function registerCompaniesCommands(program: Command) {
     .description('Auto-generate events from lead activity')
     .option('-c, --client <id>', 'Client ID (prompts if omitted)')
     .action(async (options) => {
-      formatOutput(await getClient().post('/companies/events/generate', { client_id: await resolveClient(getClient(), options.client) || '' }));
+      const c = getClient();
+      const clientId = await resolveClient(c, options.client);
+      if (!clientId) return;
+      formatOutput(await c.post('/companies/events/generate', { client_id: clientId }));
     });
 
-  events.command('radar').description('Radar dashboard summary').action(async () => {
-    formatOutput(await getClient().get('/companies/events/radar'));
-  });
+  events
+    .command('radar')
+    .description('Radar dashboard summary')
+    .option('-c, --client <id>', 'Client ID (prompts if omitted)')
+    .action(async (options) => {
+      const c = getClient();
+      const clientId = await resolveClient(c, options.client);
+      if (!clientId) return;
+      formatOutput(await c.get(`/companies/events/radar?client_id=${encodeURIComponent(clientId)}`));
+    });
 }

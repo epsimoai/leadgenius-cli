@@ -50,7 +50,7 @@ export function registerOrgCommands(program: Command) {
     .option('--group <group>', 'Group')
     .action(async (companyId, options) => {
       formatOutput(await getClient().put('/companies/manage', {
-        id: companyId, action: 'add-user',
+        company_id: companyId, action: 'add-user',
         email: options.email, role: options.role, group: options.group
       }));
     });
@@ -63,7 +63,7 @@ export function registerOrgCommands(program: Command) {
     .option('--status <status>')
     .action(async (userId, options) => {
       formatOutput(await getClient().put('/companies/manage', {
-        action: 'update-user', userId,
+        action: 'update-user', id: userId,
         role: options.role, group: options.group, status: options.status
       }));
     });
@@ -74,6 +74,6 @@ export function registerOrgCommands(program: Command) {
     .option('-y, --yes', 'Confirm the removal without prompting', false)
     .action(async (userId, options) => {
       if (!await confirmDestructive(`Remove user ${userId} from their company`, options.yes)) return;
-      formatOutput(await getClient().put('/companies/manage', { action: 'remove-user', userId }));
+      formatOutput(await getClient().put('/companies/manage', { action: 'remove-user', id: userId }));
     });
 }

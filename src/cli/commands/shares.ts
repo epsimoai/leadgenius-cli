@@ -35,10 +35,10 @@ export function registerSharesCommands(program: Command) {
 
   shares
     .command('extend <id>')
-    .description('Extend expiration')
+    .description('Extend expiration by N days (1-365)')
     .requiredOption('--days <n>', 'Additional days')
     .action(async (id, options) => {
-      formatOutput(await getClient().put(`/shares/${id}`, { action: 'extend', days: parseInt(options.days) }));
+      formatOutput(await getClient().patch(`/shares/${encodeURIComponent(id)}`, { additionalDays: parseInt(options.days) }));
     });
 
   shares
@@ -46,20 +46,20 @@ export function registerSharesCommands(program: Command) {
     .description('Set explicit expiration')
     .requiredOption('--date <iso>', 'ISO date')
     .action(async (id, options) => {
-      formatOutput(await getClient().put(`/shares/${id}`, { action: 'set-expiry', expiresAt: options.date }));
+      formatOutput(await getClient().patch(`/shares/${encodeURIComponent(id)}`, { expiresAt: options.date }));
     });
 
   shares.command('revoke <id>').description('Revoke shared link').action(async (id) => {
-    formatOutput(await getClient().put(`/shares/${id}`, { action: 'revoke' }));
+    formatOutput(await getClient().delete(`/shares/${encodeURIComponent(id)}`));
   });
 
   shares
     .command('reactivate <id>')
     .description('Re-enable revoked link')
-    .option('--days <n>', 'New expiration days')
+    .option('--days <n>', 'Also extend the expiration by N days')
     .action(async (id, options) => {
-      const body: any = { action: 'reactivate' };
-      if (options.days) body.days = parseInt(options.days);
-      formatOutput(await getClient().put(`/shares/${id}`, body));
+      const body: any = { reactivate: true };
+      if (options.days) body.additionalDays = parseInt(options.days);
+      formatOutput(await getClient().patch(`/shares/${encodeURIComponent(id)}`, body));
     });
 }

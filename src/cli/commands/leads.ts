@@ -3,7 +3,49 @@ import { getClient, formatOutput } from '../index.js';
 import { resolveClient } from '../client-picker.js';
 import { smartSearch } from '../smart-search.js';
 import { readFileSync } from 'fs';
-import { confirmDestructive } from '../secrets.js';
+import { fail } from '../utils.js';
+import { ApiClient, ApiResponse } from '../../core/api.js';
+
+/** PUT /api/automation/leads accepts at most 25 leads per request. */
+export const UPDATE_BATCH_SIZE = 25;
+
+/**
+ * Batch update one field on leads from CSV rows ({ id, [field]: value }) with
+ * PUT /api/automation/leads, 25 leads per request.
+ */
+export async function updateLeadsField(client: ApiClient, rows: Record<string, string>[], field: string): Promise<ApiResponse> {
+  const leads: { id: string; [k: string]: string }[] = [];
+  const skipped: { row: number; error: string }[] = [];
+  rows.forEach((row, i) => {
+    if (!row.id) skipped.push({ row: i + 2, error: 'Missing id' });
+    else if (row[field] === undefined) skipped.push({ row: i + 2, error: `Missing value for ${field}` });
+    else leads.push({ id: row.id, [field]: row[field] });
+  });
+
+  let updated = 0;
+  const errors: any[] = [];
+  for (let i = 0; i < leads.length; i += UPDATE_BATCH_SIZE) {
+    const batch = leads.slice(i, i + UPDATE_BATCH_SIZE);
+    const res = await client.put('/leads', { leads: batch });
+    if (!res.success) {
+      return {
+        ...res,
+        success: false,
+        error: `${res.error || 'Batch update failed'} (stopped after ${updated} of ${leads.length} leads)`,
+        data: { field, rows: rows.length, updated, errors, skipped },
+      };
+    }
+    updated += res.data?.updated ?? 0;
+    for (const e of res.data?.errors || []) errors.push({ ...e, index: (e.index ?? 0) + i });
+  }
+
+  const failed = errors.length + skipped.length;
+  const summary = { field, rows: rows.length, updated, failed, errors, skipped };
+  if (failed > 0) {
+    return { success: false, error: `${failed} of ${rows.length} rows were not updated`, data: summary };
+  }
+  return { success: true, data: summary, message: `Updated ${field} on ${updated} leads` };
+}
 
 export function registerLeadsCommands(program: Command) {
   const leads = program.command('leads').description('Lead management commands');
@@ -14,7 +56,7 @@ export function registerLeadsCommands(program: Command) {
     .option('-c, --client <id>', 'Client ID (prompts if omitted)')
     .option('-l, --limit <n>', 'Maximum records', '50')
     .option('-t, --next-token <token>', 'Pagination token')
-    .option('-f, --fields <fields>', 'Comma-separated fields')
+    .option('--fields <fields>', 'Comma-separated fields') // no -f: that is the global --format
     .action(async (options) => {
       const client = getClient();
       const clientId = await resolveClient(client, options.client);
@@ -26,7 +68,7 @@ export function registerLeadsCommands(program: Command) {
     });
 
   leads.command('get <id>').description('Retrieve lead detail').action(async (id) => {
-    formatOutput(await getClient().get(`/leads/${id}`));
+    formatOutput(await getClient().get(`/leads/${encodeURIComponent(id)}`));
   });
 
   leads
@@ -40,32 +82,33 @@ export function registerLeadsCommands(program: Command) {
       const c = getClient();
       let body: any;
       if (options.file) {
-        const content = readFileSync(options.file, 'utf-8');
+        let content: string;
+        try { content = readFileSync(options.file, 'utf-8'); } catch (e: any) { fail(`Could not read ${options.file}: ${e.message}`); return; }
         if (options.file.endsWith('.csv')) {
           const { parseCsv } = await import('../csv-parser.js');
           const leads = parseCsv(content);
-          if (leads.length === 0) { console.error('Error: No leads found in CSV.'); return; }
+          if (leads.length === 0) { fail('No leads found in CSV.'); return; }
           const clientId = await resolveClient(c, options.client);
           if (!clientId) return;
           leads.forEach(l => l.client_id = clientId);
-          console.log(`  Importing ${leads.length} leads from CSV...`);
+          console.error(`  Importing ${leads.length} leads from CSV...`);
           body = { leads, strictMode: options.strict };
         } else {
-          try { body = JSON.parse(content); } catch (e: any) { console.error('Error: Invalid JSON. ' + e.message); return; }
+          try { body = JSON.parse(content); } catch (e: any) { fail('Invalid JSON. ' + e.message); return; }
         }
       } else if (options.data) {
-        try { body = JSON.parse(options.data); } catch (e: any) { console.error('Error: Invalid JSON. ' + e.message); return; }
-      } else { console.error('Error: --file or --data required.'); return; }
+        try { body = JSON.parse(options.data); } catch (e: any) { fail('Invalid JSON. ' + e.message); return; }
+      } else { fail('--file or --data required.'); return; }
       formatOutput(await c.post('/leads/import', body));
     });
 
   leads
     .command('search')
-    .description('Search leads (smart: auto-detects email, name, or URL)')
-    .option('-q, --query <text>', 'Smart search: email, "First Last", or URL')
+    .description('Search leads (exact match): by email, by first name (and last name), or by company/LinkedIn URL')
+    .option('-q, --query <text>', 'Smart search: email, "First Last", first name, or URL')
     .option('--email <email>')
     .option('--first-name <name>')
-    .option('--last-name <name>')
+    .option('--last-name <name>', 'Only with --first-name')
     .option('--company-url <url>')
     .option('--linkedin-url <url>')
     .option('--client <id>')
@@ -78,11 +121,14 @@ export function registerLeadsCommands(program: Command) {
         formatOutput(await smartSearch(c, options.query, extra));
       } else {
         // Explicit flags
+        if (options.lastName && !options.firstName) {
+          fail('--last-name needs --first-name: the API looks up leads by first name, then narrows by last name.');
+          return;
+        }
         const params = new URLSearchParams(extra);
         if (options.email) params.append('email', options.email);
         if (options.firstName) params.append('firstName', options.firstName);
-        if (options.lastName && options.firstName) params.append('lastName', options.lastName);
-        else if (options.lastName) params.append('firstName', options.lastName);
+        if (options.lastName) params.append('lastName', options.lastName);
         if (options.companyUrl) params.append('companyUrl', options.companyUrl);
         if (options.linkedinUrl) params.append('linkedinUrl', options.linkedinUrl);
         formatOutput(await c.get(`/leads/search?${params}`));
@@ -118,7 +164,7 @@ export function registerLeadsCommands(program: Command) {
     .option('--all', 'Transfer all leads', false)
     .option('--dry-run', 'Preview only', false)
     .action(async (options) => {
-      formatOutput(await getClient().post('/leads/transfer', { fromClientId: options.from, toClientId: options.to, all: options.all, dryRun: options.dryRun }));
+      formatOutput(await getClient().post('/leads/transfer', { fromClientId: options.from, toClientId: options.to, transferAll: options.all, dryRun: options.dryRun }));
     });
 
   leads
@@ -130,12 +176,12 @@ export function registerLeadsCommands(program: Command) {
     .action(async (leadId, options) => {
       const body: any = { type: options.type };
       if (options.notes) body.notes = options.notes;
-      if (options.metadata) { try { body.metadata = JSON.parse(options.metadata); } catch { console.error('Error: Invalid JSON metadata.'); return; } }
-      formatOutput(await getClient().post(`/leads/${leadId}/activities`, body));
+      if (options.metadata) { try { body.metadata = JSON.parse(options.metadata); } catch { fail('Invalid JSON metadata.'); return; } }
+      formatOutput(await getClient().post(`/leads/${encodeURIComponent(leadId)}/activities`, body));
     });
 
   leads.command('activities <leadId>').description('Get engagement history').action(async (leadId) => {
-    formatOutput(await getClient().get(`/leads/${leadId}/activities`));
+    formatOutput(await getClient().get(`/leads/${encodeURIComponent(leadId)}/activities`));
   });
 
   leads.command('validate-ownership').description('Scan for ownership issues').action(async () => {
@@ -144,30 +190,31 @@ export function registerLeadsCommands(program: Command) {
 
   leads
     .command('update-batch')
-    .description('Batch update leads from CSV')
-    .option('--client-id <id>', 'Client ID (prompts if omitted)')
+    .description('Batch update one field on leads from a CSV with an id column and the field column (PUT /leads, 25 per request)')
+    .option('--client-id <id>', 'Not used: the API checks that each lead belongs to your company')
     .requiredOption('--field <f>', 'Field to update')
-    .requiredOption('--csv <path>', 'CSV file path')
+    .requiredOption('--csv <path>', 'CSV file path (columns: id, <field>)')
     .action(async (options) => {
-      const client = getClient();
-      const clientId = await resolveClient(client, options.clientId);
-      if (!clientId) return;
-      let csvData: string;
-      try { csvData = readFileSync(options.csv, 'utf-8'); } catch (e: any) { console.error('Error reading CSV: ' + e.message); return; }
-      formatOutput(await client.post('/leads/update-batch', { client_id: clientId, field: options.field, csvData }));
+      let content: string;
+      try { content = readFileSync(options.csv, 'utf-8'); } catch (e: any) { fail('Error reading CSV: ' + e.message); return; }
+      const { parseCsv } = await import('../csv-parser.js');
+      const rows = parseCsv(content);
+      if (rows.length === 0) { fail('No rows found in CSV.'); return; }
+      if (!rows.some(r => r.id !== undefined)) { fail('The CSV has no id column.'); return; }
+      if (!rows.some(r => r[options.field] !== undefined)) { fail(`The CSV has no ${options.field} column.`); return; }
+      formatOutput(await updateLeadsField(getClient(), rows, options.field));
     });
 
   leads
     .command('prune-blanks')
-    .description('Remove blank leads (run with --dry-run first; a real run asks for confirmation unless --yes)')
-    .option('--client-id <id>', 'Client ID (prompts if omitted)')
+    .description('Not available: the API has no route to delete blank leads in bulk')
+    .option('--client-id <id>', 'Client ID')
     .option('--dry-run', 'Preview only', false)
     .option('-y, --yes', 'Confirm the delete without prompting', false)
-    .action(async (options) => {
-      const client = getClient();
-      const clientId = await resolveClient(client, options.clientId);
-      if (!clientId) return;
-      if (!options.dryRun && !await confirmDestructive(`Delete blank leads in client ${clientId}`, options.yes)) return;
-      formatOutput(await client.post('/leads/prune-blanks', { client_id: clientId, dryRun: options.dryRun }));
+    .action(async () => {
+      fail(
+        'lgp leads prune-blanks is not available: the LeadGenius API has no route to delete blank leads in bulk.',
+        'POST /leads/purge only removes leads that are already soft-deleted, and needs an admin key. Use the LeadGenius web app.',
+      );
     });
 }

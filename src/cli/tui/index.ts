@@ -6,6 +6,7 @@ import { usersMenu, orgMenu, cognitoMenu, epsimoMenu } from './menus-users.js';
 import { adminMenu, generateMenu, campaignsMenu, clientsMenu, sharesMenu, maintenanceMenu, pipelineMenu, accountAnalysisMenu } from './menus-extra.js';
 import { loadSession, saveSession, clearSession, sessionSummary, sessionPath } from '../session.js';
 import { isSecretKey } from '../secrets.js';
+import { DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../../core/api.js';
 
 async function setup(): Promise<boolean> {
   const session = loadSession();
@@ -13,17 +14,21 @@ async function setup(): Promise<boolean> {
   const envApiKey = process.env.LGP_API_KEY;
   const envAdminKey = process.env.LGP_ADMIN_KEY;
   const apiKey = envApiKey || session.apiKey || await password({ message: 'API Key (lgp_...):', mask: '*', validate: v => v.startsWith('lgp_') || 'Must start with lgp_' });
-  const baseUrl = process.env.LGP_URL || session.baseUrl || await input({ message: 'Base URL:', default: 'https://api.leadgenius.app' });
+  // A saved api.leadgenius.app (retired host) is moved to app.leadgenius.app.
+  const savedUrl = session.baseUrl?.replace(/\/$/, '') === RETIRED_BASE_URL ? DEFAULT_BASE_URL : session.baseUrl;
+  const promptUrl = !process.env.LGP_URL && !savedUrl;
+  const baseUrl = process.env.LGP_URL || savedUrl || await input({ message: 'Base URL:', default: DEFAULT_BASE_URL });
   const adminKey = envAdminKey || session.adminKey || '';
   try {
     const client = getOrCreateClient(apiKey, baseUrl, adminKey || undefined);
     const res = await client.get('/auth/test');
     if (res.success) {
-      // Keys that come from the environment are not written to disk.
+      // Values that come from the environment (keys, LGP_URL) are not written to disk.
       saveSession({
         ...(envApiKey ? {} : { apiKey }),
         ...(envAdminKey ? {} : { adminKey: adminKey || undefined }),
-        baseUrl, companyId: res.data?.companyId, owner: res.data?.owner,
+        ...(promptUrl ? { baseUrl } : {}),
+        companyId: res.data?.companyId, owner: res.data?.owner,
       });
       console.log(`\n✓ Connected as ${res.data?.owner} (company: ${res.data?.companyId})\n`);
       return true;
@@ -65,6 +70,11 @@ async function configMenu() {
 }
 
 export async function startTui() {
+  // The menus need a terminal: without one the prompts would wait forever.
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    console.error('lgp interactive mode needs a terminal. Run `lgp --help` to see the commands.');
+    process.exit(1);
+  }
   console.log('\n🚀 LeadGenius Pro — Interactive Mode\n');
   if (!await setup()) { process.exit(1); }
 

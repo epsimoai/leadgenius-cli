@@ -1,6 +1,11 @@
 import { Command } from 'commander';
-import { getClient, formatOutput } from '../index.js';
+import { getAdminClient, formatOutput } from '../index.js';
 import { confirmDestructive } from '../secrets.js';
+
+// Admin commands call the routes under /api/admin (not /api/automation). Those
+// routes accept the X-Admin-Key header (isAdminAuthenticated in
+// src/utils/automationAuth.ts), so these commands need LGP_ADMIN_KEY.
+const ADMIN = { apiPrefix: '/api/admin' };
 
 export function registerAdminCommands(program: Command) {
   const admin = program.command('admin').description('Administration commands (requires LGP_ADMIN_KEY)');
@@ -14,7 +19,7 @@ export function registerAdminCommands(program: Command) {
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.prefix) params.append('prefix', options.prefix);
-      formatOutput(await getClient().get(`/admin/backup/tables?${params}`));
+      formatOutput(await getAdminClient().get(`/backups/tables?${params}`, ADMIN));
     });
 
   backup
@@ -23,19 +28,23 @@ export function registerAdminCommands(program: Command) {
     .option('--table <name>', 'Table name')
     .option('--all', 'Backup all tables', false)
     .action(async (options) => {
-      formatOutput(await getClient().post('/admin/backup/create', { tableName: options.table, all: options.all }));
+      formatOutput(await getAdminClient().post('/backups/create', { tableName: options.table, all: options.all }, ADMIN));
     });
 
   backup
     .command('list')
     .description('List existing backups')
     .option('--table <name>', 'Filter by table')
-    .option('-s, --status <status>', 'Filter by status')
+    .option('-s, --status <status>', 'Filter by status (AVAILABLE, CREATING, DELETED)')
+    .option('--from <iso>', 'Start of the time range (ISO 8601)')
+    .option('--to <iso>', 'End of the time range (ISO 8601)')
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.table) params.append('tableName', options.table);
       if (options.status) params.append('status', options.status);
-      formatOutput(await getClient().get(`/admin/backup/list?${params}`));
+      if (options.from) params.append('from', options.from);
+      if (options.to) params.append('to', options.to);
+      formatOutput(await getAdminClient().get(`/backups?${params}`, ADMIN));
     });
 
   backup
@@ -43,7 +52,7 @@ export function registerAdminCommands(program: Command) {
     .description('Describe a backup')
     .requiredOption('--arn <arn>', 'Backup ARN')
     .action(async (options) => {
-      formatOutput(await getClient().get(`/admin/backup/describe?arn=${encodeURIComponent(options.arn)}`));
+      formatOutput(await getAdminClient().get(`/backups/describe?arn=${encodeURIComponent(options.arn)}`, ADMIN));
     });
 
   backup
@@ -53,7 +62,7 @@ export function registerAdminCommands(program: Command) {
     .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
       if (!await confirmDestructive(`Delete backup ${options.arn}`, options.yes)) return;
-      formatOutput(await getClient().delete(`/admin/backup/delete?arn=${encodeURIComponent(options.arn)}`));
+      formatOutput(await getAdminClient().delete(`/backups?arn=${encodeURIComponent(options.arn)}`, undefined, ADMIN));
     });
 
   backup
@@ -64,7 +73,7 @@ export function registerAdminCommands(program: Command) {
     .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
       if (!await confirmDestructive(`Restore backup ${options.arn} into table ${options.targetTable}`, options.yes)) return;
-      formatOutput(await getClient().post('/admin/backup/restore', { arn: options.arn, targetTableName: options.targetTable }));
+      formatOutput(await getAdminClient().post('/backups/restore', { backupArn: options.arn, targetTableName: options.targetTable }, ADMIN));
     });
 
   const pitr = admin.command('pitr').description('Point-in-time recovery');
@@ -76,7 +85,7 @@ export function registerAdminCommands(program: Command) {
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.table) params.append('tableName', options.table);
-      formatOutput(await getClient().get(`/admin/backup/pitr-status?${params}`));
+      formatOutput(await getAdminClient().get(`/backups/pitr?${params}`, ADMIN));
     });
 
   pitr
@@ -84,7 +93,7 @@ export function registerAdminCommands(program: Command) {
     .description('Enable PITR')
     .requiredOption('--table <name>', 'Table name')
     .action(async (options) => {
-      formatOutput(await getClient().post('/admin/backup/pitr-enable', { tableName: options.table }));
+      formatOutput(await getAdminClient().post('/backups/pitr', { tableName: options.table, enabled: true }, ADMIN));
     });
 
   pitr
@@ -94,7 +103,7 @@ export function registerAdminCommands(program: Command) {
     .option('-y, --yes', 'Confirm without prompting', false)
     .action(async (options) => {
       if (!await confirmDestructive(`Disable point-in-time recovery on table ${options.table}`, options.yes)) return;
-      formatOutput(await getClient().post('/admin/backup/pitr-disable', { tableName: options.table }));
+      formatOutput(await getAdminClient().post('/backups/pitr', { tableName: options.table, enabled: false }, ADMIN));
     });
 
   admin
@@ -106,37 +115,37 @@ export function registerAdminCommands(program: Command) {
     .action(async (options) => {
       const params = new URLSearchParams({ detailed: String(options.detailed) });
       if (options.json) params.append('format', 'json');
-      formatOutput(await getClient().get(`/admin/companies/${options.company}/org-tree?${params}`));
+      formatOutput(await getAdminClient().get(`/companies/${encodeURIComponent(options.company)}/org-tree?${params}`, ADMIN));
     });
 
   const adminCompanies = admin.command('companies').description('Company administration');
   adminCompanies.command('list').description('List all companies').action(async () => {
-    formatOutput(await getClient().get('/admin/companies'));
+    formatOutput(await getAdminClient().get('/companies', ADMIN));
   });
   adminCompanies
     .command('show')
     .description('Show company detail')
     .requiredOption('--id <id>', 'Company ID')
     .action(async (options) => {
-      formatOutput(await getClient().get(`/admin/companies/${options.id}`));
+      formatOutput(await getAdminClient().get(`/companies/${encodeURIComponent(options.id)}`, ADMIN));
     });
 
   const adminUsers = admin.command('users').description('User administration');
   adminUsers
     .command('list')
     .description('List Cognito users')
-    .option('--search <term>', 'Search term')
+    .option('--search <term>', 'Email substring (case-insensitive)')
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.search) params.append('search', options.search);
-      formatOutput(await getClient().get(`/admin/users?${params}`));
+      formatOutput(await getAdminClient().get(`/users?${params}`, ADMIN));
     });
 
   admin.command('views').description('List view configurations').action(async () => {
-    formatOutput(await getClient().get('/admin/views'));
+    formatOutput(await getAdminClient().get('/views', ADMIN));
   });
 
   admin.command('clients').description('List all clients across companies').action(async () => {
-    formatOutput(await getClient().get('/admin/clients'));
+    formatOutput(await getAdminClient().get('/clients', ADMIN));
   });
 }

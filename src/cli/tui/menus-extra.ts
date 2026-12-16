@@ -1,5 +1,16 @@
-import { getTuiClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
+import { getTuiClient, getTuiAdminClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
 import { pickClient } from '../client-picker.js';
+import { NOT_AVAILABLE_MESSAGE } from '../utils.js';
+import { getSessionValue } from '../session.js';
+
+// Admin routes live under /api/admin and authenticate with X-Admin-Key (LGP_ADMIN_KEY).
+const ADMIN = { apiPrefix: '/api/admin' };
+
+// POST /lead-generation bills 1 EpsimoAI credit per saved lead (X-Epsimo-Token).
+function epsimoHeader() {
+  const token = process.env.LGP_EPSIMO_TOKEN || getSessionValue('epsimoToken');
+  return token ? { extraHeaders: { 'X-Epsimo-Token': token } } : undefined;
+}
 
 export async function adminMenu() {
   while (true) {
@@ -10,6 +21,7 @@ export async function adminMenu() {
       { name: 'Backup → Restore', value: 'backup-restore' },
       { name: 'PITR status', value: 'pitr-status' },
       { name: 'PITR enable', value: 'pitr-enable' },
+      { name: 'PITR disable', value: 'pitr-disable' },
       { name: 'Org tree', value: 'org-tree' },
       { name: 'List all companies', value: 'companies' },
       { name: 'List all users', value: 'users' },
@@ -18,32 +30,36 @@ export async function adminMenu() {
       backChoice(),
     ]);
     if (action === BACK) return;
-    const c = getTuiClient();
+    const c = getTuiAdminClient();
     try {
-      if (action === 'tables') { printJson(await c.get('/admin/backup/tables')); }
+      if (action === 'tables') { printJson(await c.get('/backups/tables', ADMIN)); }
       else if (action === 'backup-create') {
         const all = await menuConfirm('Backup all tables?');
         const body: any = { all };
         if (!all) body.tableName = await menuInput('Table name:');
-        printJson(await c.post('/admin/backup/create', body));
-      } else if (action === 'backup-list') { printJson(await c.get('/admin/backup/list')); }
+        printJson(await c.post('/backups/create', body, ADMIN));
+      } else if (action === 'backup-list') { printJson(await c.get('/backups', ADMIN)); }
       else if (action === 'backup-restore') {
         const arn = await menuInput('Backup ARN:');
         const target = await menuInput('Target table name:');
-        printJson(await c.post('/admin/backup/restore', { arn, targetTableName: target }));
+        if (await menuConfirm(`Restore ${arn} into ${target}?`)) printJson(await c.post('/backups/restore', { backupArn: arn, targetTableName: target }, ADMIN));
       } else if (action === 'pitr-status') {
         const table = await menuInput('Table name (or blank for all):');
         const params = new URLSearchParams();
         if (table) params.append('tableName', table);
-        printJson(await c.get(`/admin/backup/pitr-status?${params}`));
-      } else if (action === 'pitr-enable') { printJson(await c.post('/admin/backup/pitr-enable', { tableName: await menuInput('Table name:') })); }
+        printJson(await c.get(`/backups/pitr?${params}`, ADMIN));
+      } else if (action === 'pitr-enable') { printJson(await c.post('/backups/pitr', { tableName: await menuInput('Table name:'), enabled: true }, ADMIN)); }
+      else if (action === 'pitr-disable') {
+        const table = await menuInput('Table name:');
+        if (await menuConfirm(`Disable PITR on ${table}?`)) printJson(await c.post('/backups/pitr', { tableName: table, enabled: false }, ADMIN));
+      }
       else if (action === 'org-tree') {
         const companyId = await menuInput('Company ID:');
-        printJson(await c.get(`/admin/companies/${companyId}/org-tree?detailed=true`));
-      } else if (action === 'companies') { printJson(await c.get('/admin/companies')); }
-      else if (action === 'users') { printJson(await c.get('/admin/users')); }
-      else if (action === 'views') { printJson(await c.get('/admin/views')); }
-      else if (action === 'clients') { printJson(await c.get('/admin/clients')); }
+        printJson(await c.get(`/companies/${encodeURIComponent(companyId)}/org-tree`, ADMIN));
+      } else if (action === 'companies') { printJson(await c.get('/companies', ADMIN)); }
+      else if (action === 'users') { printJson(await c.get('/users', ADMIN)); }
+      else if (action === 'views') { printJson(await c.get('/views', ADMIN)); }
+      else if (action === 'clients') { printJson(await c.get('/clients', ADMIN)); }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
   }
@@ -69,26 +85,30 @@ export async function generateMenu() {
       if (action === 'from-icp') {
         const icp = await menuInput('ICP ID:');
         const clientId = await pickClient(c); if (!clientId) continue;
-        const max = await menuInput('Max leads:', '100');
-        printJson(await c.post('/generate/from-icp', { icpId: icp, client_id: clientId, maxLeads: parseInt(max) }));
+        const max = await menuInput('Max leads (blank = ICP default):');
+        const body: any = { icpId: icp, clientId };
+        if (max) body.maxLeads = parseInt(max);
+        printJson(await c.post('/lead-generation', body, epsimoHeader()));
       } else if (action === 'direct') {
         const provider = await menuInput('Provider name:');
         const config = await menuInput('Config JSON:');
         const clientId = await pickClient(c); if (!clientId) continue;
-        try { printJson(await c.post('/generate/direct', { provider, config: JSON.parse(config), client_id: clientId })); } catch { console.log('Invalid JSON.'); }
-      } else if (action === 'status') { printJson(await c.get(`/generate/${await menuInput('Run ID:')}`)); }
-      else if (action === 'history') { printJson(await c.get('/generate/history')); }
+        let providerConfig: any;
+        try { providerConfig = JSON.parse(config); } catch { console.log('Invalid JSON.'); await pause(); continue; }
+        printJson(await c.post('/lead-generation', { provider, providerConfig, clientId }, epsimoHeader()));
+      } else if (action === 'status') { printJson(await c.get(`/lead-generation/${encodeURIComponent(await menuInput('Run ID:'))}`)); }
+      else if (action === 'history') { printJson(await c.get('/lead-generation/history')); }
       else if (action === 'sched-create') {
         const icp = await menuInput('ICP ID:');
         const clientId = await pickClient(c); if (!clientId) continue;
-        const freq = await menuInput('Frequency (daily/weekly/monthly):');
-        printJson(await c.post('/generate/schedules', { icpId: icp, client_id: clientId, frequency: freq }));
-      } else if (action === 'sched-list') { printJson(await c.get('/generate/schedules')); }
-      else if (action === 'sched-pause') { printJson(await c.put(`/generate/schedules/${await menuInput('Schedule ID:')}`, { status: 'paused' })); }
-      else if (action === 'sched-resume') { printJson(await c.put(`/generate/schedules/${await menuInput('Schedule ID:')}`, { status: 'active' })); }
+        const freq = await menuInput('Frequency (daily/weekly/biweekly/monthly or cron):');
+        printJson(await c.post('/lead-generation/schedules', { icpId: icp, clientId, frequency: freq }));
+      } else if (action === 'sched-list') { printJson(await c.get('/lead-generation/schedules')); }
+      else if (action === 'sched-pause') { printJson(await c.patch(`/lead-generation/schedules/${encodeURIComponent(await menuInput('Schedule ID:'))}`, { enabled: false })); }
+      else if (action === 'sched-resume') { printJson(await c.patch(`/lead-generation/schedules/${encodeURIComponent(await menuInput('Schedule ID:'))}`, { enabled: true })); }
       else if (action === 'sched-delete') {
         const id = await menuInput('Schedule ID:');
-        if (await menuConfirm(`Delete schedule ${id}?`)) printJson(await c.delete(`/generate/schedules/${id}`));
+        if (await menuConfirm(`Delete schedule ${id}?`)) printJson(await c.delete(`/lead-generation/schedules/${encodeURIComponent(id)}`));
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
@@ -96,24 +116,9 @@ export async function generateMenu() {
 }
 
 export async function campaignsMenu() {
-  while (true) {
-    const action = await menuSelect('Campaigns', [
-      { name: 'List campaigns', value: 'list' },
-      { name: 'Create campaign', value: 'create' },
-      backChoice(),
-    ]);
-    if (action === BACK) return;
-    const c = getTuiClient();
-    try {
-      if (action === 'list') { printJson(await c.get('/campaigns')); }
-      else if (action === 'create') {
-        const name = await menuInput('Campaign name:');
-        const type = await menuInput('Type:', 'abm');
-        printJson(await c.post('/campaigns', { name, type }));
-      }
-    } catch (e: any) { console.error('Error:', e.message); }
-    await pause();
-  }
+  // The API has no /campaigns route (same as `lgp campaigns`).
+  console.log('\n  The LeadGenius API has no /campaigns route. Use the FSD menu for pipeline campaigns, or Tables with the ABMCampaign table for ABM campaign records.\n');
+  await pause();
 }
 
 export async function clientsMenu() {
@@ -126,13 +131,13 @@ export async function clientsMenu() {
     if (action === BACK) return;
     const c = getTuiClient();
     try {
-      if (action === 'list') { printJson(await c.get('/clients')); }
+      if (action === 'list') { printJson(await c.get('/tables/Client?limit=100')); }
       else if (action === 'create') {
         const name = await menuInput('Client name:');
         const url = await menuInput('Client URL (or blank):');
-        const body: any = { name };
-        if (url) body.url = url;
-        printJson(await c.post('/clients', body));
+        const body: any = { clientName: name };
+        if (url) body.companyURL = url;
+        printJson(await c.post('/tables/Client', body));
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
@@ -162,12 +167,12 @@ export async function sharesMenu() {
       } else if (action === 'extend') {
         const id = await menuInput('Share ID:');
         const days = await menuInput('Additional days:');
-        printJson(await c.put(`/shares/${id}`, { action: 'extend', days: parseInt(days) }));
-      } else if (action === 'revoke') { printJson(await c.put(`/shares/${await menuInput('Share ID:')}`, { action: 'revoke' })); }
+        printJson(await c.patch(`/shares/${encodeURIComponent(id)}`, { additionalDays: parseInt(days) }));
+      } else if (action === 'revoke') { printJson(await c.delete(`/shares/${encodeURIComponent(await menuInput('Share ID:'))}`)); }
       else if (action === 'reactivate') {
         const id = await menuInput('Share ID:');
         const days = await menuInput('New expiration days:', '30');
-        printJson(await c.put(`/shares/${id}`, { action: 'reactivate', days: parseInt(days) }));
+        printJson(await c.patch(`/shares/${encodeURIComponent(id)}`, { reactivate: true, additionalDays: parseInt(days) }));
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
@@ -209,12 +214,8 @@ export async function maintenanceMenu() {
 }
 
 export async function pipelineMenu() {
-  const start = await menuInput('Start date (ISO, or blank for last 30d):');
-  const end = await menuInput('End date (ISO, or blank for now):');
-  const params = new URLSearchParams();
-  if (start) params.append('start', start);
-  if (end) params.append('end', end);
-  printJson(await getTuiClient().get(`/pipeline?${params}`));
+  // The automation API has no pipeline analytics route.
+  console.log(`\n  ${NOT_AVAILABLE_MESSAGE}\n`);
   await pause();
 }
 
@@ -232,7 +233,7 @@ export async function accountAnalysisMenu() {
     try {
       if (action === 'list') {
         const clientId = await pickClient(c); if (!clientId) continue;
-        printJson(await c.get(`/account-analysis?client_id=${clientId}`));
+        printJson(await c.get(`/account-analysis/companies?client_id=${encodeURIComponent(clientId)}`));
       } else if (action === 'analyze') {
         const clientId = await pickClient(c); if (!clientId) continue;
         const company = await menuInput('Company filter (or blank):');
@@ -244,7 +245,8 @@ export async function accountAnalysisMenu() {
         const fmt = await menuInput('Format (csv/json):', 'json');
         printJson(await c.get(`/account-analysis/export?client_id=${clientId}&format=${fmt}`));
       } else if (action === 'cache-clear') {
-        printJson(await c.post('/account-analysis/cache-clear'));
+        // No account-analysis cache route exists on the server.
+        console.log(`\n  ${NOT_AVAILABLE_MESSAGE}\n`);
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();

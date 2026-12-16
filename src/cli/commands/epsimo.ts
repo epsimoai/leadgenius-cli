@@ -18,6 +18,7 @@ function epsimoToken(flagValue?: string): string | null {
 
 function out(action: string, program: Command) {
   return (res: any) => {
+    if (res && res.success === false) process.exitCode = 1;
     if (program.opts().format === 'json' && process.argv.includes('--format')) { formatOutput(res); return; }
     formatEpsimo(action, res);
   };
@@ -73,7 +74,7 @@ export function registerEpsimoCommands(program: Command) {
     .command('purchase')
     .description('Purchase credits')
     .option('-t, --token <token>', 'EpsimoAI token (default: LGP_EPSIMO_TOKEN or the saved session)')
-    .requiredOption('-a, --amount <n>', 'Credit amount (integer)')
+    .requiredOption('--amount <n>', 'Credit amount (integer)') // no -a: that is the global --admin-key
     .action(async (options) => {
       const token = epsimoToken(options.token); if (!token) return;
       out('purchase', program)(await getClient().post('/epsimo/credits/purchase', { amount: parseInt(options.amount) }, { extraHeaders: { 'X-Epsimo-Token': token } }));
