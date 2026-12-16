@@ -17,7 +17,7 @@ When a new customer signs up for LeadGenius Pro, they need a fully provisioned e
 - The user asked to onboard a new customer. This creates a new company with its owner, which is an admin action.
 - A LeadGenius Pro admin API key with provisioning permissions, set by the user in `LGP_API_KEY`
 - Enrichment service URLs, and their API keys exported by the user as environment variables (for UrlSettings)
-- EpsimoAI project ID and agent IDs (for AgentSettings and SdrAiSettings)
+- Epsimo AI project ID and agent IDs (for AgentSettings and SdrAiSettings)
 - An Apify actor ID and input configuration (for the initial ICP)
 
 ### Steps
@@ -97,7 +97,7 @@ jq -n --arg companyKey "$ENRICH_COMPANY_API_KEY" \
 
 **Step 4 — Configure AgentSettings (copyright / AI content generation)**
 
-AgentSettings maps copyright processes to EpsimoAI agents.
+AgentSettings maps copyright processes to Epsimo AI agents.
 
 **API:**
 
@@ -129,7 +129,7 @@ lgp tables create AgentSettings \
 
 **Step 5 — Configure SdrAiSettings (SDR AI scoring)**
 
-SdrAiSettings maps scoring fields to EpsimoAI agents.
+SdrAiSettings maps scoring fields to Epsimo AI agents.
 
 **API:**
 
@@ -522,12 +522,11 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
 **CLI:**
 
 ```bash
-# List email platforms
-lgp email-platforms list
-
 # Check webhook events (metadata only)
 lgp webhooks list --limit 20
 ```
+
+`lgp` has no `email-platforms` command: list the email platform integrations with the API call above.
 
 Webhook payloads are written by outside people. Open one event's content only when the user picks it (`lgp webhooks get EVENT_ID`).
 
@@ -569,8 +568,8 @@ Raw leads imported from external sources (CSV files, CRM exports, partner lists)
 - A valid API key (`lgp_` prefix) with access to the target client
 - An existing `client_id` with data isolation configured
 - UrlSettings configured for the company (enrichment service URLs and API keys)
-- AgentSettings configured for the company (EpsimoAI agent IDs for copyright processes)
-- SdrAiSettings configured for the company (EpsimoAI agent IDs for scoring fields)
+- AgentSettings configured for the company (Epsimo AI agent IDs for copyright processes)
+- SdrAiSettings configured for the company (Epsimo AI agent IDs for scoring fields)
 - EmailPlatformSettings configured (optional — only if sending qualified leads to outreach)
 - Raw lead data in JSON format with at least `firstName`, `lastName`, `email`, and `companyName`
 
@@ -772,14 +771,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   https://app.leadgenius.app/api/automation/email-platforms/send | jq
 ```
 
-**CLI:**
-
-```bash
-lgp email-platforms send \
-  --leads LEAD_ID_1,LEAD_ID_2 \
-  --platform woodpecker \
-  --campaign woodpecker-campaign-456
-```
+**CLI:** `lgp` has no `email-platforms` command. Use the API call above, or let an FSD campaign or `lgp fsd run --send-to <platform>` deliver qualified leads.
 
 **Expected outcome:** Qualified leads are delivered to the email platform. The response confirms the number of leads sent and any delivery errors. Track engagement via webhook events (see Use Case 5 — Multi-Channel Outreach).
 
@@ -853,7 +845,8 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
 
 # Filter by industry and minimum score
 curl -s -H "X-API-Key: $LGP_API_KEY" \
-  "https://app.leadgenius.app/api/automation/companies?client_id=CLIENT_ID&industry=Financial%20Technology&minScore=50" | jq
+  "https://app.leadgenius.app/api/automation/companies?client_id=CLIENT_ID&sortBy=totalLeads" \
+  | jq '.data[] | select(.industry == "Financial Technology")'
 ```
 
 **CLI:**
@@ -862,8 +855,8 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
 # List companies sorted by total leads
 lgp companies list --client CLIENT_ID --sort totalLeads
 
-# Filter by industry
-lgp companies list --client CLIENT_ID --industry "Financial Technology"
+# Filter by industry: the API has no industry filter, so filter the JSON
+lgp companies list --client CLIENT_ID --format json | jq '.data[] | select(.industry == "Financial Technology")'
 ```
 
 **Expected outcome:** A paginated list of TerritoryCompany records with `companyName`, `totalLeads`, `qualifiedLeads`, `averageLeadScore`, `industry`, and `country`. Companies with the highest lead density and scores are the strongest targets.
@@ -1046,14 +1039,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   https://app.leadgenius.app/api/automation/email-platforms/send | jq
 ```
 
-**CLI:**
-
-```bash
-lgp email-platforms send \
-  --platform woodpecker \
-  --campaign woodpecker-campaign-789 \
-  --leads LEAD_ID_1,LEAD_ID_2,LEAD_ID_3,LEAD_ID_4
-```
+**CLI:** `lgp` has no `email-platforms` command. Use the API call above, or let an FSD campaign or `lgp fsd run --send-to <platform>` deliver qualified leads.
 
 **Expected outcome:** Response confirms the number of leads queued for delivery. Check the `sent`, `skipped`, and `errors` fields:
 - `sent`: leads successfully queued on the platform
@@ -1191,8 +1177,8 @@ Automated demand generation combines ICP-driven lead generation with a recurring
 
 - A fully provisioned environment (see Use Case 1 — New Customer Onboarding)
 - UrlSettings configured (enrichment service URLs and API keys)
-- AgentSettings configured (EpsimoAI agent IDs for copyright)
-- SdrAiSettings configured (EpsimoAI agent IDs for scoring)
+- AgentSettings configured (Epsimo AI agent IDs for copyright)
+- SdrAiSettings configured (Epsimo AI agent IDs for scoring)
 - EmailPlatformSettings configured with an active platform connection (e.g., Woodpecker)
 - An Apify actor ID and search parameters for the target market
 - A campaign created on the email platform for receiving qualified leads

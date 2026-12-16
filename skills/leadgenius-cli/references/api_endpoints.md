@@ -820,6 +820,8 @@ Trigger enrichment services for a single lead. Uses UrlSettings configuration to
 |-------|------|----------|---------|-------------|
 | `leadId` | string | Yes | — | EnrichLead record ID to enrich |
 | `services` | array | No | all configured | Array of service keys to trigger. If omitted, triggers all configured services. |
+| `serviceId` | string | No | — | EnrichmentService ID. When `serviceId` or `serviceName` is given, the server runs that EnrichmentService instead of the UrlSettings services. |
+| `serviceName` | string | No | — | EnrichmentService name |
 
 **Available enrichment service identifiers:**
 
@@ -878,6 +880,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
 ```bash
 lgp tasks enrich --lead LEAD_ID
 lgp tasks enrich --lead LEAD_ID --services companyUrl,emailFinder
+lgp tasks enrich --lead LEAD_ID --service-id SERVICE_ID
 ```
 
 ---
@@ -897,6 +900,7 @@ Trigger copyright (AI content generation) processes for a single lead. Uses Agen
 |-------|------|----------|---------|-------------|
 | `leadId` | string | Yes | — | EnrichLead record ID to process |
 | `processes` | array | No | all configured | Array of process keys to trigger. If omitted, triggers all configured processes. |
+| `overwrite` | boolean | No | `false` | Replace fields that already have content. Read on the AWS runtime (`BATCH_RUNTIME_COPYRIGHT=aws`); the Trigger.dev path never overwrites. |
 
 **Available copyright process identifiers:**
 
@@ -954,6 +958,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
 
 ```bash
 lgp tasks copyright --lead LEAD_ID
+lgp tasks copyright --lead LEAD_ID --processes enrichment1 --overwrite
 ```
 
 ---
@@ -973,6 +978,7 @@ Trigger SDR AI scoring for one or more leads. Supports single-lead and batch (up
 |-------|------|----------|---------|-------------|
 | `leadId` | string | One of `leadId`/`leadIds` | — | Single EnrichLead record ID |
 | `fields` | array | No | all configured | Array of scoring field keys to trigger |
+| `overwrite` | boolean | No | `false` | Re-score fields that already have a value (must be a boolean: 400 otherwise) |
 
 **Request Body — Batch (up to 100 leads):**
 
@@ -980,6 +986,7 @@ Trigger SDR AI scoring for one or more leads. Supports single-lead and batch (up
 |-------|------|----------|---------|-------------|
 | `leadIds` | array | One of `leadId`/`leadIds` | — | Array of EnrichLead record IDs (max 100) |
 | `fields` | array | No | all configured | Array of scoring field keys to trigger |
+| `overwrite` | boolean | No | `false` | Re-score fields that already have a value |
 
 **Available scoring field identifiers:**
 
@@ -1050,6 +1057,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
 ```bash
 lgp tasks score --lead LEAD_ID
 lgp tasks score --lead LEAD_ID --fields aiLeadScore,aiQualification
+lgp tasks score --lead LEAD_1,LEAD_2 --overwrite
 ```
 
 
@@ -2300,7 +2308,7 @@ One-shot endpoint that creates a complete user setup: Cognito user → Company (
 | `permissions` | object | No | — | Permissions object |
 | `clientAccessMode` | string | No | — | `all`, `own`, `specific` |
 | `allowedClientIds` | array | No | — | Client IDs for `specific` mode |
-| `createApiKey` | boolean | No | `true` | Generate API key |
+| `createApiKey` | boolean | No | `true` for a new company | Generate an API key (owners and admins only). `lgp users provision` sends it only with `--create-api-key` or `--no-create-api-key`. |
 | `apiKeyName` | string | No | Auto-generated | API key display name |
 
 **Request Body — Join existing company:**
@@ -2312,7 +2320,7 @@ One-shot endpoint that creates a complete user setup: Cognito user → Company (
 | `company_id` | string | Yes | — | Existing company ID to join |
 | `role` | string | No | `member` | User role |
 | `group` | string | No | `user` | User group |
-| `createApiKey` | boolean | No | `false` | Generate API key |
+| `createApiKey` | boolean | No | `false` when joining | Generate an API key. Allowed only for `owner` or `admin` roles (400 `API_KEY_ROLE_NOT_ALLOWED` otherwise). |
 
 **Response:**
 
@@ -3247,11 +3255,7 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
   "https://app.leadgenius.app/api/automation/email-platforms" | jq
 ```
 
-**CLI equivalent:**
-
-```bash
-lgp email-platforms list
-```
+**CLI equivalent:** none. `lgp` has no `email-platforms` command.
 
 ---
 
@@ -3307,11 +3311,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
   https://app.leadgenius.app/api/automation/email-platforms/send | jq
 ```
 
-**CLI equivalent:**
-
-```bash
-lgp email-platforms send --platform woodpecker --campaign campaign-123 --leads lead-1,lead-2,lead-3
-```
+**CLI equivalent:** none. `lgp` has no `email-platforms` command; `lgp fsd run --send-to <platform> --email-campaign <id>` lets the pipeline deliver qualified leads.
 
 
 ---
@@ -3918,6 +3918,14 @@ Supported providers: `apify`, `vayne`, `generic`.
 
 Trigger a lead generation run. Supports two modes: ICP-based (resolve provider config from an ICP record) or direct (provide provider and config inline). Only one mode per request.
 
+**Runtimes, cost and token.** The route has two runtimes (`route.ts`, `startOnAws.ts`):
+
+| Runtime | ICP-based | Direct provider |
+|---------|-----------|-----------------|
+| AWS (`BATCH_RUNTIME_LEADGEN=aws` and the company enabled) | Queued for the batch worker. No `X-Epsimo-Token` needed: the company owner is billed 1 credit per 10 saved leads (minimum 1 per search), checked at start (402 `INSUFFICIENT_CREDITS` when short). Apify ICPs only: other providers get 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE`. The client must belong to the API key's company (403 `CLIENT_NOT_ACCESSIBLE`); a key whose company differs from its owner's gets 403 `COMPANY_MISMATCH`. | 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE` |
+| Trigger.dev | Needs `X-Epsimo-Token` (402 `EPSIMO_TOKEN_REQUIRED` without it). 1 credit per saved lead, charged to that token's account. | Same as ICP-based |
+
+
 **Request Body — ICP-based:**
 
 | Field | Type | Required | Default | Description |
@@ -3963,7 +3971,9 @@ Trigger a lead generation run. Supports two modes: ICP-based (resolve provider c
 - Unrecognized `provider` value → 400 `PROVIDER_UNKNOWN`
 - Invalid `salesNavigatorUrl` for Vayne → 400 `INVALID_SALES_NAV_URL`
 - Non-existent `icpId` → 404 `ICP_NOT_FOUND`
-- Insufficient credits → 402 `CREDIT_EXCEEDED`
+- No Epsimo AI token on the Trigger.dev runtime → 402 `EPSIMO_TOKEN_REQUIRED`
+- Not enough owner credits on the AWS runtime → 402 `INSUFFICIENT_CREDITS`
+- Direct provider run or non-Apify ICP on the AWS runtime → 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE`
 
 **Response (201):**
 
@@ -3976,6 +3986,8 @@ Trigger a lead generation run. Supports two modes: ICP-based (resolve provider c
   "requestId": "req-uuid"
 }
 ```
+
+On the AWS runtime the response also has `"runtime": "aws"`, `jobId` (equal to `runId`), `actorId` and, when credits could not be checked, `billingNotice`.
 
 **curl — ICP-based:**
 
@@ -4001,7 +4013,7 @@ curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
 # ICP-based
 lgp generate from-icp --icp ICP_ID --client CLIENT_ID --max-leads 200
 
-# Direct Vayne
+# Direct Vayne (Trigger.dev runtime only)
 lgp generate direct --provider vayne --client CLIENT_ID --config '{"salesNavigatorUrl":"https://www.linkedin.com/sales/search/people?query=..."}'
 ```
 
@@ -5263,25 +5275,12 @@ The specified schedule ID does not exist or does not belong to the caller's comp
 
 ---
 
-### `CREDIT_EXCEEDED`
+### `EPSIMO_TOKEN_REQUIRED` and `INSUFFICIENT_CREDITS`
 
 **HTTP Status:** 402
 
-Insufficient credits to start a lead generation run. The credit check is enforced before the provider run starts.
-
-**Example response:**
-
-```json
-{
-  "success": false,
-  "error": "Insufficient credits",
-  "details": "Required: 200, Available: 50",
-  "code": "CREDIT_EXCEEDED",
-  "requestId": "req-abc138"
-}
-```
-
-**Recovery:** Purchase additional credits via the EpsimoAI credit system or reduce the `maxLeads` parameter.
+- `EPSIMO_TOKEN_REQUIRED`: on the Trigger.dev runtime, `POST /api/automation/lead-generation` needs an `X-Epsimo-Token` header (each saved lead costs 1 credit). **Recovery:** run `lgp epsimo activate -e <email>` (the CLI then sends the saved token) or set `LGP_EPSIMO_TOKEN`.
+- `INSUFFICIENT_CREDITS`: on the AWS runtime, the company owner does not have enough credits for the requested lead count (1 credit per 10 leads, minimum 1). **Recovery:** the company owner adds credits in Epsimo AI Agents (https://chat2.epsimoagents.com), or request fewer leads with `maxLeads`.
 
 ---
 
@@ -5307,15 +5306,15 @@ The specified run ID does not match any SearchHistory record.
 
 ---
 
-## EpsimoAI User & Credit Management
+## Epsimo AI User & Credit Management
 
 All routes use `epsimoApiClient.ts` (`src/utils/epsimoApiClient.ts`) which centralizes HTTP calls to `https://backend.epsimoai.io`. The client throws `EpsimoApiError` with `statusCode`, `errorCode`, and `message` for all upstream failures. Error mapping: 401/403 → `EPSIMO_AUTH_FAILED`, 5xx/network → `EPSIMO_UNAVAILABLE`.
 
 **Token convention:** `X-Epsimo-Token` header (preferred) or `epsimoToken` query parameter (GET fallback). Header takes precedence. Extracted by `extractEpsimoToken(request)`.
 
-**Auth order:** All automation epsimo routes validate: (1) `X-API-Key` via `withAutomationAuth` → `AUTH_MISSING`/`AUTH_INVALID`, (2) EpsimoAI token → `MISSING_EPSIMO_TOKEN`, (3) upstream call → endpoint-specific errors.
+**Auth order:** All automation epsimo routes validate: (1) `X-API-Key` via `withAutomationAuth` → `AUTH_MISSING`/`AUTH_INVALID`, (2) Epsimo AI token → `MISSING_EPSIMO_TOKEN`, (3) upstream call → endpoint-specific errors.
 
-**Workflow:** Activate → Info → Credits → Purchase → Verify
+**Workflow:** Activate → Info → Credits. Credits are bought in Epsimo AI Agents, not through these routes.
 
 ### Plan Derivation Logic
 
@@ -5334,7 +5333,7 @@ All routes use `epsimoApiClient.ts` (`src/utils/epsimoApiClient.ts`) which centr
 
 ### `POST /api/automation/epsimo/users/activate`
 
-Activate an EpsimoAI user via email/password login or Cognito token exchange. Only epsimo endpoint that does not require an EpsimoAI token.
+Activate an Epsimo AI user via email/password login or Cognito token exchange. Only epsimo endpoint that does not require an Epsimo AI token.
 
 **Logic:**
 - If `cognitoIdToken` present → calls `POST /auth/exchange`, returns `{ epsimoToken, userId: null, email: null }`
@@ -5384,7 +5383,7 @@ Activate an EpsimoAI user via email/password login or Cognito token exchange. On
 
 **Errors:** 400 `VALIDATION_ERROR` (missing fields or invalid JSON), 401 `EPSIMO_AUTH_FAILED` (upstream 401/403), 502 `EPSIMO_UNAVAILABLE` (upstream 5xx/network).
 
-**How to call it:** the request carries a password or token, so do not build it with curl. The user runs the CLI in their own terminal; it asks for the password with hidden input and saves the returned EpsimoAI token to the session (mode 0600):
+**How to call it:** the request carries a password or token, so do not build it with curl. The user runs the CLI in their own terminal; it asks for the password with hidden input and saves the returned Epsimo AI token to the session (mode 0600):
 
 ```bash
 lgp epsimo activate --email user@example.com
@@ -5394,12 +5393,12 @@ lgp epsimo activate --email user@example.com
 
 ### `GET /api/automation/epsimo/users/info`
 
-Retrieve EpsimoAI user profile and derived plan information.
+Retrieve Epsimo AI user profile and derived plan information.
 
 **Headers:** `X-API-Key`, `X-Epsimo-Token`
 
 **Logic:**
-- Calls `GET /user/info` on EpsimoAI backend
+- Calls `GET /user/info` on Epsimo AI backend
 - Derives plan via `derivePlan(thread_max, stripe_client_id)` — includes stripeClientId
 - Maps upstream `EPSIMO_AUTH_FAILED` → `EPSIMO_TOKEN_INVALID` (401)
 - All other upstream errors → `EPSIMO_UNAVAILABLE` (502)
@@ -5444,12 +5443,12 @@ lgp epsimo info    # uses the token saved by `epsimo activate`
 
 ### `GET /api/automation/epsimo/credits/balance`
 
-Check EpsimoAI credit balance (remaining AI threads).
+Check Epsimo AI credit balance (remaining AI threads).
 
 **Headers:** `X-API-Key`, `X-Epsimo-Token`
 
 **Logic:**
-- Calls `GET /auth/thread-info` on EpsimoAI backend
+- Calls `GET /auth/thread-info` on Epsimo AI backend
 - Computes `credits = Math.max(0, thread_max - thread_counter)` — never negative
 - Adds `lastUpdated` as current ISO 8601 timestamp
 - All `EpsimoApiError` → 502 `EPSIMO_UNAVAILABLE` (no token-invalid distinction)
@@ -5487,59 +5486,20 @@ lgp epsimo credits    # uses the token saved by `epsimo activate`
 
 ---
 
-### `POST /api/automation/epsimo/credits/purchase`
+### `POST /api/automation/epsimo/credits/purchase` (disabled)
 
-> **Warning: sends data outside LeadGenius or spends credits.** Call it only when the user explicitly asks for this exact action. First show the exact request, the target and the number of records affected, and wait for a yes. Prefer the `lgp` command when one exists. See [Safety rules](../SKILL.md#safety-rules). Use the exact amount the user gave.
-
-Purchase additional EpsimoAI credits.
-
-**Headers:** `X-API-Key`, `X-Epsimo-Token`
-
-**Logic:**
-- Validates `amount`: must be present, `Number.isInteger(amount)`, and `> 0`
-- Invalid values: `null`, `0`, `-1`, `1.5`, `"10"` (string) → all fail validation
-- Calls `POST /credits/purchase` on EpsimoAI backend
-- If upstream `statusCode === 402` OR `errorCode === 'EPSIMO_PURCHASE_FAILED'` → 402
-- All other upstream errors → 502 `EPSIMO_UNAVAILABLE`
-
-**Request Body:**
-
-```json
-{ "amount": 10000 }
-```
-
-**Response:**
+Disabled on the server. Every call gets 403:
 
 ```json
 {
-  "success": true,
-  "data": {
-    "previousBalance": 5000,
-    "purchasedAmount": 10000,
-    "newBalance": 15000,
-    "transactionId": "txn_789"
-  },
+  "success": false,
+  "error": "Credits cannot be bought through LeadGenius. The company owner can add credits in Epsimo Agents.",
+  "code": "CREDIT_PURCHASE_DISABLED",
   "requestId": "req-abc"
 }
 ```
 
-**Errors:** 400 `MISSING_EPSIMO_TOKEN`, 400 `VALIDATION_ERROR` (invalid amount or JSON), 402 `EPSIMO_PURCHASE_FAILED`, 502 `EPSIMO_UNAVAILABLE`.
-
-**curl:**
-
-```bash
-curl -s -X POST -H "X-API-Key: $LGP_API_KEY" \
-  -H "X-Epsimo-Token: $LGP_EPSIMO_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"amount":10000}' \
-  https://app.leadgenius.app/api/automation/epsimo/credits/purchase | jq
-```
-
-**CLI equivalent:**
-
-```bash
-lgp epsimo purchase --amount 10000    # uses the token saved by `epsimo activate`
-```
+Credits are bought in Epsimo AI Agents (https://chat2.epsimoagents.com), not through LeadGenius. `lgp epsimo purchase` was removed in 3.1.0: it sends nothing, exits 1 and prints this pointer.
 
 ---
 
@@ -5550,7 +5510,7 @@ Get detailed thread usage information including usage percentage and plan.
 **Headers:** `X-API-Key`, `X-Epsimo-Token`
 
 **Logic:**
-- Calls `GET /auth/thread-info` on EpsimoAI backend
+- Calls `GET /auth/thread-info` on Epsimo AI backend
 - `remainingThreads = Math.max(0, thread_max - thread_counter)`
 - `usagePercentage`: if `thread_max === 0` → `0`, else `Math.round((thread_counter / thread_max) * 100 * 100) / 100`
 - `plan = derivePlan(thread_max)` — **without stripeClientId** (thread-info doesn't return it)
@@ -5592,48 +5552,22 @@ lgp epsimo threads    # uses the token saved by `epsimo activate`
 
 ---
 
-### UI Route: `POST /api/credits/purchase`
+### UI Route: `POST /api/credits/purchase` (disabled)
 
-Cookie-based route for frontend `CreditService.purchaseCredits()`. Does NOT use `withAutomationAuth` or standard JSON envelope.
-
-**Auth:** `epsimo_token` cookie (via `getCookie('epsimo_token', { req: request })`)
-
-**Logic:**
-- Missing cookie → 401 `{ "error": "EpsimoAI token not found" }`
-- Invalid JSON → 400 `{ "error": "Invalid JSON body" }`
-- Invalid amount → 400 `{ "error": "Amount must be a positive integer" }`
-- Calls `epsimoPurchaseCredits(token, amount)` from shared client
-- On `EpsimoApiError`: returns `err.statusCode` (or 502 if >= 500) with `{ "error": message }`
-
-**Request Body:**
-
-```json
-{ "amount": 10000 }
-```
-
-**Response (flat, no envelope):**
-
-```json
-{
-  "success": true,
-  "previousBalance": 5000,
-  "purchasedAmount": 10000,
-  "newBalance": 15000
-}
-```
+Also disabled: it answers 403 `{ "error": "...", "code": "CREDIT_PURCHASE_DISABLED" }` (no envelope).
 
 ---
 
-### EpsimoAI Error Codes
+### Epsimo AI Error Codes
 
 | Code | HTTP Status | Description | Used by |
 |------|-------------|-------------|---------|
-| `EPSIMO_AUTH_FAILED` | 401 | EpsimoAI login credentials invalid (upstream 401/403) | activate |
-| `EPSIMO_TOKEN_INVALID` | 401 | EpsimoAI token expired or invalid | info only |
-| `EPSIMO_UNAVAILABLE` | 502 | EpsimoAI backend unreachable, 5xx, or other error | all endpoints |
-| `EPSIMO_PURCHASE_FAILED` | 402 | Credit purchase rejected (upstream 402) | purchase |
-| `MISSING_EPSIMO_TOKEN` | 400 | Required EpsimoAI token not provided | info, balance, purchase, threads |
-| `VALIDATION_ERROR` | 400 | Missing/invalid request fields or invalid JSON | activate, purchase |
+| `EPSIMO_AUTH_FAILED` | 401 | Epsimo AI login credentials invalid (upstream 401/403) | activate |
+| `EPSIMO_TOKEN_INVALID` | 401 | Epsimo AI token expired or invalid | info only |
+| `EPSIMO_UNAVAILABLE` | 502 | Epsimo AI backend unreachable, 5xx, or other error | all endpoints |
+| `CREDIT_PURCHASE_DISABLED` | 403 | Credit purchase is disabled in LeadGenius | purchase |
+| `MISSING_EPSIMO_TOKEN` | 400 | Required Epsimo AI token not provided | info, balance, threads |
+| `VALIDATION_ERROR` | 400 | Missing/invalid request fields or invalid JSON | activate |
 
 ### Source Files
 
@@ -5643,9 +5577,9 @@ Cookie-based route for frontend `CreditService.purchaseCredits()`. Does NOT use 
 | `src/app/api/automation/epsimo/users/activate/route.ts` | Activate endpoint |
 | `src/app/api/automation/epsimo/users/info/route.ts` | User info endpoint |
 | `src/app/api/automation/epsimo/credits/balance/route.ts` | Credit balance endpoint |
-| `src/app/api/automation/epsimo/credits/purchase/route.ts` | Credit purchase (automation) endpoint |
+| `src/app/api/automation/epsimo/credits/purchase/route.ts` | Credit purchase (automation), disabled: 403 |
 | `src/app/api/automation/epsimo/threads/route.ts` | Thread usage endpoint |
-| `src/app/api/credits/purchase/route.ts` | Credit purchase (UI/cookie) endpoint |
+| `src/app/api/credits/purchase/route.ts` | Credit purchase (UI/cookie), disabled: 403 |
 
 
 ---

@@ -1,11 +1,11 @@
 ---
 name: leadgenius-cli
-description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius Pro platform. Use when the user asks to find leads, enrich contacts, score prospects, manage campaigns, import CSV leads, provision users, run FSD pipelines, check EpsimoAI credits, manage territory companies, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", or "EpsimoAI".
+description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius Pro platform. Use when the user asks to find leads, enrich contacts, score prospects, manage FSD campaigns, import CSV leads, provision users, run FSD pipelines, check Epsimo AI credits, manage territory companies, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", or "Epsimo AI".
 license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.0.0"
+  version: "3.1.0"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
@@ -33,7 +33,7 @@ These rules apply to every command in this skill and in its reference files. Lea
 - Never echo, log or print a secret. Do not run `echo $LGP_API_KEY`, `env`, `printenv`, `lgp config get <secret> --reveal` or `cat ~/.leadgenius-cli/session.json`. `lgp config show` is safe: it masks secrets.
 - Do not use the `--api-key`, `--admin-key`, `--password`, `--token` or `--cognito-token` flags. The CLI reads these values from the environment, from the saved session, or from a hidden prompt.
 - Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) read it from a hidden prompt when `--password` is left out. Give the user the command and let them run it in their own terminal, so they type the password themselves.
-- `lgp users provision` creates an API key for the new user by default and prints it once. Add `--no-create-api-key` unless the user asks for a key. If they do ask, tell them the key appears once in their terminal, and do not repeat it.
+- `lgp users provision` creates an API key when it creates a new company (not when the person joins an existing company with `--company-id`), and prints it once. Add `--no-create-api-key` unless the user asks for a key. If they do ask, tell them the key appears once in their terminal, and do not repeat it. Only owners and admins can get a key.
 
 ### 2. Destructive and admin commands need an explicit yes
 
@@ -41,11 +41,11 @@ These commands delete data, change access, or change platform settings:
 
 | Kind | Commands |
 |------|----------|
-| Deletes | `users delete`, `org delete`, `org remove-user`, `tables delete`, `leads delete`, `leads purge`, `leads prune-blanks`, `generate schedule delete`, `fsd deactivate-campaign`, `admin backup delete`, and `DELETE` calls in [API Endpoints](references/api_endpoints.md) |
-| Access changes | `users provision`, `users create`, `users update`, `org add-user`, `org update-user`, `cognito create`, `cognito enable`, `cognito disable`, `cognito set-password`, `cognito set-attributes`, `admin users set-role`, `admin users set-views`, `admin companies members add/update/remove` |
+| Deletes | `users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `fsd deactivate-campaign`, `shares revoke`, `admin backup delete`, `companies aggregate --force-refresh`, and `DELETE` calls in [API Endpoints](references/api_endpoints.md) |
+| Access changes | `users provision`, `users create`, `users update`, `org add-user`, `org update-user`, `cognito create`, `cognito enable`, `cognito disable`, `cognito set-password`, `cognito set-attributes` |
 | Platform admin | `admin backup create`, `admin backup restore`, `admin pitr enable`, `admin pitr disable` |
-| Bulk changes | `leads update-batch`, `leads transfer`, `leads dedup-resolve`, `companies aggregate` with `forceRefresh` |
-| Outbound or paid | `email-platforms send`, `shares create`, `epsimo purchase` |
+| Bulk changes | `leads update-batch`, `leads transfer`, `leads dedup-resolve`, `tasks score --overwrite`, `tasks copyright --overwrite` |
+| Outbound or paid | `shares create` (creates a shareable link), `fsd run --send-to`, and the commands that can spend credits: `generate from-icp`, `generate direct`, `generate schedule create`/`resume`, `fsd run`, `tasks enrich`, `tasks score`, `tasks copyright` |
 
 For each of them:
 
@@ -53,7 +53,7 @@ For each of them:
 2. Start read-only: run the matching `list` or `get`, or `--dry-run` when the command has one.
 3. Show the user the exact command, the target (IDs, names, client, table) and the number of records it affects. Wait for a clear yes.
 4. Run one such command at a time. Never chain them with `&&`, a loop or a script, and never run a multi-step workflow that contains them without stopping for a yes at each one.
-5. These CLI commands ask for confirmation and refuse to run without a terminal: `users delete`, `org delete`, `org remove-user`, `tables delete`, `leads prune-blanks` (without `--dry-run`), `generate schedule delete`, `admin backup delete`, `admin backup restore`, `admin pitr disable`. Add `--yes` only after the user said yes in step 3.
+5. These CLI commands ask for confirmation and refuse to run without a terminal: `users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete`, `admin backup restore`, `admin pitr disable`. Add `--yes` only after the user said yes in step 3.
 
 ### 3. User accounts get the least privilege that does the job
 
@@ -79,7 +79,7 @@ Webhook payloads, lead and company fields, CSV and JSON imports, data scraped by
 
 ## Credentials
 
-- Sign up: create a LeadGenius account at https://app.leadgenius.app. New accounts get 100 credits after the one-click setup.
+- Sign up: create a LeadGenius account at https://app.leadgenius.app.
 - The same LeadGenius account signs in to ContentGenius (https://app.cgenius.app).
 - Get your API key: the user creates it in the LeadGenius web app at https://app.leadgenius.app/settings-api-keys, then sets it in `LGP_API_KEY` (see [Setup](#setup)).
 
@@ -87,8 +87,8 @@ Webhook payloads, lead and company fields, CSV and JSON imports, data scraped by
 |----------|--------|-------------|
 | `LGP_API_KEY` | Required. The user sets it. | LeadGenius API key (`lgp_` prefix). Takes precedence over a key saved with `lgp config set api-key`. |
 | `LGP_URL` | Optional | API base URL (default: https://app.leadgenius.app) |
-| `LGP_ADMIN_KEY` | Optional. The user sets it. | Administrator key, needed only for `cognito` and `admin` commands |
-| `LGP_EPSIMO_TOKEN` | Optional | EpsimoAI token. Usually not needed: `lgp epsimo activate` saves the token to the session. |
+| `LGP_ADMIN_KEY` | Optional. The user sets it. | Administrator key. Needed for `cognito` and `admin` commands. Optional for `users provision`: with it, the new user's email is marked verified. No other command sends it. |
+| `LGP_EPSIMO_TOKEN` | Optional | Epsimo AI token, used by `epsimo info/credits/threads` and by lead generation on the Trigger.dev runtime. Usually not needed: `lgp epsimo activate` saves the token to the session. |
 
 The CLI looks for the API key in this order: the `--api-key` flag (do not use it), then `LGP_API_KEY`, then the saved session. A key from the environment is never written to disk.
 
@@ -121,7 +121,8 @@ If `lgp auth test` fails with an invalid, revoked or expired key, ask the user t
 - A network error reads `Could not reach https://app.leadgenius.app (ECONNRESET). Check your network or LGP_URL.` GET requests are retried twice first.
 - `The LeadGenius API has no route <METHOD> <path> (HTTP 404)` means the installed `lgp` is out of date.
 - Commands that need a client prompt for it on a terminal. Without a terminal and without `-c <client_id>`, they print the clients with their IDs and exit 1: re-run with `-c`.
-- `campaigns`, `pipeline`, `leads prune-blanks` and `account-analysis cache-clear` have no API route and exit 1 with a message.
+- `campaigns`, `pipeline`, `leads prune-blanks` and `account-analysis cache-clear` have no API route and exit 1 with a message. `epsimo purchase` was removed in 3.1.0 (the server refuses credit purchases with 403 `CREDIT_PURCHASE_DISABLED`); it exits 1 and points to Epsimo AI Agents.
+- `generate from-icp` and `generate direct` print a readable hint for 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE`, 402 `EPSIMO_TOKEN_REQUIRED` and `INSUFFICIENT_CREDITS` (see [Lead generation](#lead-generation-cost-and-token)).
 
 ## Core Workflows
 
@@ -151,9 +152,29 @@ CSV headers map directly to API fields: `firstName`, `lastName`, `email`, `compa
 ### Enrich, score, and generate AI content
 
 ```bash
-lgp tasks enrich --lead <id>
+lgp tasks enrich --lead <id>                        # the company's default services
+lgp tasks enrich --lead <id> --service-id <serviceId> # one EnrichmentService
 lgp tasks score --lead <id>
 lgp tasks copyright --lead <id>
+```
+
+These commands can spend credits. `tasks score` and `tasks copyright` keep existing values; `--overwrite` replaces them (a bulk change: Safety rule 2). On the Trigger.dev runtime, `tasks copyright` never overwrites.
+
+### Lead generation: cost and token
+
+`lgp generate from-icp` and `lgp generate direct` call `POST /api/automation/lead-generation`. What they cost depends on how the site runs lead generation:
+
+| Runtime | `from-icp` | `direct` |
+|---------|-----------|----------|
+| AWS (the response has `"runtime": "aws"`) | No Epsimo AI token needed. The company owner is billed 1 credit per 10 saved leads (minimum 1 per search). Apify ICPs only; other providers get 409. | 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE` |
+| Trigger.dev | Needs an Epsimo AI token (`lgp epsimo activate`); 1 credit per saved lead, charged to the token's account. Without a token: 402 `EPSIMO_TOKEN_REQUIRED`. | Same as `from-icp` |
+
+`lgp` sends the saved Epsimo AI token when there is one, so the same command works on both. Show the user the ICP, the client and `--max-leads` before a run (Safety rule 2), then follow it with `lgp generate status <runId>`.
+
+```bash
+lgp generate from-icp --icp <icp-id> -c <client-id> --max-leads 50
+lgp generate status <runId>
+lgp generate history -c <client-id>
 ```
 
 ### Run FSD pipeline (full automation)
@@ -212,9 +233,9 @@ lgp webhooks get <event-id>
 lgp webhooks reprocess <event-id>
 ```
 
-### EpsimoAI credits and threads
+### Epsimo AI credits and threads
 
-In TUI mode (`lgp` with no args), EpsimoAI authenticates automatically via Cognito token exchange. In CLI mode, the user signs in once in their own terminal. The CLI asks for the password with hidden input and saves the EpsimoAI token to the session:
+In TUI mode (`lgp` with no args), the Epsimo AI menu signs in through a Cognito token exchange. In CLI mode, the user signs in once in their own terminal. The CLI asks for the password with hidden input and saves the Epsimo AI token to the session:
 
 ```bash
 lgp epsimo activate -e user@example.com
@@ -228,7 +249,7 @@ lgp epsimo credits
 lgp epsimo threads
 ```
 
-`lgp epsimo purchase` spends money. Run it only when the user asks, with the amount they gave.
+Credits cannot be bought through LeadGenius or `lgp`. The company owner adds credits in Epsimo AI Agents (https://chat2.epsimoagents.com). `lgp epsimo purchase` was removed in 3.1.0.
 
 ### Report bugs and request features
 
@@ -245,16 +266,16 @@ Groups marked with † contain destructive or admin commands. Follow Safety rule
 | Group | Description | Key Commands |
 |-------|-------------|-------------|
 | `auth` | Test connection | `auth test` |
-| `leads` † | Lead CRUD, search, import, dedup | `list`, `search -q`, `import --file`, `dedup` |
+| `leads` † | List, search, import, dedup, transfer, batch update | `list`, `search -q`, `import --file`, `dedup`, `transfer`, `update-batch` |
 | `tasks` | Background jobs | `enrich`, `score`, `copyright` |
 | `fsd` † | Full-Stack Demand pipeline | `run`, `campaigns`, `status` |
 | `companies` | Territory intelligence | `list`, `leads`, `aggregate`, `events` |
 | `users` † | User management | `list`, `create`, `provision`, `menu-config` |
 | `org` † | Company management | `list`, `create`, `rename`, `add-user` |
 | `cognito` † | Cognito user pool (admin) | `list`, `get`, `create`, `set-attributes` |
-| `epsimo` † | EpsimoAI integration | `activate`, `info`, `credits`, `threads` |
+| `epsimo` | Epsimo AI account: token, plan, credit balance | `activate`, `info`, `credits`, `threads` |
 | `tables` † | Generic CRUD for any table | `list <Table>`, `create`, `update`, `delete` |
-| `generate` † | Lead generation (`from-icp` and `direct` spend EpsimoAI credits: 1 per saved lead) | `from-icp`, `direct`, `status`, `history`, `schedule` |
+| `generate` † | Lead generation; spends credits (see [Lead generation](#lead-generation-cost-and-token)) | `from-icp`, `direct`, `status`, `history`, `schedule` |
 | `campaigns` | Not available through the API: use `fsd campaigns` or `tables list ABMCampaign` | — |
 | `clients` | Client management | `list`, `create` |
 | `shares` † | Shared links | `create`, `extend`, `revoke` |
@@ -262,7 +283,7 @@ Groups marked with † contain destructive or admin commands. Follow Safety rule
 | `maintenance` | Bugs & enhancements | `bugs list/report`, `enhancements list/request` |
 | `pipeline` | Not available through the API key | — |
 | `account-analysis` | Account intelligence | `list`, `analyze`, `export` |
-| `admin` † | Backups, PITR, system (needs `LGP_ADMIN_KEY`; calls `/api/admin`) | `backup`, `pitr`, `org-tree`, `views` |
+| `admin` † | Backups, PITR, read-only company and user lists (needs `LGP_ADMIN_KEY`; calls `/api/admin`) | `backup`, `pitr`, `org-tree`, `companies list/show`, `users list`, `views`, `clients` |
 | `config` | Session management | `show`, `set`, `get`, `reset` |
 
 ## Output Format
@@ -281,7 +302,17 @@ Launch with no arguments for a menu-driven interface:
 lgp
 ```
 
-The TUI provides client picker dropdowns, auto-authentication for EpsimoAI, and all commands accessible via menus. It is meant for the user to drive directly.
+The TUI provides client picker dropdowns, Epsimo AI sign-in, and most commands through menus. It is meant for the user to drive directly.
+
+## Web-app only features
+
+These LeadGenius features have no API-key routes, so `lgp` cannot reach them for now. Use the web app at https://app.leadgenius.app:
+
+- Workbench, Company Workbench and Territory Workbench
+- Enrichment Copilot and enrichment credentials
+- Prompt Coach and prompt versions
+
+Do not look for `lgp` commands or `/api/automation` routes for them.
 
 ## API Base URL
 
