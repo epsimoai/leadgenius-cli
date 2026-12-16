@@ -1,5 +1,8 @@
 import { Command } from 'commander';
 import { getClient, formatOutput } from '../index.js';
+import { fail } from '../utils.js';
+import { explainError } from '../error-hints.js';
+import { intFlag, list } from '../cmd-helpers.js';
 
 export function registerTasksCommands(program: Command) {
   const tasks = program.command('tasks').description('Background task commands');
@@ -65,4 +68,38 @@ export function registerTasksCommands(program: Command) {
       if (options.overwrite) body.overwrite = true;
       formatOutput(await getClient().post('/tasks/score', body));
     });
+
+  // --- lgp 3.2.0: enrichment estimate and job results (docs/automation-api/03_Tasks.md) ---
+
+  tasks
+    .command('estimate')
+    .description('Credits, balance and duration of an enrichment job before you start it (free)')
+    .requiredOption('--services <ids>', 'Comma-separated EnrichmentService ids of your company (1 to 20)')
+    .requiredOption('--leads <n>', 'Number of leads (1 to 100,000)')
+    .action(async (options) => {
+      const serviceIds = list(options.services);
+      if (serviceIds.length < 1 || serviceIds.length > 20) { fail('--services needs 1 to 20 service ids.'); return; }
+      const leadCount = intFlag(options.leads, '--leads', 1, 100000);
+      if (leadCount === null || leadCount === undefined) return;
+      const res = await getClient().post('/tasks/enrich/estimate', { serviceIds, leadCount });
+      formatOutput(res);
+      // A start that would stop at once answers 200 with a stop code instead of the estimate.
+      const stop = res.success ? res.data?.code : undefined;
+      if (stop) {
+        console.error(`A start would stop at once: ${stop}.`);
+        explainError({ success: false, code: stop });
+      }
+    });
+
+  tasks.command('items <jobId>').description('Status of each lead x field item of an AWS batch job').action(async (id) => {
+    formatOutput(await getClient().get(`/tasks/${encodeURIComponent(id)}/items`));
+  });
+
+  tasks.command('updated-fields <jobId>').description('The lead fields an enrichment job wrote, per lead').action(async (id) => {
+    formatOutput(await getClient().get(`/tasks/${encodeURIComponent(id)}/updated-fields`));
+  });
+
+  tasks.command('failures <jobId>').description('Why the failed items of a job failed: codes, counts, hints and affected leads').action(async (id) => {
+    formatOutput(await getClient().get(`/tasks/${encodeURIComponent(id)}/failures`));
+  });
 }

@@ -1,0 +1,1355 @@
+{
+  "version": 1,
+  "basePath": "/api/automation",
+  "cliRelease": "3.1.0",
+  "mcpToolsShipped": true,
+  "operations": [
+    {
+      "id": "account_analysis.analyze",
+      "method": "GET",
+      "path": "/account-analysis/analyze",
+      "permission": "read",
+      "cli": "account-analysis analyze",
+      "mcp": null,
+      "docs": "docs/automation-api/14_Account_Analysis.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "account_analysis.companies",
+      "method": "GET",
+      "path": "/account-analysis/companies",
+      "permission": "read",
+      "cli": "account-analysis list",
+      "mcp": null,
+      "docs": "docs/automation-api/14_Account_Analysis.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "account_analysis.company",
+      "method": "GET",
+      "path": "/account-analysis/companies/{companyName}",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/14_Account_Analysis.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "account_analysis.export",
+      "method": "GET",
+      "path": "/account-analysis/export",
+      "permission": "read",
+      "cli": "account-analysis export",
+      "mcp": null,
+      "docs": "docs/automation-api/14_Account_Analysis.md",
+      "gap": "MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "analytics.health",
+      "method": "GET",
+      "path": "/analytics/health",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "analytics.leads_analyze",
+      "method": "POST",
+      "path": "/analytics/leads-analyze",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "analytics.leads_summary",
+      "method": "GET",
+      "path": "/analytics/leads-summary",
+      "permission": "read",
+      "cli": null,
+      "mcp": "get_leads_summary",
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl."
+    },
+    {
+      "id": "analytics.reports_export.start",
+      "method": "POST",
+      "path": "/analytics/reports-export",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "analytics.reports_export.schedules.list",
+      "method": "GET",
+      "path": "/analytics/reports-export/schedules",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "analytics.reports_export.schedules.delete",
+      "method": "DELETE",
+      "path": "/analytics/reports-export/schedules/{scheduleId}",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "analytics.reports_export.get",
+      "method": "GET",
+      "path": "/analytics/reports-export/{jobId}",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/16_Analytics.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "auth.test",
+      "method": "GET",
+      "path": "/auth/test",
+      "permission": "read",
+      "cli": "auth test",
+      "mcp": "whoami",
+      "docs": "docs/automation-api/01_Authentication.md"
+    },
+    {
+      "id": "batch_access.list",
+      "method": "GET",
+      "path": "/batch-access",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/18_Batch_Runtime_and_Access.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "clients.list",
+      "method": "GET",
+      "path": "/clients",
+      "permission": "read",
+      "cli": "clients list",
+      "cliSince": "3.2.0",
+      "mcp": "list_clients",
+      "docs": "docs/automation-api/08_Tables.md"
+    },
+    {
+      "id": "clients.create",
+      "method": "POST",
+      "path": "/clients",
+      "permission": "write",
+      "cli": "clients create",
+      "cliSince": "3.2.0",
+      "mcp": "create_client",
+      "docs": "docs/automation-api/08_Tables.md"
+    },
+    {
+      "id": "companies.list",
+      "method": "GET",
+      "path": "/companies",
+      "permission": "read",
+      "cli": "companies list",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.aggregate",
+      "method": "POST",
+      "path": "/companies/aggregate",
+      "permission": "write",
+      "cli": "companies aggregate",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.events.list",
+      "method": "GET",
+      "path": "/companies/events",
+      "permission": "read",
+      "cli": "companies events list",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.events.create",
+      "method": "POST",
+      "path": "/companies/events",
+      "permission": "write",
+      "cli": "companies events create",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.events.delete",
+      "method": "DELETE",
+      "path": "/companies/events",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "companies.events.generate",
+      "method": "POST",
+      "path": "/companies/events/generate",
+      "permission": "write",
+      "cli": "companies events generate",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.events.radar",
+      "method": "GET",
+      "path": "/companies/events/radar",
+      "permission": "read",
+      "cli": "companies events radar",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "orgs.list",
+      "method": "GET",
+      "path": "/companies/manage",
+      "permission": "read",
+      "cli": "org list",
+      "mcp": null,
+      "docs": "docs/automation-api/07_Organizations.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "orgs.create",
+      "method": "POST",
+      "path": "/companies/manage",
+      "permission": "admin",
+      "cli": "org create",
+      "mcp": null,
+      "docs": "docs/automation-api/07_Organizations.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "orgs.update",
+      "method": "PUT",
+      "path": "/companies/manage",
+      "permission": "admin",
+      "cli": "org rename",
+      "mcp": null,
+      "docs": "docs/automation-api/07_Organizations.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "orgs.delete",
+      "method": "DELETE",
+      "path": "/companies/manage",
+      "permission": "admin",
+      "cli": "org delete",
+      "mcp": null,
+      "docs": "docs/automation-api/07_Organizations.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "companies.get",
+      "method": "GET",
+      "path": "/companies/{id}",
+      "permission": "read",
+      "cli": "companies get",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.batch_access.get",
+      "method": "GET",
+      "path": "/companies/{id}/batch-access",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/18_Batch_Runtime_and_Access.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "companies.batch_access.block",
+      "method": "PUT",
+      "path": "/companies/{id}/batch-access",
+      "permission": "admin",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/18_Batch_Runtime_and_Access.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "companies.batch_access.unblock",
+      "method": "DELETE",
+      "path": "/companies/{id}/batch-access",
+      "permission": "admin",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/18_Batch_Runtime_and_Access.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "companies.content_analysis",
+      "method": "POST",
+      "path": "/companies/{id}/content-analysis",
+      "permission": "write",
+      "cli": "companies content-analysis",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "companies.leads",
+      "method": "GET",
+      "path": "/companies/{id}/leads",
+      "permission": "read",
+      "cli": "companies leads",
+      "mcp": null,
+      "docs": "docs/automation-api/04_Territory_Companies.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "company_workbench.companies.list",
+      "method": "GET",
+      "path": "/company-workbench/companies",
+      "permission": "read",
+      "cli": "company-workbench companies list",
+      "cliSince": "3.2.0",
+      "mcp": "list_account_companies",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.companies.get",
+      "method": "GET",
+      "path": "/company-workbench/companies/{id}",
+      "permission": "read",
+      "cli": "company-workbench companies get",
+      "cliSince": "3.2.0",
+      "mcp": "get_account_company",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.import",
+      "method": "POST",
+      "path": "/company-workbench/import",
+      "permission": "write",
+      "cli": "company-workbench import",
+      "cliSince": "3.2.0",
+      "mcp": "import_account_companies",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.run.start",
+      "method": "POST",
+      "path": "/company-workbench/run",
+      "permission": "write",
+      "paid": true,
+      "cli": "company-workbench run",
+      "cliSince": "3.2.0",
+      "mcp": "start_account_run",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.run.estimate",
+      "method": "GET",
+      "path": "/company-workbench/run/estimate",
+      "permission": "read",
+      "cli": "company-workbench estimate",
+      "cliSince": "3.2.0",
+      "mcp": "estimate_account_run",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.settings.get",
+      "method": "GET",
+      "path": "/company-workbench/settings",
+      "permission": "read",
+      "cli": "company-workbench settings get",
+      "cliSince": "3.2.0",
+      "mcp": "get_account_settings",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "company_workbench.settings.update",
+      "method": "PUT",
+      "path": "/company-workbench/settings",
+      "permission": "admin",
+      "cli": "company-workbench settings set",
+      "cliSince": "3.2.0",
+      "mcp": "update_account_settings",
+      "docs": "docs/automation-api/21_Company_Workbench.md"
+    },
+    {
+      "id": "credits.get",
+      "method": "GET",
+      "path": "/credits",
+      "permission": "read",
+      "cli": "credits",
+      "cliSince": "3.2.0",
+      "mcp": "get_credit_balance",
+      "docs": "docs/automation-api/22_Credits.md"
+    },
+    {
+      "id": "email_platforms.list",
+      "method": "GET",
+      "path": "/email-platforms",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/09_Email_Platforms.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "email_platforms.send",
+      "method": "POST",
+      "path": "/email-platforms/send",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/09_Email_Platforms.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "enrichment_services.list",
+      "method": "GET",
+      "path": "/enrichment-services",
+      "permission": "read",
+      "cli": null,
+      "mcp": "list_enrichment_services",
+      "docs": "docs/automation-api/17_Enrichment_Services.md",
+      "gap": "CLI: no lgp command yet; use curl."
+    },
+    {
+      "id": "enrichment_services.create",
+      "method": "POST",
+      "path": "/enrichment-services",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/17_Enrichment_Services.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "enrichment_services.get",
+      "method": "GET",
+      "path": "/enrichment-services/{id}",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/17_Enrichment_Services.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "enrichment_services.update",
+      "method": "PUT",
+      "path": "/enrichment-services/{id}",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/17_Enrichment_Services.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "enrichment_services.delete",
+      "method": "DELETE",
+      "path": "/enrichment-services/{id}",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/17_Enrichment_Services.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "epsimo.credits.balance",
+      "method": "GET",
+      "path": "/epsimo/credits/balance",
+      "permission": "read",
+      "cli": "epsimo credits",
+      "mcp": null,
+      "docs": "docs/automation-api/12_EpsimoAI.md",
+      "gap": "MCP: needs an Epsimo AI user token (X-Epsimo-Token); MCP gets the balance from get_credit_balance (GET /credits, PR 3)."
+    },
+    {
+      "id": "epsimo.credits.purchase",
+      "method": "POST",
+      "path": "/epsimo/credits/purchase",
+      "permission": "admin",
+      "cli": "epsimo purchase",
+      "mcp": null,
+      "docs": "docs/automation-api/12_EpsimoAI.md",
+      "gap": "MCP: admin, user or company management, kept off MCP. MCP: needs an Epsimo AI user token (X-Epsimo-Token); MCP gets the balance from get_credit_balance (GET /credits, PR 3)."
+    },
+    {
+      "id": "epsimo.threads",
+      "method": "GET",
+      "path": "/epsimo/threads",
+      "permission": "read",
+      "cli": "epsimo threads",
+      "mcp": null,
+      "docs": "docs/automation-api/12_EpsimoAI.md",
+      "gap": "MCP: needs an Epsimo AI user token (X-Epsimo-Token); MCP gets the balance from get_credit_balance (GET /credits, PR 3)."
+    },
+    {
+      "id": "epsimo.users.activate",
+      "method": "POST",
+      "path": "/epsimo/users/activate",
+      "permission": "admin",
+      "cli": "epsimo activate",
+      "mcp": null,
+      "docs": "docs/automation-api/12_EpsimoAI.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "epsimo.users.info",
+      "method": "GET",
+      "path": "/epsimo/users/info",
+      "permission": "read",
+      "cli": "epsimo info",
+      "mcp": null,
+      "docs": "docs/automation-api/12_EpsimoAI.md",
+      "gap": "MCP: needs an Epsimo AI user token (X-Epsimo-Token); MCP gets the balance from get_credit_balance (GET /credits, PR 3)."
+    },
+    {
+      "id": "fsd.campaigns.list",
+      "method": "GET",
+      "path": "/fsd/campaigns",
+      "permission": "read",
+      "cli": "fsd campaigns",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.campaigns.create",
+      "method": "POST",
+      "path": "/fsd/campaigns",
+      "permission": "write",
+      "cli": "fsd create-campaign",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.campaigns.get",
+      "method": "GET",
+      "path": "/fsd/campaigns/{id}",
+      "permission": "read",
+      "cli": "fsd campaign",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.campaigns.update",
+      "method": "PUT",
+      "path": "/fsd/campaigns/{id}",
+      "permission": "write",
+      "cli": "fsd update-campaign",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.campaigns.delete",
+      "method": "DELETE",
+      "path": "/fsd/campaigns/{id}",
+      "permission": "write",
+      "cli": "fsd deactivate-campaign",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "fsd.run.start",
+      "method": "POST",
+      "path": "/fsd/run",
+      "permission": "write",
+      "paid": true,
+      "cli": "fsd run",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.run.get",
+      "method": "GET",
+      "path": "/fsd/run/{pipelineId}",
+      "permission": "read",
+      "cli": "fsd status",
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "fsd.sweeps.get",
+      "method": "GET",
+      "path": "/fsd/sweeps",
+      "permission": "read",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "fsd.sweeps.set",
+      "method": "POST",
+      "path": "/fsd/sweeps",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/10_FSD_Pipeline.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "lead_generation.start",
+      "method": "POST",
+      "path": "/lead-generation",
+      "permission": "write",
+      "paid": true,
+      "cli": "generate from-icp",
+      "mcp": "start_lead_generation",
+      "docs": "docs/automation-api/13_Lead_Generation.md"
+    },
+    {
+      "id": "lead_generation.history",
+      "method": "GET",
+      "path": "/lead-generation/history",
+      "permission": "read",
+      "cli": "generate history",
+      "mcp": null,
+      "docs": "docs/automation-api/13_Lead_Generation.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "lead_generation.schedules.list",
+      "method": "GET",
+      "path": "/lead-generation/schedules",
+      "permission": "read",
+      "cli": "generate schedule list",
+      "mcp": null,
+      "docs": "docs/automation-api/13_Lead_Generation.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "lead_generation.schedules.create",
+      "method": "POST",
+      "path": "/lead-generation/schedules",
+      "permission": "write",
+      "paid": true,
+      "cli": "generate schedule create",
+      "mcp": null,
+      "docs": "docs/automation-api/13_Lead_Generation.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "lead_generation.schedules.update",
+      "method": "PATCH",
+      "path": "/lead-generation/schedules/{scheduleId}",
+      "permission": "write",
+      "cli": "generate schedule pause",
+      "mcp": null,
+      "docs": "docs/automation-api/13_Lead_Generation.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "lead_generation.schedules.delete",
+      "method": "DELETE",
+      "path": "/lead-generation/schedules/{scheduleId}",
+      "permission": "write",
+      "cli": "generate schedule delete",
+      "mcp": null,
+      "docs": "docs/automation-api/13_Lead_Generation.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "lead_generation.get",
+      "method": "GET",
+      "path": "/lead-generation/{runId}",
+      "permission": "read",
+      "cli": "generate status",
+      "mcp": "get_lead_generation_run",
+      "docs": "docs/automation-api/13_Lead_Generation.md"
+    },
+    {
+      "id": "leads.list",
+      "method": "GET",
+      "path": "/leads",
+      "permission": "read",
+      "cli": "leads list",
+      "mcp": "list_leads",
+      "docs": "docs/automation-api/02_Leads.md"
+    },
+    {
+      "id": "leads.update_many",
+      "method": "PUT",
+      "path": "/leads",
+      "permission": "write",
+      "cli": "leads update-batch",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "leads.deduplicate",
+      "method": "POST",
+      "path": "/leads/deduplicate",
+      "permission": "read",
+      "cli": "leads dedup",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "leads.deduplicate.resolve",
+      "method": "POST",
+      "path": "/leads/deduplicate/resolve",
+      "permission": "write",
+      "cli": "leads dedup-resolve",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "leads.import",
+      "method": "POST",
+      "path": "/leads/import",
+      "permission": "write",
+      "cli": "leads import",
+      "mcp": "import_leads",
+      "docs": "docs/automation-api/02_Leads.md"
+    },
+    {
+      "id": "leads.purge",
+      "method": "POST",
+      "path": "/leads/purge",
+      "permission": "admin",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "CLI: needs X-Admin-Key, which lgp sends only on `lgp admin` commands; use curl. MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "leads.search",
+      "method": "GET",
+      "path": "/leads/search",
+      "permission": "read",
+      "cli": "leads search",
+      "mcp": "search_leads",
+      "docs": "docs/automation-api/02_Leads.md"
+    },
+    {
+      "id": "leads.transfer",
+      "method": "POST",
+      "path": "/leads/transfer",
+      "permission": "write",
+      "cli": "leads transfer",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "leads.validate_ownership",
+      "method": "POST",
+      "path": "/leads/validate-ownership",
+      "permission": "read",
+      "cli": "leads validate-ownership",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "leads.get",
+      "method": "GET",
+      "path": "/leads/{id}",
+      "permission": "read",
+      "cli": "leads get",
+      "mcp": "get_lead",
+      "docs": "docs/automation-api/02_Leads.md"
+    },
+    {
+      "id": "leads.update",
+      "method": "PUT",
+      "path": "/leads/{id}",
+      "permission": "write",
+      "cli": null,
+      "mcp": "update_lead",
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "CLI: no lgp command yet; use curl."
+    },
+    {
+      "id": "leads.delete",
+      "method": "DELETE",
+      "path": "/leads/{id}",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "leads.activities.list",
+      "method": "GET",
+      "path": "/leads/{id}/activities",
+      "permission": "read",
+      "cli": "leads activities",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "leads.activities.create",
+      "method": "POST",
+      "path": "/leads/{id}/activities",
+      "permission": "write",
+      "cli": "leads activity",
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "leads.restore",
+      "method": "POST",
+      "path": "/leads/{id}/restore",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/02_Leads.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "prompts.list",
+      "method": "GET",
+      "path": "/prompts",
+      "permission": "read",
+      "cli": "prompts list",
+      "cliSince": "3.2.0",
+      "mcp": "list_prompts",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "prompts.activate",
+      "method": "POST",
+      "path": "/prompts/{kind}/activate",
+      "permission": "admin",
+      "cli": "prompts activate",
+      "cliSince": "3.2.0",
+      "mcp": "activate_prompt_version",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "prompts.rollback",
+      "method": "POST",
+      "path": "/prompts/{kind}/rollback",
+      "permission": "admin",
+      "cli": "prompts rollback",
+      "cliSince": "3.2.0",
+      "mcp": "rollback_prompt",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "prompts.versions.create",
+      "method": "POST",
+      "path": "/prompts/{kind}/versions",
+      "permission": "write",
+      "cli": "prompts create",
+      "cliSince": "3.2.0",
+      "mcp": "create_prompt_version",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "prompts.versions.get",
+      "method": "GET",
+      "path": "/prompts/{kind}/versions/{id}",
+      "permission": "read",
+      "cli": "prompts get",
+      "cliSince": "3.2.0",
+      "mcp": "get_prompt_version",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "shares.list",
+      "method": "GET",
+      "path": "/shares",
+      "permission": "read",
+      "cli": "shares list",
+      "mcp": null,
+      "docs": "docs/automation-api/15_Shared_Links.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "shares.create",
+      "method": "POST",
+      "path": "/shares",
+      "permission": "write",
+      "cli": "shares create",
+      "mcp": null,
+      "docs": "docs/automation-api/15_Shared_Links.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "shares.get",
+      "method": "GET",
+      "path": "/shares/{id}",
+      "permission": "read",
+      "cli": "shares get",
+      "mcp": null,
+      "docs": "docs/automation-api/15_Shared_Links.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "shares.update",
+      "method": "PATCH",
+      "path": "/shares/{id}",
+      "permission": "write",
+      "cli": "shares extend",
+      "mcp": null,
+      "docs": "docs/automation-api/15_Shared_Links.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "shares.revoke",
+      "method": "DELETE",
+      "path": "/shares/{id}",
+      "permission": "write",
+      "cli": "shares revoke",
+      "mcp": null,
+      "docs": "docs/automation-api/15_Shared_Links.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "tables.list",
+      "method": "GET",
+      "path": "/tables/{tableName}",
+      "permission": "read",
+      "cli": "tables list",
+      "mcp": "list_icps",
+      "docs": "docs/automation-api/08_Tables.md"
+    },
+    {
+      "id": "tables.create",
+      "method": "POST",
+      "path": "/tables/{tableName}",
+      "permission": "admin",
+      "cli": "tables create",
+      "mcp": null,
+      "docs": "docs/automation-api/08_Tables.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "tables.get",
+      "method": "GET",
+      "path": "/tables/{tableName}/{id}",
+      "permission": "read",
+      "cli": "tables get",
+      "mcp": null,
+      "docs": "docs/automation-api/08_Tables.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "tables.update",
+      "method": "PUT",
+      "path": "/tables/{tableName}/{id}",
+      "permission": "admin",
+      "cli": "tables update",
+      "mcp": null,
+      "docs": "docs/automation-api/08_Tables.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "tables.delete",
+      "method": "DELETE",
+      "path": "/tables/{tableName}/{id}",
+      "permission": "admin",
+      "cli": "tables delete",
+      "mcp": null,
+      "docs": "docs/automation-api/08_Tables.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "tasks.list",
+      "method": "GET",
+      "path": "/tasks",
+      "permission": "read",
+      "cli": "tasks list",
+      "mcp": null,
+      "docs": "docs/automation-api/03_Tasks.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "tasks.copyright",
+      "method": "POST",
+      "path": "/tasks/copyright",
+      "permission": "write",
+      "paid": true,
+      "cli": "tasks copyright",
+      "mcp": "write_emails",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.enrich",
+      "method": "POST",
+      "path": "/tasks/enrich",
+      "permission": "write",
+      "paid": true,
+      "cli": "tasks enrich",
+      "mcp": "enrich_lead",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.enrich.estimate",
+      "method": "POST",
+      "path": "/tasks/enrich/estimate",
+      "permission": "read",
+      "cli": "tasks estimate",
+      "cliSince": "3.2.0",
+      "mcp": "estimate_enrichment",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.score",
+      "method": "POST",
+      "path": "/tasks/score",
+      "permission": "write",
+      "paid": true,
+      "cli": "tasks score",
+      "mcp": "score_leads",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.get",
+      "method": "GET",
+      "path": "/tasks/{jobId}",
+      "permission": "read",
+      "cli": "tasks status",
+      "mcp": "get_task",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.failures",
+      "method": "GET",
+      "path": "/tasks/{jobId}/failures",
+      "permission": "read",
+      "cli": "tasks failures",
+      "cliSince": "3.2.0",
+      "mcp": "get_task_failures",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.items",
+      "method": "GET",
+      "path": "/tasks/{jobId}/items",
+      "permission": "read",
+      "cli": "tasks items",
+      "cliSince": "3.2.0",
+      "mcp": null,
+      "docs": "docs/automation-api/03_Tasks.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "tasks.updated_fields",
+      "method": "GET",
+      "path": "/tasks/{jobId}/updated-fields",
+      "permission": "read",
+      "cli": "tasks updated-fields",
+      "cliSince": "3.2.0",
+      "mcp": "get_task_results",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "users.list",
+      "method": "GET",
+      "path": "/users",
+      "permission": "admin",
+      "cli": "users list",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.create",
+      "method": "POST",
+      "path": "/users",
+      "permission": "admin",
+      "cli": "users create",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.cognito.get",
+      "method": "GET",
+      "path": "/users/cognito",
+      "permission": "admin",
+      "cli": "cognito list",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.cognito.create",
+      "method": "POST",
+      "path": "/users/cognito",
+      "permission": "admin",
+      "cli": "cognito create",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.cognito.update",
+      "method": "PUT",
+      "path": "/users/cognito",
+      "permission": "admin",
+      "cli": "cognito enable",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.menu_config",
+      "method": "GET",
+      "path": "/users/menu-config",
+      "permission": "admin",
+      "cli": "users menu-config",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.provision",
+      "method": "POST",
+      "path": "/users/provision",
+      "permission": "admin",
+      "cli": "users provision",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.get",
+      "method": "GET",
+      "path": "/users/{id}",
+      "permission": "admin",
+      "cli": "users get",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.update",
+      "method": "PUT",
+      "path": "/users/{id}",
+      "permission": "admin",
+      "cli": "users update",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "users.delete",
+      "method": "DELETE",
+      "path": "/users/{id}",
+      "permission": "admin",
+      "cli": "users delete",
+      "mcp": null,
+      "docs": "docs/automation-api/06_Users.md",
+      "gap": "MCP: admin, user or company management, kept off MCP."
+    },
+    {
+      "id": "webhook_events.list",
+      "method": "GET",
+      "path": "/webhook-events",
+      "permission": "read",
+      "cli": "webhooks list",
+      "mcp": "list_webhook_events",
+      "docs": "docs/automation-api/05_Webhook_Events.md"
+    },
+    {
+      "id": "webhook_events.delete",
+      "method": "DELETE",
+      "path": "/webhook-events",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/05_Webhook_Events.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "webhook_events.get",
+      "method": "GET",
+      "path": "/webhook-events/{id}",
+      "permission": "read",
+      "cli": "webhooks get",
+      "mcp": null,
+      "docs": "docs/automation-api/05_Webhook_Events.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "webhook_events.update",
+      "method": "PUT",
+      "path": "/webhook-events/{id}",
+      "permission": "write",
+      "cli": null,
+      "mcp": null,
+      "docs": "docs/automation-api/05_Webhook_Events.md",
+      "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "webhook_events.reprocess",
+      "method": "POST",
+      "path": "/webhook-events/{id}/reprocess",
+      "permission": "write",
+      "cli": "webhooks reprocess",
+      "mcp": null,
+      "docs": "docs/automation-api/05_Webhook_Events.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "workbench.definitions.list",
+      "method": "GET",
+      "path": "/workbench/definitions",
+      "permission": "read",
+      "cli": "workbench definitions list",
+      "cliSince": "3.2.0",
+      "mcp": "list_workflows",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.definitions.create",
+      "method": "POST",
+      "path": "/workbench/definitions",
+      "permission": "write",
+      "cli": "workbench definitions create",
+      "cliSince": "3.2.0",
+      "mcp": "create_workflow",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.definitions.get",
+      "method": "GET",
+      "path": "/workbench/definitions/{id}",
+      "permission": "read",
+      "cli": "workbench definitions get",
+      "cliSince": "3.2.0",
+      "mcp": "get_workflow",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.definitions.update",
+      "method": "PUT",
+      "path": "/workbench/definitions/{id}",
+      "permission": "write",
+      "cli": "workbench definitions update",
+      "cliSince": "3.2.0",
+      "mcp": "update_workflow",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.definitions.delete",
+      "method": "DELETE",
+      "path": "/workbench/definitions/{id}",
+      "permission": "write",
+      "cli": "workbench definitions delete",
+      "cliSince": "3.2.0",
+      "mcp": "delete_workflow",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.options",
+      "method": "GET",
+      "path": "/workbench/options",
+      "permission": "read",
+      "cli": "workbench options",
+      "cliSince": "3.2.0",
+      "mcp": "get_workflow_options",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.list",
+      "method": "GET",
+      "path": "/workbench/runs",
+      "permission": "read",
+      "cli": "workbench runs list",
+      "cliSince": "3.2.0",
+      "mcp": "list_workflow_runs",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.start",
+      "method": "POST",
+      "path": "/workbench/runs",
+      "permission": "write",
+      "paid": true,
+      "cli": "workbench runs start",
+      "cliSince": "3.2.0",
+      "mcp": "start_workflow_run",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.get",
+      "method": "GET",
+      "path": "/workbench/runs/{runId}",
+      "permission": "read",
+      "cli": "workbench runs get",
+      "cliSince": "3.2.0",
+      "mcp": "get_workflow_run",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.changes",
+      "method": "GET",
+      "path": "/workbench/runs/{runId}/changes",
+      "permission": "read",
+      "cli": "workbench runs changes",
+      "cliSince": "3.2.0",
+      "mcp": "get_workflow_run_changes",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.control",
+      "method": "POST",
+      "path": "/workbench/runs/{runId}/control",
+      "permission": "write",
+      "cli": "workbench runs pause",
+      "cliSince": "3.2.0",
+      "mcp": "control_workflow_run",
+      "docs": "docs/automation-api/19_Workbench.md"
+    },
+    {
+      "id": "workbench.runs.export",
+      "method": "POST",
+      "path": "/workbench/runs/{runId}/export",
+      "permission": "read",
+      "cli": "workbench runs export",
+      "cliSince": "3.2.0",
+      "mcp": null,
+      "docs": "docs/automation-api/19_Workbench.md",
+      "gap": "MCP: file export (CSV/XLSX), REST and lgp only."
+    },
+    {
+      "id": "workbench.runs.leads",
+      "method": "GET",
+      "path": "/workbench/runs/{runId}/leads",
+      "permission": "read",
+      "cli": "workbench runs leads",
+      "cliSince": "3.2.0",
+      "mcp": "get_workflow_run_leads",
+      "docs": "docs/automation-api/19_Workbench.md"
+    }
+  ]
+}

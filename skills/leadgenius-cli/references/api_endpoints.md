@@ -4923,6 +4923,179 @@ GSIs: `company_id+createdAt` → `leadnotiflog-company_id-createdAt-index`, `con
 ---
 
 
+## Clients
+
+### `GET /api/automation/clients`
+
+The Clients of your API key's company, newest first. `read` key. Fields: `id`, `client_id` (use this where other routes ask for a client), `clientName`, `companyURL`, `description`, `owner`, `company_id`, `createdAt`, `updatedAt`.
+
+**CLI:** `lgp clients list` (lgp 3.2.0; earlier releases call `/tables/Client`).
+
+### `POST /api/automation/clients`
+
+Create a Client in your API key's company. `read & write` key (writes through `/tables/Client` need an admin key).
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `clientName` | Yes | Non-empty, at most 200 characters. Spaces are trimmed and collapsed |
+| `companyURL` | No | At most 2,048 characters |
+| `description` | No | At most 5,000 characters |
+
+Answers 201 with the client in `data`. Client names are unique in a company (trimmed, spaces collapsed, case ignored): a taken name answers 409 `CLIENT_NAME_TAKEN` with `details.existingClient` (`id`, `client_id`, `clientName`). Other errors: 400 `INVALID_BODY`, 400 `VALIDATION_ERROR` (`details.fieldErrors`), 403 `API_KEY_REQUIRED`, 502 `CLIENT_CREATE_FAILED`.
+
+```bash
+curl -s -X POST -H "X-API-Key: $LGP_API_KEY" -H "Content-Type: application/json" \
+  -d '{"clientName":"Acme Corp","companyURL":"https://acme.example"}' \
+  https://app.leadgenius.app/api/automation/clients | jq
+```
+
+**CLI:** `lgp clients create -n "Acme Corp" --company-url https://acme.example`
+
+---
+
+## Who a key acts as (Workbench, Company Workbench, prompts, credits, job results)
+
+These routes (lgp 3.2.0) act as the person who created the API key, with that person's **current** role and client access in the key's company:
+
+| Refusal | Meaning |
+|---------|---------|
+| 403 `INSUFFICIENT_PERMISSIONS` | The key's access level is too low. Levels nest: `read` < `read & write` < `admin` (full access). `GET` needs `read`, other methods `read & write`; prompt activate/rollback and `PUT company-workbench/settings` need `admin` |
+| 403 `ADMIN_ROLE_REQUIRED` | The creator is not a company owner or admin (prompt versions and changes, Company Workbench import, run and settings) |
+| 403 `COMPANY_MISMATCH` | The creator's current company is not the key's company |
+| 403 `COMPANY_MEMBERSHIP_REQUIRED` | The creator has no active membership |
+| 403 `API_KEY_REQUIRED` | `X-Admin-Key` without `X-API-Key`: there is no company to act for |
+| 503 `TENANT_LOOKUP_FAILED` | Try again |
+
+Responses use the automation envelope `{ success, data, requestId }` or `{ success: false, error, code, details?, requestId }`; extra error fields (`fieldErrors`, `runId`, `estimate`, `buyCreditsUrl`, `existingClient`) are in `details`.
+
+---
+
+## Credits
+
+### `GET /api/automation/credits`
+
+The remaining Epsimo AI credits of the company owner, who pays for every AI or batch run of the company. `read` key; no `X-Epsimo-Token`. Cached for 60 seconds.
+
+```json
+{ "success": true, "data": { "projectId": "", "remaining": 182.5, "retrievedAt": "2026-12-16T09:00:00.000Z", "unavailable": false, "buyCreditsUrl": "https://..." }, "requestId": "..." }
+```
+
+`unavailable: true` (still 200) means Epsimo AI did not answer; `remaining` is the last known value (or `null`), with `unavailableCode` and `message`. Errors: 403 (see above), 503 `CREDITS_UNAVAILABLE`.
+
+**CLI:** `lgp credits`
+
+---
+
+## Workbench
+
+Saved workflows (definitions) and their runs, the same as the Workbench page. A workflow or run outside the creator's client access answers 404 `NOT_FOUND_OR_ACCESS_DENIED`.
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/workbench/definitions?clientId=&cursor=` | read | `workbench definitions list` |
+| POST | `/workbench/definitions` | read & write | `workbench definitions create --file` |
+| GET | `/workbench/definitions/{id}` | read | `workbench definitions get` |
+| PUT | `/workbench/definitions/{id}` | read & write | `workbench definitions update --file` |
+| DELETE | `/workbench/definitions/{id}` | read & write | `workbench definitions delete` |
+| GET | `/workbench/options?clientId=&clientMode=` | read | `workbench options` |
+| GET | `/workbench/runs?clientId=&status=&definitionId=&cursor=` | read | `workbench runs list` |
+| POST | `/workbench/runs` | read & write (uses credits) | `workbench runs start` |
+| GET | `/workbench/runs/{runId}` | read | `workbench runs get` |
+| GET | `/workbench/runs/{runId}/changes?cursor=` | read | `workbench runs changes` |
+| GET | `/workbench/runs/{runId}/leads` | read | `workbench runs leads` |
+| POST | `/workbench/runs/{runId}/control` | read & write | `workbench runs pause` / `resume` / `cancel` / `retry` / `approve` / `reject` |
+| POST | `/workbench/runs/{runId}/export` | read | `workbench runs export` |
+
+Paths are under `/api/automation`.
+
+**Workflow body** (create and update): `formSessionId` (required on create, 16 to 64 letters, digits or hyphens; a retry with the same value returns the same workflow), `clientMode` (`existing` or `create`), `clientId` or `clientName`, `name` (at most 100 characters), `billingProjectId` (a connected Epsimo AI project), `brandWebsiteUrl` (with the `icp` step) or `existingIcpId`, `steps`, and `updatedAt` on update. Steps: `icp`, `generation` (`targetCount` 1 to 200), `enrichment` (`services`), `copywriting` (`copywritingSettingsId`), `sdr` (`qualificationThreshold` 0 to 100), `outbound` (`woodpeckerCampaignId`), `crm`. Validation errors: 422 `DEFINITION_INVALID` with `details.fieldErrors: [{ field, code, message }]`. Update conflicts: 409 `DEFINITION_CHANGED`, 409 `RUN_ACTIVE`.
+
+**Start** (`POST /workbench/runs`, `{ "definitionId": "..." }`): answers 201 `{ run: { id, status: "queued", definitionId, monitorPath } }`. Billing as in the app: the billing project must be connected (409 `PROJECT_DISCONNECTED`) and the company owner needs at least 1 credit (402 `NO_CREDITS` with `details.balance`, `details.buyCreditsUrl`). Each step bills as it runs: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 credit per enriched lead, AI steps per Epsimo AI thread. One active run per workflow: 409 `RUN_ACTIVE` with `details.runId`. Other codes: 422 `DEFINITION_INVALID`; 409 `SDR_SETTINGS_REQUIRED`, `AGENT_NOT_READY`, `ICP_NOT_FOUND`, `BILLING_OWNER_UNKNOWN`, `BILLING_OWNER_NOT_ELIGIBLE`; 503 `CREDITS_UNVERIFIED`, `PROJECTS_UNVERIFIED`, `QUEUE_NOT_CONFIGURED`, `ENQUEUE_FAILED`, `START_FAILED`.
+
+**Run statuses:** `queued`, `running`, `paused`, `awaiting_approval`, `completed`, `failed`, `cancelled`.
+
+**Snapshot** (`GET /workbench/runs/{runId}`): `{ run, runState, feed: { events, lastSeq, hasMore }, leads, cursor }`. **Changes** (`GET .../changes?cursor=`): the next `cursor`, up to 200 events, `runState` when it changed, the leads updated since the cursor, and the run header.
+
+**Control** (`POST .../control`): `{ "action": "pause" | "resume" | "cancel" | "retry" | "approve" | "reject", "step"?: "<step>" }`; `step` is required for `retry`. Answers `{ ok, action, runId, runStatus, enqueued, alreadyApplied? }`. `resume` and `retry` check credits like a start. `approve` pushes the qualified leads of a run in `awaiting_approval` to the Woodpecker campaign; `reject` ends it without sending.
+
+**Export** (`POST .../export`): `{ "selectedFields": ["firstName","email"], "headerFormatting": "original|capitalize|snake_case", "dateFormatting": "original|local|iso", "expandJSONFields", "flattenJSON", "cleanJSON", "mergeNames" }` answers `text/csv`. Errors are JSON: 400 `INVALID_EXPORT_OPTIONS`, 409 `NO_RUN_LEADS`.
+
+```bash
+curl -s -X POST -H "X-API-Key: $LGP_API_KEY" -H "Content-Type: application/json" \
+  -d '{"selectedFields":["firstName","lastName","email"]}' \
+  -o run.csv https://app.leadgenius.app/api/automation/workbench/runs/RUN_ID/export
+```
+
+---
+
+## Company Workbench
+
+Account ABM: one row per company across all Clients, scored A, B or C from fit and intent. Separate from Territory Companies (`/companies`). `import`, `run` and `PUT settings` need a creator who is a company owner or admin (403 `ADMIN_ROLE_REQUIRED`).
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/company-workbench/settings` | read | `company-workbench settings get` |
+| PUT | `/company-workbench/settings` | admin | `company-workbench settings set --file` |
+| POST | `/company-workbench/import` | read & write | `company-workbench import` |
+| GET | `/company-workbench/companies?tier=&limit=&cursor=` | read | `company-workbench companies list` |
+| GET | `/company-workbench/companies/{id}` | read | `company-workbench companies get` |
+| GET | `/company-workbench/run/estimate?count=` | read | `company-workbench estimate` |
+| POST | `/company-workbench/run` | read & write (uses credits) | `company-workbench run` |
+
+- **Settings:** `data.settings` (`targetIndustries`, `targetCountries`, `minEmployees`, `maxEmployees`, `targetMarket`, `tools`, `signalQueries`, `fitWeight`, `thresholds`), `stored`, `updatedAt`, `creditsPerCompany`, `canManage`, `role`, `maxCompaniesPerRun`. `PUT` takes the settings object or `{ settings }`; a field left out gets its default.
+- **Import:** no body, free. Writes for about 20 seconds per call and answers `{ clients, leadsRead, companies, created, updated, failed, truncated, pending, done }` (counts of that call). Repeat while `done` is `false`. 502 `IMPORT_FAILED` keeps the rows already written.
+- **Companies:** `{ companies, summary: { total, tiers, statuses }, cursor }`. `tier` is `A`, `B`, `C` or `unscored`; `limit` 1 to 100.
+- **Estimate:** `{ count, creditsPerCompany, estimate, maxCompaniesPerRun, withinLimit }`. For selected companies, send `count` = the number of ids.
+- **Run:** `{ "confirmCredits": <estimate>, "companyIds"?: ["tca-..."] }` (at most 2,000 ids). A missing or different `confirmCredits` answers 409 `CREDITS_CONFIRMATION_REQUIRED` with `details.estimate` and `details.companies`, and nothing is queued. Answers `{ jobId: "cabm-...", companies, enqueued, failed, estimate, billingNotice? }`; follow it with `GET /api/automation/tasks/{jobId}`. Billed to the company owner's Epsimo AI credits per successful tool call. Other codes: 400 `NO_ITEMS`, 402 `INSUFFICIENT_CREDITS`, 403 `ENRICHMENT_NOT_ENABLED_FOR_COMPANY`, 404 `COMPANY_NOT_FOUND`, 409 `BILLING_OWNER_UNKNOWN`, 422 `RUN_TOO_LARGE`, `NO_TOOLS_ENABLED`, 502 `ENQUEUE_FAILED`.
+
+```bash
+EST=$(curl -s -H "X-API-Key: $LGP_API_KEY" \
+  https://app.leadgenius.app/api/automation/company-workbench/run/estimate | jq '.data.estimate')
+curl -s -X POST -H "X-API-Key: $LGP_API_KEY" -H "Content-Type: application/json" \
+  -d "{\"confirmCredits\": $EST}" https://app.leadgenius.app/api/automation/company-workbench/run | jq
+```
+
+---
+
+## Prompts
+
+The scoring and cold email prompts of the company (Settings > Prompts in the app). All calls are free. Kinds: `score` (2,000 characters), `cold_email` (1,150), `cold_email_1`, `cold_email_2`, `cold_email_3` (800 each).
+
+| Method | Path | Key | Creator's role | lgp |
+|--------|------|-----|----------------|-----|
+| GET | `/prompts` | read | any member | `prompts list` |
+| GET | `/prompts/{kind}/versions/{id}` | read | owner or admin | `prompts get` |
+| POST | `/prompts/{kind}/versions` | read & write | owner or admin | `prompts create` |
+| POST | `/prompts/{kind}/activate` | admin | owner or admin | `prompts activate` |
+| POST | `/prompts/{kind}/rollback` | admin | owner or admin | `prompts rollback` |
+
+- **List:** `{ canManage, kinds: [{ kind, title, maxChars, default: { text, version, label }, active: { source, label, text, versionId, version, previousVersionId, updatedAt }, versions }] }`.
+- **Draft:** `{ "text": "...", "notes"?: "...", "basedOnVersion"?: 2 }` answers 201 `{ version }`. Nothing changes for runs until activation. 422 `PROMPT_TEXT_REQUIRED`, `PROMPT_TEXT_TOO_LONG`, `PROMPT_OUTPUT_CONTRACT`, `PROMPT_NOTES_INVALID`, `PROMPT_BASED_ON_INVALID`; 409 `PROMPT_VERSION_CONFLICT`.
+- **Activate:** `{ "versionId": "..." }` or `{ "versionId": "default" }` answers `{ kind, changed, active }`. 404 `PROMPT_VERSION_NOT_FOUND`, 409 `PROMPT_ACTIVE_CONFLICT`.
+- **Rollback:** no body; the previous active version (or the code default) becomes active. 409 `NOTHING_TO_ROLL_BACK`.
+
+Each scored or written lead records the prompt it used (`aiScorePromptVersion`, `aiCopyPromptVersion`).
+
+---
+
+## Enrichment estimate and job results
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| POST | `/tasks/enrich/estimate` | read | `tasks estimate --services <ids> --leads <n>` |
+| GET | `/tasks/{jobId}/items` | read | `tasks items <jobId>` |
+| GET | `/tasks/{jobId}/updated-fields` | read | `tasks updated-fields <jobId>` |
+| GET | `/tasks/{jobId}/failures` | read | `tasks failures <jobId>` |
+
+- **Estimate:** `{ "serviceIds": ["svc-1"], "leadCount": 250 }` (1 to 20 services, 1 to 100,000 leads). Answers `{ items, ratePerMinute, estimatedSeconds, credits: { total, upperBound, sufficient, available, monthlyQuotaRemaining }, balance, linkedin, ownKey? }`, or `{ items, code }` (200) when a start would stop at once, for example `ENRICHMENT_INSUFFICIENT_CREDITS`. Errors: 400 `INVALID_ESTIMATE_REQUEST`, 404 `ENRICHMENT_SERVICE_NOT_FOUND`, 409 `ENRICHMENT_SERVICE_NOT_AVAILABLE`, `ENRICHMENT_ESTIMATE_NOT_AVAILABLE`, 503 `ENRICHMENT_ESTIMATE_UNAVAILABLE`.
+- **Items:** `{ jobId, runtime, items: [{ leadId, field, status, errorCode? }], truncated }`. 409 `JOB_ITEMS_NOT_AVAILABLE` for a Trigger.dev job.
+- **Updated fields:** `{ jobId, fields, serviceNamesByField, rows: [{ leadId, leadName, values }], truncated }`. 409 `UPDATED_FIELDS_NOT_AVAILABLE` for a Trigger.dev job.
+- **Failures:** `{ jobId, runtime, taskGroup, clientId, outcome, jobCounts, failedItems, truncated, codes: [{ code, count, fields, examples }], items }`.
+
+Any key of the job's company may read the results, whoever started the job; a job of another company answers 404 `NOT_FOUND`.
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.
@@ -5010,7 +5183,7 @@ A required `client_id` parameter was not provided. Most list and mutation endpoi
 }
 ```
 
-**Recovery:** Include the `client_id` query parameter or request body field. List available clients via `GET /api/automation/tables/Client` to find valid IDs.
+**Recovery:** Include the `client_id` query parameter or request body field. List available clients via `GET /api/automation/clients` (`lgp clients list`) to find valid IDs.
 
 ---
 
@@ -5031,7 +5204,7 @@ The specified `client_id` belongs to a different company than the one associated
 }
 ```
 
-**Recovery:** Verify the `client_id` belongs to your company. List your company's clients via `GET /api/automation/tables/Client` and use a valid ID.
+**Recovery:** Verify the `client_id` belongs to your company. List your company's clients via `GET /api/automation/clients` (`lgp clients list`) and use a valid ID.
 
 ---
 

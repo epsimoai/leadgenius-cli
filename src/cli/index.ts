@@ -88,13 +88,14 @@ export function getAdminClient(): ApiClient {
 }
 
 import { smartFormat } from './smart-fmt.js';
+import { explainError } from './error-hints.js';
 
 /** True when the caller asked for raw JSON output (--format json). */
 export function jsonOutput(): boolean {
   return program.opts().format === 'json';
 }
 
-/** Print an API response. A failed response (success: false) sets exit code 1. */
+/** Print an API response. A failed response (success: false) sets exit code 1 and prints a hint when there is one. */
 export function formatOutput(data: any) {
   const failed = !!data && typeof data === 'object' && data.success === false;
   if (failed) process.exitCode = 1;
@@ -103,6 +104,7 @@ export function formatOutput(data: any) {
   } else {
     smartFormat(data);
   }
+  if (failed) explainError(data);
 }
 
 import { registerAuthCommands } from './commands/auth.js';
@@ -125,6 +127,10 @@ import { registerSharesCommands } from './commands/shares.js';
 import { registerAccountAnalysisCommands } from './commands/account-analysis.js';
 import { registerCognitoCommands } from './commands/cognito.js';
 import { registerConfigCommands } from './commands/config.js';
+import { registerWorkbenchCommands } from './commands/workbench.js';
+import { registerPromptsCommands } from './commands/prompts.js';
+import { registerCreditsCommands } from './commands/credits.js';
+import { registerCompanyWorkbenchCommands } from './commands/company-workbench.js';
 import { startTui } from './tui/index.js';
 
 registerAuthCommands(program);
@@ -147,11 +153,38 @@ registerSharesCommands(program);
 registerAccountAnalysisCommands(program);
 registerCognitoCommands(program);
 registerConfigCommands(program);
+registerWorkbenchCommands(program);
+registerPromptsCommands(program);
+registerCreditsCommands(program);
+registerCompanyWorkbenchCommands(program);
 
 program
   .command('tui')
   .description('Launch interactive TUI mode')
   .action(() => startTui());
+
+// Hidden: the command tree as JSON, read by the contract test (test/contract.test.mjs).
+program
+  .command('__commands', { hidden: true })
+  .description('Print every command with its arguments and options as JSON')
+  .action(() => {
+    const out: any[] = [];
+    const walk = (cmd: Command, path: string[]) => {
+      for (const sub of cmd.commands) {
+        const p = [...path, sub.name()];
+        out.push({
+          path: p.join(' '),
+          leaf: sub.commands.length === 0,
+          hidden: !!(sub as any)._hidden,
+          args: sub.registeredArguments.map((a) => ({ name: a.name(), required: a.required, variadic: a.variadic })),
+          options: sub.options.map((o) => ({ flags: o.flags, long: o.long, required: o.required, mandatory: o.mandatory, negate: o.negate })),
+        });
+        walk(sub, p);
+      }
+    };
+    walk(program, []);
+    console.log(JSON.stringify(out, null, 2));
+  });
 
 // Default to TUI when no args
 if (process.argv.length <= 2) {

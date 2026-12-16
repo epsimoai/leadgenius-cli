@@ -139,7 +139,10 @@ export function smartFormat(res: any) {
   if (res.success === false) {
     // Errors go to stderr so stdout stays clean for callers that parse it.
     console.error(`\n  \x1b[31m✗ ${res.error || 'Request failed'}\x1b[0m`);
-    if (res.details) console.error(`  \x1b[90m${res.details}\x1b[0m`);
+    if (res.details) {
+      const details = typeof res.details === 'string' ? res.details : JSON.stringify(res.details);
+      console.error(`  \x1b[90m${details.length > 600 ? `${details.slice(0, 600)}...` : details}\x1b[0m`);
+    }
     if (res.code) console.error(`  \x1b[90mCode: ${res.code}\x1b[0m`);
     if (res.data && typeof res.data === 'object') { console.error(); printRecord(res.data); }
     console.error();
@@ -161,7 +164,7 @@ export function smartFormat(res: any) {
 
   const items = Array.isArray(data) ? data : Array.isArray(data.items) ? data.items : null;
   if (items) {
-    const more = res.nextToken || (data.nextToken) ? ' \x1b[90m(more available)\x1b[0m' : '';
+    const more = res.nextToken || data.nextToken || data.cursor ? ' \x1b[90m(more available)\x1b[0m' : '';
     console.log(`  \x1b[1m${items.length} result${items.length !== 1 ? 's' : ''}\x1b[0m${more}`);
     console.log();
     if (items.length > 0 && typeof items[0] === 'object') printTable(items);

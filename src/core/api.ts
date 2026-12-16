@@ -2,7 +2,8 @@ export interface ApiResponse<T = any> {
   success: boolean;
   data?: T;
   error?: string;
-  details?: string;
+  /** A string, or an object with extra error fields (fieldErrors, runId, estimate, existingClient, ...). */
+  details?: any;
   code?: string;
   requestId?: string;
   /** HTTP status of the response (absent on network errors). Not enumerable, so it is not printed. */

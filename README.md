@@ -90,7 +90,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **20 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`). Some web-app features have no API access yet: see [Web-app only features](#web-app-only-features)
+- **24 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -154,7 +154,7 @@ lgp config set api-key    # hidden prompt
 lgp config reset      # clear all
 ```
 
-Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) ask for it with hidden input when `--password` is left out. Deletes (`users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete/restore`, `admin pitr disable`) ask for confirmation, and need `--yes` when there is no terminal.
+Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) ask for it with hidden input when `--password` is left out. Deletes (`users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete/restore`, `admin pitr disable`) ask for confirmation, and need `--yes` when there is no terminal. So do the commands that spend credits (`workbench runs start`, `company-workbench run`) and the other hard-to-undo 3.2.0 commands (`workbench definitions delete`, `workbench runs cancel|approve|reject`, `prompts activate|rollback`, `company-workbench settings set`).
 
 ## Global Options
 
@@ -204,6 +204,10 @@ lgp tasks enrich --lead <id> --service-id <serviceId>   # or --service-name <nam
 lgp tasks copyright --lead <id>  # trigger AI content
 lgp tasks score --lead <id>      # trigger scoring
 lgp tasks score --lead <id1>,<id2> --overwrite   # re-score fields that have a value
+lgp tasks estimate --services <id1>,<id2> --leads 250   # credits, balance and duration before an enrichment (free)
+lgp tasks items <jobId>          # status of each lead x field item (AWS batch jobs)
+lgp tasks updated-fields <jobId> # the fields an enrichment job wrote, per lead
+lgp tasks failures <jobId>       # error codes, counts, hints and affected leads
 ```
 
 ### fsd — Full-Stack Demand Pipeline
@@ -336,6 +340,68 @@ lgp tables list ABMCampaign
 lgp clients list
 lgp clients create -n "Acme Corp" --company-url https://example.com
 ```
+
+From 3.2.0 these call `GET` / `POST /api/automation/clients` (a read key lists, a read & write key creates). Client names are unique in a company: a taken name answers 409 `CLIENT_NAME_TAKEN`, and `lgp` prints the `client_id` of the existing client.
+
+### workbench — Workflows and Runs (3.2.0)
+
+The saved workflows of the Workbench page and their runs. A key acts as the person who created it, with that person's current role and client access.
+
+```bash
+lgp workbench options -c <client>              # clients, connected projects, ICPs, services, copywriting settings, campaigns
+lgp workbench definitions list [-c <client>] [--cursor <c>]
+lgp workbench definitions get <id>
+lgp workbench definitions create --file workflow.json   # adds a formSessionId when the file has none
+lgp workbench definitions update <id> --file workflow.json   # reads updatedAt first when the file has none
+lgp workbench definitions delete <id>          # asks for confirmation (--yes to skip)
+lgp workbench runs list [-c <client>] [-s running] [-d <definitionId>]
+lgp workbench runs start <definitionId>        # uses credits: shows the workflow and balance, asks (--yes to skip)
+lgp workbench runs get <runId> --watch         # polls for changes until the run ends, pauses or waits for approval
+lgp workbench runs leads <runId>
+lgp workbench runs changes <runId> --cursor <c>
+lgp workbench runs pause|resume <runId>
+lgp workbench runs retry <runId> --step enrichment
+lgp workbench runs cancel|approve|reject <runId>   # ask for confirmation (--yes to skip)
+lgp workbench runs export <runId> --fields firstName,lastName,email --out run.csv
+```
+
+A run is billed to the Epsimo AI credits of the company owner, like **Start** in the app. Nothing is charged when the start is accepted; each step bills as it runs: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 credit per enriched lead, and AI steps per Epsimo AI thread. `resume` and `retry` check credits first and continue billed steps. `approve` sends the run's qualified leads to its Woodpecker campaign.
+
+### company-workbench — Account ABM (3.2.0)
+
+One row per company across all your clients, scored A, B or C from fit and intent. Separate from `lgp companies` (the older per-client territory rows).
+
+```bash
+lgp company-workbench settings get
+lgp company-workbench settings set --file settings.json   # admin key; asks for confirmation
+lgp company-workbench import                   # free; repeats until every company is imported
+lgp company-workbench companies list --tier A [--cursor <c>]
+lgp company-workbench companies get <id>
+lgp company-workbench estimate [--count <n>]   # credits of a run (free)
+lgp company-workbench run [--companies <id1>,<id2>]   # shows the estimate, asks (--yes to skip), then starts
+```
+
+`run` reads the estimate and sends it as `confirmCredits`. When the settings or the company count changed in between, the server answers 409 `CREDITS_CONFIRMATION_REQUIRED` with the new estimate: on a terminal `lgp` asks again; with `--yes` it resends only when the new estimate is not higher. The credits are those of the company owner, charged per successful tool call. Follow the run with `lgp tasks status <jobId>`. `import`, `run` and `settings set` need a key created by a company owner or admin.
+
+### prompts — Scoring and Email Prompts (3.2.0)
+
+```bash
+lgp prompts list [--kind score]                # kinds: score, cold_email, cold_email_1, cold_email_2, cold_email_3
+lgp prompts get <kind> <versionId>
+lgp prompts create <kind> --text-file prompt.txt [--notes "..."] [--based-on <n>]   # saves a draft
+lgp prompts activate <kind> <versionId|default>   # admin key; asks for confirmation
+lgp prompts rollback <kind>                    # admin key; asks for confirmation
+```
+
+All prompt calls are free. Reading one version and every change need a key created by a company owner or admin. Activate and rollback change every later run of the company.
+
+### credits — Company Credit Balance (3.2.0)
+
+```bash
+lgp credits                      # remaining Epsimo AI credits of the company owner
+```
+
+Needs only the API key (no Epsimo AI token, unlike `lgp epsimo credits`). The company owner pays for every AI or batch run of the company, whoever starts it.
 
 ### shares — Shared Links
 
@@ -504,6 +570,15 @@ npm run build:binary   # standalone binaries
 
 # Type check
 npx tsc --noEmit
+
+# Tests (builds first): mock-server tests and the contract sync test
+npm test
+```
+
+`contract/automation-contract.json` is a copy of the route contract that the LeadGenius repo generates from `src/lib/automation/contract.ts`. `test/contract.test.mjs` fails when a contract command (with `cliSince` at most the package version) is missing from `lgp`, or when an `lgp` command calls an `/api/automation` method and path that the contract does not list. Refresh the copy after a server change:
+
+```bash
+npm run sync-contract -- ../path/to/leadgenius-repo   # or the path of an automation-contract.json
 ```
 
 ## Environment Variables
@@ -515,13 +590,45 @@ npx tsc --noEmit
 | `LGP_ADMIN_KEY` | Admin key for `admin` and `cognito` commands; optional for `users provision` | — |
 | `LGP_EPSIMO_TOKEN` | Epsimo AI token (usually saved by `lgp epsimo activate`) | — |
 
+## MCP server
+
+AI assistants can use LeadGenius through its MCP server, with the same API key as `lgp`. Each MCP tool calls the matching `/api/automation` route, so it has the same key permission, company scope, credit checks and error codes.
+
+1. Create an API key in Settings > API keys (https://app.leadgenius.app/settings-api-keys). Read only is enough for look-ups; read & write can also start runs, which use your company owner's Epsimo AI credits.
+2. Server URL: `https://app.leadgenius.app/api/mcp` (Streamable HTTP, stateless).
+3. Send the key in the `X-API-Key` header (or `Authorization: Bearer`). Never put it in the URL: the server refuses `?apiKey=`.
+
+For clients that support HTTP servers with custom headers, with the key in the `LGP_API_KEY` environment variable:
+
+```json
+{
+  "mcpServers": {
+    "leadgenius": {
+      "type": "http",
+      "url": "https://app.leadgenius.app/api/mcp",
+      "headers": { "X-API-Key": "${LGP_API_KEY}" }
+    }
+  }
+}
+```
+
+Clients without header support can use `mcp-remote`:
+
+```bash
+npx -y mcp-remote https://app.leadgenius.app/api/mcp --header "X-API-Key:${LGP_API_KEY}"
+```
+
+The tool list and error codes are in the MCP guide of the LeadGenius API docs (`docs/MCP_ENDPOINT_GUIDE.md`).
+
 ## Web-app only features
 
-These LeadGenius features have no API-key routes, so `lgp` cannot reach them for now. Use the web app at https://app.leadgenius.app:
+These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Use the web app at https://app.leadgenius.app:
 
-- Workbench, Company Workbench and Territory Workbench
-- Enrichment Copilot and enrichment credentials
-- Prompt Coach and prompt versions
+- Territory Workbench
+- Enrichment Copilot, the Workbench agent chat and the Prompt Coach chat
+- Saved enrichment credentials (provider keys)
+
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`).
 
 ## Changelog
 

@@ -138,13 +138,13 @@ export async function clientsMenu() {
     if (action === BACK) return;
     const c = getTuiClient();
     try {
-      if (action === 'list') { printJson(await c.get('/tables/Client?limit=100')); }
+      if (action === 'list') { printJson(await c.get('/clients')); }
       else if (action === 'create') {
         const name = await menuInput('Client name:');
         const url = await menuInput('Client URL (or blank):');
         const body: any = { clientName: name };
         if (url) body.companyURL = url;
-        printJson(await c.post('/tables/Client', body));
+        printJson(await c.post('/clients', body));
       }
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();

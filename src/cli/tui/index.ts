@@ -4,6 +4,7 @@ import { authMenu, leadsMenu, tasksMenu } from './menus-core.js';
 import { fsdMenu, companiesMenu, webhooksMenu, tablesMenu } from './menus-data.js';
 import { usersMenu, orgMenu, cognitoMenu, epsimoMenu } from './menus-users.js';
 import { adminMenu, generateMenu, campaignsMenu, clientsMenu, sharesMenu, maintenanceMenu, pipelineMenu, accountAnalysisMenu } from './menus-extra.js';
+import { workbenchMenu, companyWorkbenchMenu, promptsMenu, creditsMenu } from './menus-workbench.js';
 import { loadSession, saveSession, clearSession, sessionSummary, sessionPath } from '../session.js';
 import { isSecretKey } from '../secrets.js';
 import { DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../../core/api.js';
@@ -92,6 +93,10 @@ export async function startTui() {
       { name: '🔐 Cognito — User pool', value: 'cognito' },
       { name: '🤖 Epsimo AI — Credits & threads', value: 'epsimo' },
       { name: '🎯 Generate — Lead generation', value: 'generate' },
+      { name: 'Workbench - Workflows and runs', value: 'workbench' },
+      { name: 'Company Workbench - Account ABM scoring', value: 'company-workbench' },
+      { name: 'Prompts - Scoring and email prompts', value: 'prompts' },
+      { name: 'Credits - Company owner balance', value: 'credits' },
       { name: '📊 Campaigns — ABM campaigns', value: 'campaigns' },
       { name: '📁 Clients — Client management', value: 'clients' },
       { name: '🔗 Shares — Shared links', value: 'shares' },
@@ -116,6 +121,7 @@ export async function startTui() {
         users: usersMenu, org: orgMenu, cognito: cognitoMenu, epsimo: epsimoMenu,
         generate: generateMenu, campaigns: campaignsMenu, clients: clientsMenu,
         shares: sharesMenu, pipeline: pipelineMenu, 'account-analysis': accountAnalysisMenu,
+        workbench: workbenchMenu, 'company-workbench': companyWorkbenchMenu, prompts: promptsMenu, credits: creditsMenu,
         maintenance: maintenanceMenu, admin: adminMenu,
       };
       await menus[group]();
