@@ -7,27 +7,33 @@ export function registerSharesCommands(program: Command) {
   shares
     .command('list')
     .description('List shared links')
-    .option('-s, --status <status>')
+    .option('-s, --status <status>', 'active|revoked|expired|all (default all)')
     .option('-c, --client <id>')
+    .option('-l, --limit <n>', 'Maximum records (default 50, max 500)')
+    .option('-t, --next-token <token>', 'Pagination token')
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.status) params.append('status', options.status);
       if (options.client) params.append('client_id', options.client);
+      if (options.limit) params.append('limit', options.limit);
+      if (options.nextToken) params.append('nextToken', options.nextToken);
       formatOutput(await getClient().get(`/shares?${params}`));
     });
 
   shares.command('get <id>').description('Get shared link detail').action(async (id) => {
-    formatOutput(await getClient().get(`/shares/${id}`));
+    formatOutput(await getClient().get(`/shares/${encodeURIComponent(id)}`));
   });
 
   shares
     .command('create')
     .description('Create shared link')
-    .option('--view-type <type>', 'View type')
-    .option('--days <n>', 'Expiration days')
+    .option('-c, --client-id <id>', 'Client ID the link is for (default: none)')
+    .option('--view-type <type>', 'View type: sdr|crm (default sdr)')
+    .option('--days <n>', 'Expiration days (default 7)')
     .option('--allow-edit', 'Allow editing', false)
     .action(async (options) => {
       const body: any = { allowEdit: options.allowEdit };
+      if (options.clientId) body.client_id = options.clientId;
       if (options.viewType) body.viewType = options.viewType;
       if (options.days) body.expirationDays = parseInt(options.days);
       formatOutput(await getClient().post('/shares', body));

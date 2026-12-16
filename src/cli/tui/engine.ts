@@ -83,7 +83,7 @@ export async function epsimoExchange(cognitoIdToken: string): Promise<string | n
     });
     const data = await res.json();
     return data.token || null;
-  } catch (e: any) { console.error('EpsimoAI exchange error:', e.message); return null; }
+  } catch (e: any) { console.error('Epsimo AI exchange error:', e.message); return null; }
 }
 
 export function backChoice(): MenuChoice {

@@ -18,7 +18,7 @@ export function registerUsersCommands(program: Command) {
     });
 
   users.command('get <id>').description('Get user detail').action(async (id) => {
-    formatOutput(await getClient().get(`/users/${id}`));
+    formatOutput(await getClient().get(`/users/${encodeURIComponent(id)}`));
   });
 
   users
@@ -63,7 +63,7 @@ export function registerUsersCommands(program: Command) {
       if (options.permissions) { try { body.permissions = JSON.parse(options.permissions); } catch { console.error('Error: Invalid JSON for --permissions.'); process.exitCode = 1; return; } }
       if (options.clientAccessMode) body.clientAccessMode = options.clientAccessMode;
       if (options.allowedClientIds) body.allowedClientIds = options.allowedClientIds.split(',');
-      formatOutput(await getClient().put(`/users/${id}`, body));
+      formatOutput(await getClient().put(`/users/${encodeURIComponent(id)}`, body));
     });
 
   users
@@ -72,32 +72,35 @@ export function registerUsersCommands(program: Command) {
     .option('-y, --yes', 'Confirm the delete without prompting', false)
     .action(async (id, options) => {
       if (!await confirmDestructive(`Delete user ${id}`, options.yes)) return;
-      formatOutput(await getClient().delete(`/users/${id}`));
+      formatOutput(await getClient().delete(`/users/${encodeURIComponent(id)}`));
     });
 
   users
     .command('provision')
-    .description('Full provisioning: Cognito + Company + CompanyUser + API key')
+    .description('Full provisioning: Cognito user + company membership, and an API key for a new company (owner/admin only)')
     .requiredOption('-e, --email <email>', 'User email')
     .option('-p, --password <pwd>', 'Password (min 8 chars). Omit it: the CLI then reads it from a hidden prompt or stdin')
     .option('-n, --name <name>', 'Display name')
     .option('--company-name <name>', 'New company name')
     .option('--company-id <id>', 'Existing company ID to join')
-    .option('--role <role>', 'Role: owner|admin|member|viewer')
-    .option('--group <group>', 'Group: admin|manager|user|viewer')
+    .option('--role <role>', 'Role: owner|admin|member|viewer (server default: owner for a new company, member when joining)')
+    .option('--group <group>', 'Group: admin|manager|user|viewer (server default: admin for a new company, user when joining)')
     .option('--menu-access <keys>', 'Comma-separated menu keys')
     .option('--permissions <json>', 'JSON permissions object')
     .option('--client-access-mode <mode>', 'all|own|specific')
     .option('--allowed-client-ids <ids>', 'Comma-separated client IDs')
-    .option('--create-api-key', 'Generate API key', true)
-    .option('--no-create-api-key', 'Skip API key generation')
+    .option('--create-api-key', 'Create an API key (default: yes for a new company, no when joining with --company-id). Owners and admins only')
+    .option('--no-create-api-key', 'Do not create an API key')
     .option('--api-key-name <name>', 'API key display name')
     .action(async (options) => {
       let password: string = options.password;
       if (password) warnSecretOnCommandLine('--password', 'Omit --password to type it in a hidden prompt.');
       else password = await readSecret(`Password for ${options.email} (min 8 chars):`);
       if (!password) { console.error('Error: a password is required.'); process.exitCode = 1; return; }
-      const body: any = { email: options.email, password, createApiKey: options.createApiKey };
+      const body: any = { email: options.email, password };
+      // Sent only when asked for: the server then applies its own default
+      // (a key for a new company, none when joining an existing one).
+      if (options.createApiKey !== undefined) body.createApiKey = options.createApiKey;
       if (options.name) body.name = options.name;
       if (options.companyName) body.companyName = options.companyName;
       if (options.companyId) body.company_id = options.companyId;

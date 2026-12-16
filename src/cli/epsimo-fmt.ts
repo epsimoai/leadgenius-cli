@@ -15,7 +15,7 @@ export function formatEpsimo(action: string, res: ApiResponse): boolean {
 
   if (action === 'info') {
     console.log(`
-  👤 EpsimoAI Profile
+  👤 Epsimo AI Profile
   ───────────────────────────────
   Email:      ${d.email || '—'}
   User ID:    ${d.userId || '—'}
@@ -50,12 +50,6 @@ export function formatEpsimo(action: string, res: ApiResponse): boolean {
   Token:      ${d.epsimoToken || d.token ? 'saved to session (hidden)' : '—'}
   User:       ${d.email || '—'}
   User ID:    ${d.userId || '—'}
-`);
-  } else if (action === 'purchase') {
-    console.log(`
-  🛒 Purchase Complete
-  ───────────────────────────────
-  New Balance: ${d.credits ?? d.threadMax ?? '—'} credits
 `);
   } else {
     console.log(JSON.stringify(res, null, 2));

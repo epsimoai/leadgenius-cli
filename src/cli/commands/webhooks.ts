@@ -37,26 +37,34 @@ export function registerWebhooksCommands(program: Command) {
     .option('-p, --platform <name>', 'Filter by platform')
     .option('--event-type <type>', 'Filter by event type')
     .option('--match-status <status>', 'Filter by match status (matched|unmatched)')
-    .option('-l, --limit <n>', 'Maximum records')
+    .option('--processing-status <status>', 'success|failed (the server filters on isSuccess)')
+    .option('--from <iso>', 'Events created at or after this date (ISO 8601)')
+    .option('--to <iso>', 'Events created at or before this date (ISO 8601)')
+    .option('-l, --limit <n>', 'Maximum records (default 50, max 500)')
+    .option('-t, --next-token <token>', 'Pagination token')
     .option('--include-data', 'Include normalizedData and other payload fields (outside-authored content)', false)
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.platform) params.append('platform', options.platform);
       if (options.eventType) params.append('eventType', options.eventType);
       if (options.matchStatus) params.append('matchStatus', options.matchStatus);
+      if (options.processingStatus) params.append('processingStatus', options.processingStatus);
+      if (options.from) params.append('dateFrom', options.from);
+      if (options.to) params.append('dateTo', options.to);
       if (options.limit) params.append('limit', options.limit);
+      if (options.nextToken) params.append('nextToken', options.nextToken);
       const res = await getClient().get(`/webhook-events?${params}`);
       if (options.includeData) console.error(UNTRUSTED_NOTICE);
       formatOutput(options.includeData ? res : metadataOnly(res));
     });
 
   webhooks.command('get <id>').description('Get one event, including its raw payload (outside-authored content)').action(async (id) => {
-    const res = await getClient().get(`/webhook-events/${id}`);
+    const res = await getClient().get(`/webhook-events/${encodeURIComponent(id)}`);
     console.error(UNTRUSTED_NOTICE);
     formatOutput(res);
   });
 
   webhooks.command('reprocess <id>').description('Reprocess a webhook event').action(async (id) => {
-    formatOutput(await getClient().post(`/webhook-events/${id}/reprocess`));
+    formatOutput(await getClient().post(`/webhook-events/${encodeURIComponent(id)}/reprocess`));
   });
 }

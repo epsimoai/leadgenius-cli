@@ -1413,7 +1413,7 @@ The last `jq` drops the keys from the response so they are not printed.
 
 **Step 2 — Create AgentSettings for copyright (AI content generation)**
 
-Configure the EpsimoAI agent IDs and project ID used during the copyright stage.
+Configure the Epsimo AI agent IDs and project ID used during the copyright stage.
 
 **API:**
 
@@ -1441,7 +1441,7 @@ lgp tables create AgentSettings --data '{
 
 **Step 3 — Create SdrAiSettings for scoring**
 
-Configure the EpsimoAI agent IDs and project ID used during the scoring stage.
+Configure the Epsimo AI agent IDs and project ID used during the scoring stage.
 
 **API:**
 
@@ -1590,7 +1590,7 @@ Confirm `leadsSent > 0` to verify leads were delivered to the email platform.
 | Failure | Cause | Recovery |
 |---------|-------|----------|
 | Pipeline fails at `enriching` | UrlSettings missing or misconfigured | Verify UrlSettings: `tables list UrlSettings`; ensure service URLs and API keys are correct |
-| Pipeline fails at `scoring` | SdrAiSettings missing or agent IDs invalid | Verify SdrAiSettings: `tables get SdrAiSettings SETTINGS_ID`; check agent IDs with EpsimoAI |
+| Pipeline fails at `scoring` | SdrAiSettings missing or agent IDs invalid | Verify SdrAiSettings: `tables get SdrAiSettings SETTINGS_ID`; check agent IDs with Epsimo AI |
 | Pipeline completes but `leadsSent` is 0 | `qualificationThreshold` too high — no leads met the score cutoff | Lower the threshold: `fsd update-campaign CAMPAIGN_ID --data '{"qualificationThreshold":40}'` |
 | Pipeline completes but `leadsQualified` is 0 | All leads scored below threshold | Review lead scores; consider lowering threshold or improving ICP targeting |
 | Email platform delivery fails | EmailPlatformSettings API key invalid or platform unreachable | Verify EmailPlatformSettings; test the platform API key independently |
@@ -1825,7 +1825,7 @@ curl -s -X PUT -H "X-API-Key: $LGP_API_KEY" \
 **CLI:**
 
 ```bash
-lgp fsd update-campaign CAMPAIGN_ID --data '{"qualificationThreshold": 55}'
+lgp fsd update-campaign CAMPAIGN_ID --threshold 55
 ```
 
 **Step 3 — Verify email platform routing configuration**

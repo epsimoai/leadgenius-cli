@@ -4,11 +4,13 @@ import { confirmDestructive, resolveCredential } from '../secrets.js';
 import { resolveClient } from '../client-picker.js';
 import { loadSession } from '../session.js';
 import { fail } from '../utils.js';
+import { LEAD_GEN_COST_HELP, explainLeadGenResult } from '../lead-gen-notes.js';
 
 // Lead generation routes: /api/automation/lead-generation, /lead-generation/history,
 // /lead-generation/[runId], /lead-generation/schedules and /lead-generation/schedules/[scheduleId].
+// Runtimes and cost of POST /lead-generation: see ../lead-gen-notes.ts.
 
-/** EpsimoAI token for billing (1 credit per saved lead): LGP_EPSIMO_TOKEN, then the saved session. */
+/** Epsimo AI token (needed on the Trigger.dev runtime only): LGP_EPSIMO_TOKEN, then the saved session. */
 function epsimoTokenIfAny(): string | undefined {
   return resolveCredential(undefined, process.env.LGP_EPSIMO_TOKEN, loadSession().epsimoToken).value;
 }
@@ -21,11 +23,12 @@ function parseIntOption(value: string | undefined, flag: string): number | undef
 }
 
 export function registerGenerateCommands(program: Command) {
-  const generate = program.command('generate').description('Lead generation commands');
+  const generate = program.command('generate').description('Lead generation commands').addHelpText('after', LEAD_GEN_COST_HELP);
 
   generate
     .command('from-icp')
-    .description('Generate leads from an ICP (POST /lead-generation). Needs an EpsimoAI token: 1 credit per saved lead')
+    .description('Generate leads from an ICP (POST /lead-generation). Cost depends on the runtime: see `lgp generate --help`')
+    .addHelpText('after', LEAD_GEN_COST_HELP)
     .requiredOption('--icp <id>', 'ICP ID')
     .option('-c, --client <id>', 'Client ID (prompts if omitted)')
     .option('--max-leads <n>', 'Maximum leads (default: the ICP\'s maxLeads, 100 if unset)')
@@ -42,12 +45,15 @@ export function registerGenerateCommands(program: Command) {
       if (!clientId) return;
       const body: Record<string, any> = { icpId: options.icp, clientId };
       if (maxLeads !== undefined) body.maxLeads = maxLeads;
-      formatOutput(await c.post('/lead-generation', body));
+      const res = await c.post('/lead-generation', body);
+      formatOutput(res);
+      explainLeadGenResult(res, 'from-icp');
     });
 
   generate
     .command('direct')
-    .description('Direct provider generation (POST /lead-generation with provider + providerConfig)')
+    .description('Direct provider run (POST /lead-generation with provider + providerConfig). Trigger.dev runtime only: the AWS runtime answers 409')
+    .addHelpText('after', LEAD_GEN_COST_HELP)
     .requiredOption('--provider <name>', 'Provider name')
     .requiredOption('--config <json>', 'Provider config JSON (sent as providerConfig)')
     .option('-c, --client <id>', 'Client ID (prompts if omitted)')
@@ -57,7 +63,9 @@ export function registerGenerateCommands(program: Command) {
       const c = getClient({ epsimoToken: epsimoTokenIfAny() });
       const clientId = await resolveClient(c, options.client);
       if (!clientId) return;
-      formatOutput(await c.post('/lead-generation', { provider: options.provider, providerConfig, clientId }));
+      const res = await c.post('/lead-generation', { provider: options.provider, providerConfig, clientId });
+      formatOutput(res);
+      explainLeadGenResult(res, 'direct');
     });
 
   generate.command('status <runId>').description('Check generation run status').action(async (runId) => {
@@ -113,6 +121,21 @@ export function registerGenerateCommands(program: Command) {
   schedule.command('resume <scheduleId>').description('Resume a schedule').action(async (id) => {
     formatOutput(await getClient().patch(`/lead-generation/schedules/${encodeURIComponent(id)}`, { enabled: true }));
   });
+
+  schedule
+    .command('update <scheduleId>')
+    .description('Change the frequency or the leads per run of a schedule (PATCH /lead-generation/schedules/{id})')
+    .option('--frequency <f>', 'Frequency: daily|weekly|biweekly|monthly (08:00 UTC) or a 5-field UTC cron expression, at most hourly')
+    .option('--max-leads <n>', 'Maximum leads per run')
+    .action(async (id, options) => {
+      const maxLeads = parseIntOption(options.maxLeads, '--max-leads');
+      if (maxLeads === null) return;
+      const body: Record<string, any> = {};
+      if (options.frequency) body.frequency = options.frequency;
+      if (maxLeads !== undefined) body.maxLeadsPerRun = maxLeads;
+      if (Object.keys(body).length === 0) { fail('Nothing to update: give --frequency and/or --max-leads.'); return; }
+      formatOutput(await getClient().patch(`/lead-generation/schedules/${encodeURIComponent(id)}`, body));
+    });
 
   schedule.command('delete <scheduleId>').description('Delete a schedule (asks for confirmation unless --yes)').option('-y, --yes', 'Confirm the delete without prompting', false).action(async (id, options) => {
     if (!await confirmDestructive(`Delete generation schedule ${id}`, options.yes)) return;

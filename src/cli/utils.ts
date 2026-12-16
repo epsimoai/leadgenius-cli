@@ -22,6 +22,15 @@ export function fail(message: string, hint?: string): void {
 /** For commands that have no route the API key can call. */
 export const NOT_AVAILABLE_MESSAGE = 'This command is not available through the API key. Use the LeadGenius web app.';
 
+/**
+ * Where credits are bought. POST /api/automation/epsimo/credits/purchase is
+ * disabled on the server (403 CREDIT_PURCHASE_DISABLED); the LeadGenius web app
+ * links to the Epsimo AI Agents platform for credits (src/config/agentsPlatform.ts).
+ */
+export const BUY_CREDITS_URL = 'https://chat2.epsimoagents.com';
+export const BUY_CREDITS_MESSAGE =
+  `Credits cannot be bought through LeadGenius or lgp. The company owner adds credits in Epsimo AI Agents: ${BUY_CREDITS_URL}`;
+
 export function notAvailable(detail?: string): void {
   console.error(NOT_AVAILABLE_MESSAGE);
   if (detail) console.error(detail);

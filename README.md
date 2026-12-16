@@ -90,14 +90,14 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **20 command groups, 100+ commands** covering the full LeadGenius API
+- **20 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`). Some web-app features have no API access yet: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
-- **Smart search** — case-insensitive, auto-detects email/name/URL
+- **Smart search** — detects an email, a name or a URL and runs the matching exact-match search
 - **CSV import** — import leads from CSV files with auto-header mapping
 - **Session persistence** — values saved with `lgp config set` go to `~/.leadgenius-cli/session.json` (file mode 0600, folder 0700) and load on the next run. A key from `LGP_API_KEY` is never written to disk.
-- **EpsimoAI integration** — Cognito → EpsimoAI token exchange, cached for session
+- **Epsimo AI account** — sign in once (`lgp epsimo activate`); the token is saved to the session
 - **Chrome Extension** — Google OAuth + email sign-in, API test from browser
 - **Cross-platform binaries** — macOS (Intel + Apple Silicon), Windows, Linux
 
@@ -154,7 +154,7 @@ lgp config set api-key    # hidden prompt
 lgp config reset      # clear all
 ```
 
-Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) ask for it with hidden input when `--password` is left out. Deletes (`users delete`, `org delete`, `org remove-user`, `tables delete`, `leads prune-blanks`, `generate schedule delete`, `admin backup delete/restore`, `admin pitr disable`) ask for confirmation, and need `--yes` when there is no terminal.
+Commands that need a password (`users provision`, `cognito create`, `cognito set-password`, `epsimo activate`) ask for it with hidden input when `--password` is left out. Deletes (`users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete/restore`, `admin pitr disable`) ask for confirmation, and need `--yes` when there is no terminal.
 
 ## Global Options
 
@@ -178,6 +178,7 @@ lgp auth test                    # verify API key (exit code 1 if it is invalid)
 ```bash
 lgp leads list                   # list leads (shows client picker)
 lgp leads list -c <client-id>    # list with explicit client
+lgp leads list -c <client-id> -t <nextToken> --include-deleted
 lgp leads get <id>               # get lead detail
 lgp leads search -q "Jane Doe"   # smart search: email, "First Last", first name, or URL (exact match)
 lgp leads import --file data.csv # import from CSV
@@ -185,8 +186,9 @@ lgp leads import --file data.json
 lgp leads dedup -c <id> -m email # find duplicates
 lgp leads dedup-resolve --keep <id> --merge <id1>,<id2>
 lgp leads transfer --from <id> --to <id> --all --dry-run
+lgp leads transfer --from <id> --to <id> --lead-ids <id1>,<id2>
 lgp leads update-batch --field title --csv updates.csv   # CSV columns: id,title; PUT /leads, 25 per request
-lgp leads activity <leadId> -t email_sent --notes "Follow-up"
+lgp leads activity <leadId> -t email_sent --notes "Follow-up"   # `lgp leads activity --help` lists the types
 lgp leads activities <leadId>    # engagement history
 lgp leads validate-ownership     # scan for orphaned leads
 # lgp leads prune-blanks: not available (no API route), exits 1
@@ -197,9 +199,11 @@ lgp leads validate-ownership     # scan for orphaned leads
 ```bash
 lgp tasks list                   # list jobs
 lgp tasks status <jobId>         # job status
-lgp tasks enrich --lead <id>     # trigger enrichment
+lgp tasks enrich --lead <id>     # trigger enrichment (the company's default services)
+lgp tasks enrich --lead <id> --service-id <serviceId>   # or --service-name <name>
 lgp tasks copyright --lead <id>  # trigger AI content
 lgp tasks score --lead <id>      # trigger scoring
+lgp tasks score --lead <id1>,<id2> --overwrite   # re-score fields that have a value
 ```
 
 ### fsd — Full-Stack Demand Pipeline
@@ -211,17 +215,19 @@ lgp fsd create-campaign -c <client> -n "My Campaign" --icp <id>
 lgp fsd update-campaign <id> --target 200
 lgp fsd deactivate-campaign <id>
 lgp fsd run -c <client> --icp <id> --enrich --score
+lgp fsd run -c <client> --campaign <campaignId>   # the campaign's settings are the defaults
 lgp fsd status <pipelineId>
 ```
 
 ### companies — Territory Intelligence
 
 ```bash
-lgp companies list -c <client>   # list territory companies
+lgp companies list -c <client>   # list territory companies (-t <nextToken> for the next page)
 lgp companies get <id>
 lgp companies leads <id>         # leads for a company
 lgp companies content-analysis <id>
 lgp companies aggregate -c <client>
+lgp companies aggregate -c <client> --company-name "Acme" --force-refresh   # deletes and rebuilds; asks for confirmation
 lgp companies events list -c <client>
 lgp companies events create --company-id <territoryCompanyId> --type new_lead --title "New lead"
 lgp companies events generate -c <client>
@@ -237,7 +243,7 @@ lgp users create -e user@example.com --role member --group user
 lgp users update <id> --role member
 lgp users delete <id>            # asks for confirmation (--yes to skip)
 lgp users provision -e user@example.com --company-id <id> --role member --group user \
-  --menu-access dashboard,enrich-leads --no-create-api-key   # asks for the password
+  --menu-access dashboard,enrich-leads   # asks for the password; no API key when joining a company
 lgp users menu-config            # available menus per group
 ```
 
@@ -267,17 +273,18 @@ lgp cognito set-password -e user@example.com    # asks for the password
 lgp cognito set-attributes -e user@example.com --attributes '{"custom:allowed_views":"role:sales|focus"}'
 ```
 
-### epsimo — EpsimoAI
+### epsimo — Epsimo AI
 
 ```bash
 lgp epsimo activate -e user@example.com   # asks for the password, saves the token
 lgp epsimo info                  # profile & plan
 lgp epsimo credits               # credit balance
-lgp epsimo purchase --amount 100
 lgp epsimo threads               # thread usage
 ```
 
-In TUI mode, EpsimoAI authenticates automatically via Cognito → EpsimoAI token exchange.
+In TUI mode, the Epsimo AI menu signs you in through a Cognito → Epsimo AI token exchange.
+
+Credits cannot be bought through LeadGenius or `lgp`: the server refuses purchases (403 `CREDIT_PURCHASE_DISABLED`). The company owner adds credits in Epsimo AI Agents at https://chat2.epsimoagents.com. `lgp epsimo purchase` was removed in 3.1.0.
 
 ### tables — Generic CRUD
 
@@ -289,22 +296,31 @@ lgp tables update <TableName> <id> -d '{"status":"active"}'
 lgp tables delete <TableName> <id>   # asks for confirmation (--yes to skip)
 ```
 
-Supported tables: `Company`, `CompanyUser`, `ICP`, `ABMCampaign`, `TargetAccount`, `Agent`, `AgentSettings`, `SdrAiSettings`, `UrlSettings`, `Client`, `Maintenance`, `EnrichmentService`, and [many more](skills/leadgenius-cli/SKILL.md).
+Supported tables: `Company`, `CompanyUser`, `ICP`, `ABMCampaign`, `TargetAccount`, `Agent`, `AgentSettings`, `SdrAiSettings`, `UrlSettings`, `Client`, `Maintenance`, `EnrichmentService`, and [more](skills/leadgenius-cli/references/api_endpoints.md).
 
 ### generate — Lead Generation
 
 ```bash
-# from-icp and direct spend EpsimoAI credits (1 per saved lead); run `lgp epsimo activate` first
 lgp generate from-icp --icp <id> -c <client> --max-leads 200
-lgp generate direct --provider <name> --config '{}' -c <client>
+lgp generate direct --provider <name> --config '{}' -c <client>   # Trigger.dev runtime only
 lgp generate status <runId>
 lgp generate history
 lgp generate schedule create --icp <id> -c <client> --frequency weekly
 lgp generate schedule list
 lgp generate schedule pause <id>
 lgp generate schedule resume <id>
+lgp generate schedule update <id> --frequency daily --max-leads 50
 lgp generate schedule delete <id>
 ```
+
+Cost and Epsimo AI token depend on how the site runs lead generation (`lgp generate --help` prints the same table):
+
+| Runtime | `from-icp` | `direct` |
+|---------|-----------|----------|
+| AWS (the response has `"runtime": "aws"`) | No Epsimo AI token needed. The company owner is billed 1 credit per 10 saved leads (minimum 1 per search). Apify ICPs only. | 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE` |
+| Trigger.dev | Needs an Epsimo AI token (`lgp epsimo activate`): 1 credit per saved lead, charged to that account. Without a token: 402 `EPSIMO_TOKEN_REQUIRED`. | Same as `from-icp` |
+
+`lgp` sends the saved Epsimo AI token when there is one, and prints a readable hint for the 409, 402 and `INSUFFICIENT_CREDITS` errors.
 
 ### campaigns - ABM Campaigns
 
@@ -324,9 +340,9 @@ lgp clients create -n "Acme Corp" --company-url https://example.com
 ### shares — Shared Links
 
 ```bash
-lgp shares list
+lgp shares list -c <client> -l 20
 lgp shares get <id>
-lgp shares create --days 30 --allow-edit
+lgp shares create -c <client-id> --days 30 --allow-edit
 lgp shares extend <id> --days 15
 lgp shares set-expiry <id> --date 2026-12-31
 lgp shares revoke <id>
@@ -338,6 +354,7 @@ lgp shares reactivate <id> --days 30
 ```bash
 lgp webhooks list --platform woodpecker   # metadata only; --include-data for payloads
 lgp webhooks list --match-status unmatched
+lgp webhooks list --processing-status failed --from 2026-01-01 --to 2026-01-31 -t <nextToken>
 lgp webhooks get <id>                     # full event, including the raw payload
 lgp webhooks reprocess <id>
 ```
@@ -377,7 +394,7 @@ lgp admin backup restore --arn <arn> --target-table <name>
 lgp admin pitr status
 lgp admin pitr enable --table <name>
 lgp admin pitr disable --table <name>
-lgp admin org-tree --company <id> --detailed
+lgp admin org-tree --company <id>   # add the global --format json for raw JSON
 lgp admin companies list
 lgp admin companies show --id <id>
 lgp admin users list --search "term"
@@ -422,8 +439,8 @@ lgp
 Features:
 - Arrow keys to navigate, Enter to select
 - Client picker dropdown (no need to type IDs)
-- EpsimoAI auto-authentication via Cognito
-- All commands available through menus
+- Epsimo AI sign-in via Cognito
+- Most commands available through menus
 
 ## CSV Import
 
@@ -455,7 +472,7 @@ The `dist/extension/` folder contains a Manifest V3 Chrome Extension with:
 
 1. Go to `chrome://extensions` → Enable Developer Mode → Load Unpacked
 2. Select the `dist/extension/` folder
-3. Add the extension's redirect URI to Cognito (see [setup instructions](skills/leadgenius-cli/SKILL.md))
+3. Add the extension's redirect URI, `https://<extension-id>.chromiumapp.org/` (what `chrome.identity.getRedirectURL()` returns), to the allowed callback URLs of the Cognito app client
 
 ## Cross-Platform Binaries
 
@@ -495,7 +512,20 @@ npx tsc --noEmit
 |----------|-------------|---------|
 | `LGP_API_KEY` | API key (lgp_ prefix) | — |
 | `LGP_URL` | API base URL | `https://app.leadgenius.app` |
-| `LGP_ADMIN_KEY` | Admin key for admin commands | — |
+| `LGP_ADMIN_KEY` | Admin key for `admin` and `cognito` commands; optional for `users provision` | — |
+| `LGP_EPSIMO_TOKEN` | Epsimo AI token (usually saved by `lgp epsimo activate`) | — |
+
+## Web-app only features
+
+These LeadGenius features have no API-key routes, so `lgp` cannot reach them for now. Use the web app at https://app.leadgenius.app:
+
+- Workbench, Company Workbench and Territory Workbench
+- Enrichment Copilot and enrichment credentials
+- Prompt Coach and prompt versions
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
