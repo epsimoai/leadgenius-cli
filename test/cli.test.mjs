@@ -331,16 +331,16 @@ test('`leads search` with no match explains how the search works', async () => {
 
 function lastBody() { return JSON.parse(requests.at(-1).body); }
 
-test('`clients list` and `clients create` use /tables/Client', async () => {
+test('`clients list` and `clients create` use /clients (lgp 3.2.0)', async () => {
   let r = await runWith(['clients', 'list']);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(requests.at(-1).method, 'GET');
-  assert.match(requests.at(-1).url, /^\/api\/automation\/tables\/Client\?/);
+  assert.equal(requests.at(-1).url, '/api/automation/clients');
 
   r = await runWith(['clients', 'create', '-n', 'Acme', '--company-url', 'https://acme.example']);
   assert.equal(r.code, 0, r.stderr);
   assert.equal(requests.at(-1).method, 'POST');
-  assert.equal(requests.at(-1).url, '/api/automation/tables/Client');
+  assert.equal(requests.at(-1).url, '/api/automation/clients');
   assert.deepEqual(lastBody(), { clientName: 'Acme', companyURL: 'https://acme.example' });
 });
 

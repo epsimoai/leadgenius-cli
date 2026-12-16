@@ -53,6 +53,23 @@ The CLI sends the `X-Admin-Key` header (from `LGP_ADMIN_KEY`) only on the comman
 - Network errors read `Could not reach <base URL> (<code>). Check your network or LGP_URL.` GET requests are retried twice (short backoff) on `ECONNRESET`, `ETIMEDOUT` and `ECONNREFUSED`.
 - A non-JSON 404/405 reads `The LeadGenius API has no route <METHOD> <path> (HTTP 404). Your lgp version may be out of date.`
 - `generate from-icp` and `generate direct` add a readable hint on stderr for 409 `LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE`, 402 `EPSIMO_TOKEN_REQUIRED` and `INSUFFICIENT_CREDITS` (see [generate](#generate)).
+- Every command adds a hint on stderr for the shared refusals (lgp 3.2.0), also with `--format json`:
+
+  | Answer | Hint |
+  |--------|------|
+  | 401 (any code) | The key was refused: set `LGP_API_KEY` to a key from Settings > API keys, or run `lgp config set api-key` |
+  | 403 `INSUFFICIENT_PERMISSIONS` | The key's access level (read < read & write < full access) is too low for the route |
+  | 403 `COMPANY_MISMATCH` | The key's creator now works in another company: create a new key there |
+  | 403 `COMPANY_MEMBERSHIP_REQUIRED` | The key's creator is no longer an active member of the company |
+  | 403 `ADMIN_ROLE_REQUIRED` | Only a company owner or admin can do this; the key acts as its creator, with that person's current role |
+  | 403 `API_KEY_REQUIRED` | The route needs an API key; an admin key alone has no company |
+  | 402 `NO_CREDITS`, `INSUFFICIENT_CREDITS` | Credits left (when the server sends them) and where the company owner adds credits |
+  | 404 `NOT_FOUND_OR_ACCESS_DENIED` | Not found, or in a client the key's creator cannot access |
+  | 409 `RUN_ACTIVE` | The active run's id: `lgp workbench runs get <runId>` |
+  | 409 `DEFINITION_CHANGED` | Read the workflow again and resend with the new `updatedAt` |
+  | 409 `CLIENT_NAME_TAKEN` | The `client_id` of the client that has the name |
+  | 409 `CREDITS_CONFIRMATION_REQUIRED` | The new estimate |
+  | 422 `DEFINITION_INVALID`, 400 `INVALID_EXPORT_OPTIONS` | One line per field error (`details.fieldErrors`) |
 - Commands with a `-c, --client` option prompt for the client on a terminal. Without a terminal and without `-c`, they print the clients (`client_id` and name) on stderr and exit 1: re-run with `-c <client_id>`.
 - If `lgp auth test` reports an invalid, revoked or expired key, ask the user to create a new key at https://app.leadgenius.app/settings-api-keys and set `LGP_API_KEY` themselves.
 
@@ -568,6 +585,60 @@ lgp tasks score \
   --lead lead_5c8d1e2f-a3b4-4567-89ef-0123456789ab \
   --fields aiLeadScore,aiQualification,aiNextAction
 ```
+
+### `tasks estimate`
+
+Credits, balance and duration of an enrichment job before you start it (`POST /api/automation/tasks/enrich/estimate`, `read` key). Free. Same estimate as the Leads Enrichments page shows before Start. Added in 3.2.0.
+
+**Syntax:**
+
+```bash
+lgp tasks estimate --services <id1,id2,...> --leads <n>
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--services <ids>` | string | Yes | - | 1 to 20 EnrichmentService ids of your company (sent as `serviceIds`) |
+| `--leads <n>` | integer | Yes | - | Number of leads, 1 to 100,000 (sent as `leadCount`) |
+
+**Behavior:**
+- The answer has `items` (leads x services), `estimatedSeconds` (a lower bound), `credits` (`total`, `sufficient`, `available`), `balance` and `linkedin`. Services that use your own provider key add `ownKey` with `credits: 0`.
+- When a start would stop at once (no credits, key refused, monthly quota used), the server answers 200 with `{ items, code }`, for example `ENRICHMENT_INSUFFICIENT_CREDITS`; `lgp` prints the code and a hint on stderr.
+- Errors: 400 `INVALID_ESTIMATE_REQUEST`, 404 `ENRICHMENT_SERVICE_NOT_FOUND`, 409 `ENRICHMENT_SERVICE_NOT_AVAILABLE` / `ENRICHMENT_ESTIMATE_NOT_AVAILABLE` (Trigger.dev), 503 `ENRICHMENT_ESTIMATE_UNAVAILABLE`.
+
+**Example:**
+
+```bash
+lgp tasks estimate --services svc-1,svc-2 --leads 250
+```
+
+### `tasks items`
+
+The status of each lead x field item of an AWS batch job (`GET /api/automation/tasks/{jobId}/items`): `running`, `waiting`, `done`, `skipped` or `failed` with an `errorCode`. 409 `JOB_ITEMS_NOT_AVAILABLE` for a Trigger.dev job. Added in 3.2.0.
+
+```bash
+lgp tasks items <jobId>
+```
+
+### `tasks updated-fields`
+
+The lead fields an enrichment job wrote (`GET /api/automation/tasks/{jobId}/updated-fields`): one row per lead with a succeeded item, with the current stored values of the fields of the services that succeeded (cut to 5,000 characters). Leads outside the client access of the key's creator are left out. Added in 3.2.0.
+
+```bash
+lgp tasks updated-fields <jobId>
+```
+
+### `tasks failures`
+
+Why the failed items of a job failed (`GET /api/automation/tasks/{jobId}/failures`): error codes with counts, fields, message, hint, `retryable`, examples and affected leads, plus the job counts and its `outcome` (`running`, `done`, `partial`, `failed`). Added in 3.2.0.
+
+```bash
+lgp tasks failures <jobId>
+```
+
+Any key of the job's company can read the three job results, whoever started the job. A job of another company answers 404 `NOT_FOUND`. Lead names and field values are outside-authored data.
 
 ---
 
@@ -1912,24 +1983,19 @@ lgp pipeline [--start <date>] [--end <date>]   # exits 1: not available
 
 ## clients
 
-Manage clients: list and create. Clients provide data isolation for leads. Clients are records of the Client table: the commands call `GET` / `POST /api/automation/tables/Client`. A client's `client_id` is the value other commands take with `-c, --client`.
+Manage clients: list and create. Clients provide data isolation for leads. From lgp 3.2.0 the commands call `GET` / `POST /api/automation/clients` (earlier releases used `/tables/Client`). A client's `client_id` is the value other commands take with `-c, --client`. Client names are unique in a company: two names are the same when they match after trimming, collapsing spaces and ignoring case.
 
 ### `clients list`
 
-List the company's clients (`GET /api/automation/tables/Client`).
+List the company's clients, newest first (`GET /api/automation/clients`, `read` key).
 
 **Syntax:**
 
 ```bash
-lgp clients list [--limit <n>] [--next-token <token>]
+lgp clients list
 ```
 
-**Flags:**
-
-| Flag | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `-l, --limit <n>` | integer | No | `100` | Maximum records (max 1000) |
-| `-t, --next-token <token>` | string | No | - | Pagination token from a previous response |
+The route returns every client and reads no query parameter. The 3.1.0 flags `--limit` and `--next-token` are still accepted, hidden, and ignored with a note.
 
 **Fields returned:** `id`, `client_id`, `clientName`, `companyURL`, `description`, `owner`, `company_id`, `createdAt`, `updatedAt`
 
@@ -1942,7 +2008,7 @@ lgp clients list --format json
 
 ### `clients create`
 
-Create a new client (`POST /api/automation/tables/Client`). The server generates `client_id`.
+Create a new client (`POST /api/automation/clients`, `read & write` key). The server generates `client_id`; `owner` and `company_id` come from the API key.
 
 **Syntax:**
 
@@ -1954,12 +2020,13 @@ lgp clients create --name <name> [--company-url <url>] [--description <text>]
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `-n, --name <name>` | string | Yes | - | Client display name (`clientName`) |
+| `-n, --name <name>` | string | Yes | - | Client display name (`clientName`, at most 200 characters) |
 | `--company-url <url>` | string | No | - | Company website URL (`companyURL`). Not `--url`: that is the global base-URL option |
 | `--description <text>` | string | No | - | Client description |
 
 **Behavior:**
-- Calls `POST /api/automation/tables/Client` with `{clientName, companyURL?, description?}`. The response is `{data: {record: {...}}}`.
+- Calls `POST /api/automation/clients` with `{clientName, companyURL?, description?}`. Answers 201 with the client in `data`.
+- A name already used in the company answers 409 `CLIENT_NAME_TAKEN`; `lgp` prints the `client_id` of the existing client (`details.existingClient`).
 
 **Example:**
 
@@ -2857,4 +2924,287 @@ lgp shares reactivate <id> [options]
 
 ```bash
 lgp shares reactivate sv_abc123 --days 14
+```
+
+---
+
+## workbench
+
+Saved workflows of the Workbench page (definitions) and their runs, through `/api/automation/workbench/*`. Added in lgp 3.2.0. A key acts as the person who created it, with that person's current role and client access: a creator with access to some clients only sees those clients' workflows and runs. A workflow or run outside that access answers 404 `NOT_FOUND_OR_ACCESS_DENIED`.
+
+**Credits:** starting a run uses the Epsimo AI credits of the company owner, like **Start** in the app. The server first checks that the workflow's billing project is connected (409 `PROJECT_DISCONNECTED`) and that the owner has at least 1 credit (402 `NO_CREDITS`). Nothing is charged when the start is accepted. Each step bills as it runs: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 LeadGenius credit per enriched lead, AI steps (SDR, copywriting) per Epsimo AI thread at the model price. `resume` and `retry` check credits the same way.
+
+### `workbench definitions list`
+
+Workflows, 50 per page, most recently updated first (`GET /workbench/definitions`).
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | No | - | Only this client's workflows (`clientId`) |
+| `--cursor <cursor>` | string | No | - | `data.cursor` of the previous page |
+
+```bash
+lgp workbench definitions list -c client-a
+```
+
+### `workbench definitions get`
+
+One workflow: `data.definition` (`id`, `name`, `client_id`, `billingProjectId`, `brandWebsiteUrl`, `existingIcpId`, `clientMode`, `steps`, `createdAt`, `updatedAt`).
+
+```bash
+lgp workbench definitions get <id>
+```
+
+### `workbench definitions create`
+
+Create a workflow from a JSON file (`POST /workbench/definitions`).
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--file <path>` | string | Yes | - | JSON object: `name`, `clientId` (or `clientMode: "create"` and `clientName`), `billingProjectId`, `brandWebsiteUrl` (with the `icp` step) or `existingIcpId`, `steps`, `formSessionId` |
+
+**Behavior:**
+- `formSessionId` (16 to 64 letters, digits or hyphens) fixes the workflow id, so a retried create with the same value returns the same workflow. When the file has none, `lgp` generates a UUID and prints it on stderr; add it to the file before retrying.
+- Steps: `icp` (`enabled`), `generation` (`enabled`, `targetCount` 1 to 200), `enrichment` (`enabled`, `services`), `copywriting` (`enabled`, `copywritingSettingsId`), `sdr` (`enabled`, `qualificationThreshold` 0 to 100), `outbound` (`enabled`, `woodpeckerCampaignId`), `crm`. Ids come from `lgp workbench options`.
+- Answers 201 `{ definition, warnings }`. 422 `DEFINITION_INVALID` lists `details.fieldErrors`, which `lgp` prints one per line.
+
+```bash
+lgp workbench definitions create --file workflow.json
+```
+
+### `workbench definitions update`
+
+Replace a workflow with the whole body of a JSON file (`PUT /workbench/definitions/{id}`).
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--file <path>` | string | Yes | - | The whole workflow body |
+
+**Behavior:**
+- The update is conditional on `updatedAt`. When the file has none, `lgp` reads the workflow first and sends its current `updatedAt`.
+- 409 `DEFINITION_CHANGED`: someone saved it after that read; read it again. 409 `RUN_ACTIVE`: a run is active. The client of a saved workflow cannot change.
+
+```bash
+lgp workbench definitions update <id> --file workflow.json
+```
+
+### `workbench definitions delete`
+
+Delete a workflow (`DELETE /workbench/definitions/{id}`). Its client, leads and past runs are kept. Asks for confirmation; needs `--yes` without a terminal.
+
+```bash
+lgp workbench definitions delete <id> --yes
+```
+
+### `workbench options`
+
+What a workflow can use, ids and names only (`GET /workbench/options`): `clients`, `connectedProjects` (`connectedProjectsStatus: "unavailable"` means the list could not be read), and for a client its `icps`, `enrichmentServices`, `copywritingSettings` and `woodpecker` campaigns.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | No | - | Also list this client's options (`clientId`) |
+| `--client-mode <mode>` | string | No | - | `create`: company-wide options for a workflow with a new client |
+
+```bash
+lgp workbench options -c client-a
+```
+
+### `workbench runs list`
+
+Run history, 20 per page, most recently started first (`GET /workbench/runs`). A run has `id`, `definitionId`, `definitionName`, `client_id`, `status`, `statusReason`, `leadCount`, `qualifiedCount`, `totals`, `lastError`, `startedAt`, `endedAt`.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | No | - | Only this client's runs |
+| `-s, --status <status>` | string | No | - | `queued`, `running`, `paused`, `awaiting_approval`, `completed`, `failed`, `cancelled` |
+| `-d, --definition <id>` | string | No | - | Only this workflow's runs |
+| `--cursor <cursor>` | string | No | - | `data.cursor` of the previous page |
+
+### `workbench runs start`
+
+Start a run of a saved workflow (`POST /workbench/runs` with `{ definitionId }`). **Uses credits.**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `<definitionId>` | string (positional) | Yes | - | The workflow to run |
+| `-y, --yes` | boolean | No | `false` | Start without asking |
+
+**Behavior:**
+- Without `--yes`, `lgp` reads the workflow and `GET /credits`, prints the workflow name, the steps that are on, the owner's balance and the billing rules, then asks. Without a terminal it refuses and sends nothing.
+- Answers 201 `{ run: { id, status: "queued", definitionId, monitorPath } }`. A workflow has at most one active run: 409 `RUN_ACTIVE` with `details.runId`.
+- Other refusals: 422 `DEFINITION_INVALID`, 409 `PROJECT_DISCONNECTED`, `SDR_SETTINGS_REQUIRED`, `AGENT_NOT_READY`, `ICP_NOT_FOUND`, `BILLING_OWNER_UNKNOWN`, `BILLING_OWNER_NOT_ELIGIBLE`, 402 `NO_CREDITS`, 503 (try again).
+
+```bash
+lgp workbench runs start <definitionId>
+```
+
+### `workbench runs get`
+
+Everything the run page shows (`GET /workbench/runs/{runId}`): `run`, `runState` (step statuses, counters, errors), `feed` (up to 2,000 events), `leads` and a `cursor` for `changes`.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-w, --watch` | boolean | No | `false` | Poll `changes` until the run is `completed`, `failed`, `cancelled`, `paused` or `awaiting_approval`. Event summaries and status changes go to stderr; the final run header goes to stdout. Exit code 1 when the run failed |
+| `--interval <seconds>` | number | No | `5` | Seconds between polls |
+
+```bash
+lgp workbench runs get <runId> --watch
+```
+
+### `workbench runs leads`
+
+The run's leads as grid rows (`GET /workbench/runs/{runId}/leads`).
+
+### `workbench runs changes`
+
+What changed since a cursor (`GET /workbench/runs/{runId}/changes`): the next `cursor`, up to 200 new events, `runState` when it changed, the leads updated since the cursor, and the run header.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--cursor <cursor>` | string | No | - | From `runs get` or the previous `changes` |
+
+### Run control: `pause`, `resume`, `cancel`, `retry`, `approve`, `reject`
+
+Each posts `{ action, step? }` to `POST /workbench/runs/{runId}/control`, like the buttons of the run page. The answer has `action`, `runId`, `runStatus` and `enqueued`; repeating an applied action answers `alreadyApplied: true`. An action that does not fit the run's status is refused with the status in the message.
+
+| Command | Effect |
+|---------|--------|
+| `lgp workbench runs pause <runId>` | No new work starts; the run pauses once the calls in progress end |
+| `lgp workbench runs resume <runId>` | Continues a paused run. Checks credits like a start |
+| `lgp workbench runs cancel <runId> [--yes]` | Stops the run for good. Asks for confirmation |
+| `lgp workbench runs retry <runId> --step <step>` | Runs a failed step again (`icp`, `generation`, `enrichment`, `copywriting`, `sdr`, `outbound`, `crm`). Checks credits like a start |
+| `lgp workbench runs approve <runId> [--yes]` | For a run in `awaiting_approval`: pushes the qualified leads to the Woodpecker campaign. Asks for confirmation |
+| `lgp workbench runs reject <runId> [--yes]` | For a run in `awaiting_approval`: ends it without sending. Asks for confirmation |
+
+To stop a run for a while use `pause`; to stop it for good use `cancel`.
+
+### `workbench runs export`
+
+Write the run's leads to a CSV file (`POST /workbench/runs/{runId}/export`, `read` key).
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--fields <list>` | string | Yes | - | 1 to 500 lead fields (`selectedFields`), for example `firstName,lastName,email,companyName` |
+| `-o, --out <path>` | string | Yes | - | CSV file to write |
+| `--header-format <format>` | string | No | `original` | `original`, `capitalize`, `snake_case` |
+| `--date-format <format>` | string | No | `original` | `original`, `local`, `iso` |
+| `--expand-json`, `--flatten-json`, `--clean-json`, `--merge-names` | boolean | No | `false` | Export options of the app |
+
+Errors are JSON: 400 `INVALID_EXPORT_OPTIONS`, 404, 409 `NO_RUN_LEADS`. No file is written on an error.
+
+```bash
+lgp workbench runs export <runId> --fields firstName,lastName,email --header-format capitalize --out run.csv
+```
+
+---
+
+## company-workbench
+
+The Company Workbench (account ABM), through `/api/automation/company-workbench/*`. Added in lgp 3.2.0. One row per company across all your clients, with an account score from fit and intent and an A, B or C tier. Separate from `lgp companies` (`/companies`, the older per-client territory rows).
+
+`import`, `run` and `settings set` need a key created by a company owner or admin (403 `ADMIN_ROLE_REQUIRED`). `settings set` also needs an admin (full access) key. Only `run` uses credits: the Epsimo AI credits of the company owner, charged per successful tool call.
+
+### `company-workbench settings get`
+
+The account-wide criteria (the defaults when none are saved): `settings` (target industries, countries, employee range, market, tools, signal queries, fit weight, tier thresholds), `stored`, `updatedAt`, `creditsPerCompany`, `canManage`, `role`, `maxCompaniesPerRun`.
+
+### `company-workbench settings set`
+
+Save the criteria (`PUT /company-workbench/settings`). Applies to every later run of the account. Asks for confirmation; needs `--yes` without a terminal.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--file <path>` | string | Yes | - | The settings object, or `{ "settings": { ... } }`. Send the whole object read with `settings get`, changed: a field left out gets its default |
+| `-y, --yes` | boolean | No | `false` | Save without asking |
+
+### `company-workbench import`
+
+Import every company named in the leads of all your clients (`POST /company-workbench/import`). Free. Each call writes for about 20 seconds; `lgp` repeats the call while `done` is `false` and prints one progress line per round on stderr (created, updated, failed, pending). The final output adds `rounds` and `totals`.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--max-rounds <n>` | integer | No | `100` | Stop after this many calls; run the command again to continue |
+
+Companies are matched by website domain, else by normalized name. An existing row keeps its scores. The import reads at most 50,000 leads and 5,000 companies (`truncated: true`).
+
+### `company-workbench companies list`
+
+Company rows ordered by id (`GET /company-workbench/companies`), with `summary` counts of the whole account and a `cursor` (`null` on the last page).
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--tier <tier>` | string | No | - | `A`, `B`, `C` or `unscored` |
+| `-l, --limit <n>` | integer | No | `100` | 1 to 100 |
+| `--cursor <cursor>` | string | No | - | `data.cursor` of the previous page |
+
+### `company-workbench companies get`
+
+One company with its signals, scoring reason (`abmScoreReason`) and registry record (`registryData`): `lgp company-workbench companies get <id>`. 404 `COMPANY_NOT_FOUND` for a row of another account.
+
+### `company-workbench estimate`
+
+The credits of a run with the saved settings (`GET /company-workbench/run/estimate`). Free. Answers `count`, `creditsPerCompany`, `estimate`, `maxCompaniesPerRun`, `withinLimit`.
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--count <n>` | integer | No | every company | Number of companies |
+
+### `company-workbench run`
+
+Score the account's companies (`POST /company-workbench/run` with `{ confirmCredits, companyIds? }`). **Uses credits.**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--companies <ids>` | string | No | every company | Comma-separated company row ids (`tca-...`), at most 2,000 |
+| `-y, --yes` | boolean | No | `false` | Start without asking |
+
+**Behavior:**
+1. `lgp` reads the estimate (with `count` set to the number of ids when `--companies` is given) and prints it. A run over the limit (`withinLimit: false`) or with no company is refused before any start.
+2. It asks for confirmation (without a terminal and without `--yes` it refuses and sends nothing).
+3. It sends the estimate as `confirmCredits`. When the settings or the company count changed meanwhile, the server answers 409 `CREDITS_CONFIRMATION_REQUIRED` with the new estimate: on a terminal `lgp` asks again; with `--yes` it resends once only when the new estimate is not higher than the accepted one, otherwise it exits 1 with the new estimate.
+4. The answer has `jobId` (`cabm-...`), `companies`, `enqueued`, `failed`, `estimate`, and `billingNotice` when the balance could not be checked. Follow it with `lgp tasks status <jobId>` and `lgp tasks failures <jobId>`.
+
+Other refusals: 402 `INSUFFICIENT_CREDITS`, 403 `ENRICHMENT_NOT_ENABLED_FOR_COMPANY`, 404 `COMPANY_NOT_FOUND`, 409 `BILLING_OWNER_UNKNOWN`, 422 `RUN_TOO_LARGE`, `NO_TOOLS_ENABLED`, 502 `ENQUEUE_FAILED`.
+
+---
+
+## prompts
+
+The company's scoring and cold email prompts, through `/api/automation/prompts/*`: the active text of each prompt, the code default, saved versions, drafts, activation and rollback. Added in lgp 3.2.0. All calls are free.
+
+Kinds: `score` (lead score instruction, 2,000 characters), `cold_email` (rules for all emails, 1,150), `cold_email_1`, `cold_email_2`, `cold_email_3` (800 each). Another kind answers 404 `PROMPT_KIND_NOT_FOUND`.
+
+| Command | Route | Key permission | Creator's role |
+|---------|-------|----------------|----------------|
+| `lgp prompts list [--kind <kind>]` | `GET /prompts` | read | any member |
+| `lgp prompts get <kind> <versionId>` | `GET /prompts/{kind}/versions/{id}` | read | owner or admin |
+| `lgp prompts create <kind> --text-file <path> [--notes <text>] [--based-on <n>]` | `POST /prompts/{kind}/versions` | read & write | owner or admin |
+| `lgp prompts activate <kind> <versionId\|default> [--yes]` | `POST /prompts/{kind}/activate` | admin | owner or admin |
+| `lgp prompts rollback <kind> [--yes]` | `POST /prompts/{kind}/rollback` | admin | owner or admin |
+
+**Behavior:**
+- `list` prints a table of kinds (active label, source, number of versions); `--kind` prints one kind with its versions.
+- `create` reads the text from a UTF-8 file (trailing blank lines removed) and saves a draft: nothing changes for runs until it is activated. `--based-on` is the version number it starts from (0 = the code default). 422 `PROMPT_TEXT_TOO_LONG`, `PROMPT_OUTPUT_CONTRACT` (the text dropped words the output format needs).
+- `activate` sends `{ versionId }`; `default` goes back to the code default. `rollback` makes the previous active version active again (409 `NOTHING_TO_ROLL_BACK`). Both change every later run of the company, so they ask for confirmation.
+
+```bash
+lgp prompts create score --text-file prompt.txt --notes "Stricter geography" --based-on 2
+lgp prompts activate score <versionId>
+```
+
+---
+
+## credits
+
+### `credits`
+
+The remaining Epsimo AI credits of the company owner (`GET /api/automation/credits`, `read` key). Added in lgp 3.2.0. That account pays for every AI or batch run of the company, whoever starts it. No Epsimo AI token is needed, unlike `lgp epsimo credits`.
+
+**Behavior:**
+- Prints `remaining` and `retrievedAt`. The value is cached for 60 seconds. When Epsimo AI does not answer, the server still answers 200 with `unavailable: true` and the last known balance; `lgp` prints a warning.
+- Errors: 403 `COMPANY_MISMATCH`, `COMPANY_MEMBERSHIP_REQUIRED`, `API_KEY_REQUIRED`; 503 `CREDITS_UNAVAILABLE`.
+
+```bash
+lgp credits
+lgp credits --format json
 ```

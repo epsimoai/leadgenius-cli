@@ -42,9 +42,11 @@ export async function menuPassword(message: string): Promise<string> {
 }
 
 import { smartFormat } from '../smart-fmt.js';
+import { explainError } from '../error-hints.js';
 
 export function printJson(data: any) {
   smartFormat(data);
+  if (data && typeof data === 'object' && data.success === false) explainError(data);
 }
 
 export async function pause() {

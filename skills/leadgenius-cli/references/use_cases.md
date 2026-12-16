@@ -56,15 +56,16 @@ curl -s -X POST -H "X-API-Key: $NEW_API_KEY" \
     "companyURL": "https://example.com",
     "description": "Enterprise segment leads"
   }' \
-  https://app.leadgenius.app/api/automation/tables/Client | jq
+  https://app.leadgenius.app/api/automation/clients | jq
 ```
 
 **CLI:**
 
 ```bash
-lgp tables create Client \
-  --data '{"clientName":"Acme - Enterprise","companyURL":"https://example.com","description":"Enterprise segment leads"}'
+LGP_API_KEY="$NEW_API_KEY" lgp clients create -n "Acme - Enterprise" --company-url https://example.com --description "Enterprise segment leads"
 ```
+
+`POST /api/automation/clients` needs a read & write key (`/tables/Client` writes need an admin key). Client names are unique in a company: a taken name answers 409 `CLIENT_NAME_TAKEN` with the existing client in `details.existingClient`.
 
 **Expected outcome:** A `Client` record is created with an auto-generated `id`. Note this `client_id` — it is required for all lead operations and campaign setup.
 

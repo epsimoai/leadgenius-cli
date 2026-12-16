@@ -1,4 +1,3 @@
-import { BUY_CREDITS_MESSAGE } from './utils.js';
 import type { ApiResponse } from '../core/api.js';
 
 // POST /lead-generation has two runtimes on the server (route.ts, startOnAws.ts):
@@ -42,8 +41,6 @@ export function explainLeadGenResult(res: ApiResponse, mode: 'from-icp' | 'direc
     case 'EPSIMO_TOKEN_REQUIRED':
       console.error('This site runs lead generation on Trigger.dev, which bills 1 credit per saved lead to an Epsimo AI token. Run `lgp epsimo activate -e <email>` (prompts for the password) or set LGP_EPSIMO_TOKEN, then try again.');
       break;
-    case 'INSUFFICIENT_CREDITS':
-      console.error(BUY_CREDITS_MESSAGE);
-      break;
+    // INSUFFICIENT_CREDITS is explained by formatOutput (error-hints.ts).
   }
 }

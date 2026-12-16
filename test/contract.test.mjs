@@ -1,0 +1,191 @@
+// Contract sync test: the lgp commands and the LeadGenius automation routes must agree.
+// contract/automation-contract.json is a copy of the file the LeadGenius repo generates from
+// src/lib/automation/contract.ts. Refresh it with `npm run sync-contract -- <path to that repo>`.
+//
+// 1. Every contract operation with a `cli` command whose `cliSince` is at most this
+//    package's version (no `cliSince`: shipped before 3.2.0) has that command.
+// 2. Every /api/automation request a command sends, run against a local mock server
+//    with placeholder arguments, is a method + path of the contract.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CLI = join(ROOT, 'dist', 'cli', 'index.js');
+const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'automation-contract.json'), 'utf-8'));
+const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8')).version;
+const BASE = contract.basePath || '/api/automation';
+
+/** -1, 0 or 1, comparing x.y.z versions numerically. */
+function compareVersions(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0) ? -1 : 1;
+  }
+  return 0;
+}
+
+function pathRegex(template) {
+  const escaped = template.split(/\{[^}]+\}/).map((s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('[^/]+');
+  return new RegExp(`^${escaped}$`);
+}
+const OPERATIONS = contract.operations.map((op) => ({ ...op, regex: pathRegex(op.path) }));
+
+function inContract(method, path) {
+  return OPERATIONS.some((op) => op.method === method && op.regex.test(path));
+}
+
+function cleanEnv(extra = {}) {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (k.startsWith('LGP_')) delete env[k];
+  return { ...env, ...extra };
+}
+
+function run(args, { home, env = {}, timeoutMs = 20000 } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, ...args], {
+      cwd: home,
+      env: cleanEnv({ HOME: home, USERPROFILE: home, APPDATA: home, ...env }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+    child.stdin.end('');
+  });
+}
+
+let commands;
+
+before(async () => {
+  const home = mkdtempSync(join(tmpdir(), 'lgp-contract-'));
+  const r = await run(['__commands'], { home });
+  assert.equal(r.code, 0, r.stderr);
+  commands = JSON.parse(r.stdout);
+});
+
+test('the contract copy is a LeadGenius automation contract', () => {
+  assert.ok(Array.isArray(contract.operations) && contract.operations.length > 0);
+  for (const op of contract.operations) {
+    assert.match(op.method, /^(GET|POST|PUT|PATCH|DELETE)$/, op.id);
+    assert.ok(op.path.startsWith('/'), op.id);
+  }
+});
+
+test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const due = contract.operations.filter((op) => op.cli && (!op.cliSince || compareVersions(op.cliSince, version) <= 0));
+  assert.ok(due.length > 0);
+  const missing = due.filter((op) => !paths.has(op.cli)).map((op) => `${op.method} ${op.path} -> lgp ${op.cli}`);
+  assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
+});
+
+test('the 3.2.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new320 = contract.operations.filter((op) => op.cliSince === '3.2.0');
+  assert.ok(new320.length >= 30, `expected the 3.2.0 operations in the contract, got ${new320.length}`);
+  for (const op of new320) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+});
+
+// --- Dynamic check: requests sent by every command ---
+
+let server;
+let baseUrl;
+// Each command gets its own base URL (/c/<n>), so a request names the command that sent it.
+const seen = []; // { n, method, path }
+
+const DEFAULT_DATA = {
+  // Enough fields that commands with a second step (estimate then run, read then update) send it.
+  estimate: 1, count: 1, creditsPerCompany: 1, withinLimit: true, done: true,
+  definition: { id: 'd1', updatedAt: '2026-12-16T00:00:00.000Z', steps: [] },
+  kinds: [], remaining: 10,
+};
+
+before(async () => {
+  server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const m = /^\/c\/(\d+)(\/[^?]*)/.exec(req.url);
+      const path = m ? m[2] : req.url.split('?')[0];
+      seen.push({ n: m ? Number(m[1]) : -1, method: req.method, path });
+      if (path.endsWith('/export')) {
+        res.writeHead(200, { 'Content-Type': 'text/csv' });
+        res.end('email\na@example.com\n');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, data: DEFAULT_DATA }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server?.close());
+
+const SKIP = new Set(['tui', '__commands']);
+
+/** Placeholder value of a required option or argument. */
+function placeholder(name, home) {
+  if (/file|csv|input/i.test(name)) return join(home, 'input.json');
+  if (/^--?out$|--out/.test(name)) return join(home, 'out.csv');
+  if (name === '--step') return 'icp';
+  if (name === '--fields') return 'email';
+  if (/email/i.test(name)) return 'a@example.com';
+  return '1';
+}
+
+function argvFor(cmd, home) {
+  const argv = ['--format', 'json', ...cmd.path.split(' ')];
+  for (const a of cmd.args) if (a.required) argv.push(placeholder(a.name, home));
+  for (const o of cmd.options) {
+    if (!o.mandatory || !o.long) continue;
+    argv.push(o.long);
+    if (o.required) argv.push(placeholder(o.long, home));
+  }
+  if (cmd.options.some((o) => o.long === '--yes')) argv.push('--yes');
+  return argv;
+}
+
+test('every /api/automation request sent by an lgp command is in the contract', { timeout: 600000 }, async () => {
+  const leaves = commands.filter((c) => c.leaf && !SKIP.has(c.path));
+  assert.ok(leaves.length > 100, `expected the whole command tree, got ${leaves.length}`);
+  const offending = [];
+  const runOne = async (cmd, n) => {
+    const home = mkdtempSync(join(tmpdir(), 'lgp-contract-'));
+    writeFileSync(join(home, 'input.json'), '{}');
+    await run(argvFor(cmd, home), {
+      home,
+      env: { LGP_API_KEY: 'lgp_contract_test', LGP_ADMIN_KEY: 'admin_contract_test', LGP_EPSIMO_TOKEN: 'eps_contract_test', LGP_URL: `${baseUrl}/c/${n}` },
+    });
+  };
+  // A few at a time: each command is a separate node process.
+  const queue = leaves.map((cmd, n) => [cmd, n]);
+  const workers = Array.from({ length: 6 }, async () => {
+    while (queue.length) await runOne(...queue.shift());
+  });
+  await Promise.all(workers);
+
+  const automation = seen.filter((r) => r.path.startsWith(`${BASE}/`));
+  assert.ok(automation.length > 50, `expected many automation requests, got ${automation.length}`);
+  for (const r of automation) {
+    const path = r.path.slice(BASE.length);
+    if (!inContract(r.method, path)) offending.push(`${r.method} ${path} (lgp ${leaves[r.n]?.path ?? '?'})`);
+  }
+  assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
+
+  // The new 3.2.0 routes were actually exercised.
+  for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate']) {
+    const [m, p] = expected.split(' ');
+    assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
+  }
+});
