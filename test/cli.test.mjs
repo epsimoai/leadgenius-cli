@@ -526,3 +526,219 @@ test('the admin key is sent only by commands that need it', async () => {
   assert.equal(requests.at(-1).url, '/api/automation/users/cognito?limit=20');
   assert.equal(requests.at(-1).adminKey, 'admin_test_key');
 });
+
+// --- 3.1.0: server behaviour, removed commands, new options ---
+
+test('`epsimo purchase` is removed: it sends nothing, exits 1 and points to Epsimo AI Agents', async () => {
+  const r = await runWith(['epsimo', 'purchase', '--amount', '100'], { env: { ...KEY, LGP_EPSIMO_TOKEN: 'eps_test_token' } });
+  assert.equal(r.code, 1);
+  assert.equal(requests.length, 0);
+  assert.match(r.stderr, /was removed/);
+  assert.match(r.stderr, /Epsimo AI Agents: https:\/\/chat2\.epsimoagents\.com/);
+  const help = await runWith(['epsimo', '--help']);
+  assert.doesNotMatch(help.stdout, /purchase/i);
+});
+
+test('`generate direct` explains a 409 LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE', async () => {
+  const r = await runWith(['generate', 'direct', '--provider', 'apify', '--config', '{"actorId":"a"}', '-c', 'cl1'], {
+    responder: () => ({ status: 409, body: { success: false, error: 'Direct provider runs are not available on this site. Generate from an ICP (icpId + clientId).', code: 'LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE' } }),
+  });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /Direct provider runs are not available on this site/);
+  assert.match(r.stderr, /lgp generate from-icp --icp <id>/);
+  assert.doesNotMatch(r.stdout + r.stderr, /Unexpected token|SyntaxError/);
+});
+
+test('`generate from-icp` explains a 409 for a non-Apify ICP and a 402 EPSIMO_TOKEN_REQUIRED', async () => {
+  let r = await runWith(['generate', 'from-icp', '--icp', 'icp1', '-c', 'cl1'], {
+    responder: () => ({ status: 409, body: { success: false, error: "The ICP uses the 'vayne' lead provider; this site runs Apify lead searches only.", code: 'LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE' } }),
+  });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /supports Apify ICPs only/);
+
+  r = await runWith(['generate', 'from-icp', '--icp', 'icp1', '-c', 'cl1'], {
+    responder: () => ({ status: 402, body: { success: false, error: 'An Epsimo token is required to generate leads (X-Epsimo-Token header): each saved lead costs 1 credit.', code: 'EPSIMO_TOKEN_REQUIRED' } }),
+  });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /lgp epsimo activate -e <email>/);
+  assert.equal(requests.at(-1).epsimoToken, undefined, 'no token is sent when none is saved');
+});
+
+test('`generate from-icp` on the AWS runtime needs no token and states the owner billing', async () => {
+  const r = await runWith(['generate', 'from-icp', '--icp', 'icp1', '-c', 'cl1', '--format', 'json'], {
+    responder: () => ({ status: 201, body: { success: true, runtime: 'aws', runId: 'job_1', jobId: 'job_1', searchHistoryId: 'sh1', status: 'initiated' } }),
+  });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).epsimoToken, undefined);
+  assert.equal(JSON.parse(r.stdout).runId, 'job_1');
+  assert.match(r.stderr, /1 credit per 10 saved leads \(minimum 1 per search\)/);
+  assert.match(r.stderr, /lgp generate status job_1/);
+});
+
+test('`generate --help` states both runtimes and their cost', async () => {
+  const r = await runWith(['generate', '--help']);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /1 credit\s+per 10 saved leads \(minimum 1 per search\)/);
+  assert.match(r.stdout, /409 LEAD_GENERATION_WORKFLOW_NOT_AVAILABLE/);
+  assert.match(r.stdout, /1 credit per saved lead/);
+  assert.doesNotMatch(r.stdout, /EpsimoAI/);
+});
+
+test('`generate schedule update` sends PATCH with frequency and maxLeadsPerRun', async () => {
+  let r = await runWith(['generate', 'schedule', 'update', 'sch 1', '--frequency', 'daily', '--max-leads', '40']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).method, 'PATCH');
+  assert.equal(requests.at(-1).url, '/api/automation/lead-generation/schedules/sch%201');
+  assert.deepEqual(lastBody(), { frequency: 'daily', maxLeadsPerRun: 40 });
+  r = await runWith(['generate', 'schedule', 'update', 'sch1']);
+  assert.equal(r.code, 1);
+  assert.equal(requests.length, 0);
+});
+
+test('`users provision` leaves createApiKey to the server unless a flag is given', async () => {
+  const input = 'Typed-by-user-1\n';
+  let r = await runWith(['users', 'provision', '-e', 'a@example.com', '--company-id', 'c1'], { input });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal('createApiKey' in lastBody(), false);
+  r = await runWith(['users', 'provision', '-e', 'a@example.com', '--company-id', 'c1', '--role', 'admin', '--create-api-key'], { input });
+  assert.equal(lastBody().createApiKey, true);
+  r = await runWith(['users', 'provision', '-e', 'a@example.com', '--company-name', 'New Co', '--no-create-api-key'], { input });
+  assert.equal(lastBody().createApiKey, false);
+});
+
+test('`admin org-tree` sends no query parameters; old --detailed/--json only warn', async () => {
+  const env = { ...KEY, LGP_ADMIN_KEY: 'admin_test_key' };
+  let r = await runWith(['admin', 'org-tree', '--company', 'co1', '--format', 'json'], { env, responder: () => ({ body: { company: { id: 'co1' } } }) });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/admin/companies/co1/org-tree');
+  assert.equal(JSON.parse(r.stdout).data.company.id, 'co1');
+  r = await runWith(['admin', 'org-tree', '--company', 'co1', '--detailed', '--json'], { env, responder: () => ({ body: {} }) });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/admin/companies/co1/org-tree');
+  assert.match(r.stderr, /--json is ignored/);
+  const help = await runWith(['admin', 'org-tree', '--help']);
+  assert.doesNotMatch(help.stdout, /--detailed|--json/);
+});
+
+test('`tasks` send --overwrite, --service-id and --service-name only when given', async () => {
+  let r = await runWith(['tasks', 'score', '--lead', 'l1', '--overwrite']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(lastBody(), { leadId: 'l1', overwrite: true });
+  r = await runWith(['tasks', 'score', '--lead', 'l1,l2']);
+  assert.deepEqual(lastBody(), { leadIds: ['l1', 'l2'] });
+  r = await runWith(['tasks', 'copyright', '--lead', 'l1', '--processes', 'p1,p2', '--overwrite']);
+  assert.equal(requests.at(-1).url, '/api/automation/tasks/copyright');
+  assert.deepEqual(lastBody(), { leadId: 'l1', processes: ['p1', 'p2'], overwrite: true });
+  r = await runWith(['tasks', 'enrich', '--lead', 'l1', '--service-id', 'svc1']);
+  assert.equal(requests.at(-1).url, '/api/automation/tasks/enrich');
+  assert.deepEqual(lastBody(), { leadId: 'l1', serviceId: 'svc1' });
+  r = await runWith(['tasks', 'enrich', '--lead', 'l1', '--service-name', 'Email finder']);
+  assert.deepEqual(lastBody(), { leadId: 'l1', serviceName: 'Email finder' });
+  r = await runWith(['tasks', 'status', 'job/1']);
+  assert.equal(requests.at(-1).url, '/api/automation/tasks/job%2F1');
+});
+
+test('`shares create --client-id` and `shares list` pagination', async () => {
+  let r = await runWith(['shares', 'create', '--client-id', 'cl1', '--days', '3']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/automation/shares');
+  assert.deepEqual(lastBody(), { allowEdit: false, client_id: 'cl1', expirationDays: 3 });
+  r = await runWith(['shares', 'list', '-c', 'cl1', '-l', '10', '-t', 'tok']);
+  assert.equal(requests.at(-1).url, '/api/automation/shares?client_id=cl1&limit=10&nextToken=tok');
+});
+
+test('list filters and pagination use the server parameter names', async () => {
+  let r = await runWith(['leads', 'list', '-c', 'cl1', '--include-deleted']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/automation/leads?client_id=cl1&limit=50&includeDeleted=true');
+  r = await runWith(['webhooks', 'list', '--processing-status', 'success', '--from', '2026-01-01', '--to', '2026-02-01', '-t', 'tok', '--format', 'json']);
+  assert.equal(requests.at(-1).url, '/api/automation/webhook-events?processingStatus=success&dateFrom=2026-01-01&dateTo=2026-02-01&nextToken=tok');
+  r = await runWith(['companies', 'list', '-c', 'cl1', '-t', 'tok']);
+  assert.equal(requests.at(-1).url, '/api/automation/companies?client_id=cl1&nextToken=tok');
+  r = await runWith(['companies', 'events', 'list', '-c', 'cl1', '-t', 'tok']);
+  assert.equal(requests.at(-1).url, '/api/automation/companies/events?client_id=cl1&nextToken=tok');
+});
+
+test('`leads transfer` needs --all or --lead-ids and sends leadIds', async () => {
+  let r = await runWith(['leads', 'transfer', '--from', 'a', '--to', 'b']);
+  assert.equal(r.code, 1);
+  assert.equal(requests.length, 0);
+  r = await runWith(['leads', 'transfer', '--from', 'a', '--to', 'b', '--lead-ids', 'l1, l2', '--dry-run']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(lastBody(), { fromClientId: 'a', toClientId: 'b', transferAll: false, dryRun: true, leadIds: ['l1', 'l2'] });
+});
+
+test('`companies aggregate --force-refresh` asks for confirmation; options are sent', async () => {
+  let r = await runWith(['companies', 'aggregate', '-c', 'cl1', '--force-refresh']);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /--yes/);
+  assert.equal(requests.length, 0);
+  r = await runWith(['companies', 'aggregate', '-c', 'cl1', '--company-name', 'Acme', '--max-leads', '200', '--force-refresh', '--yes']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(lastBody(), { client_id: 'cl1', companyName: 'Acme', forceRefresh: true, maxLeads: 200 });
+});
+
+test('`fsd run` sends only the values given, so campaign defaults apply', async () => {
+  let r = await runWith(['fsd', 'run', '-c', 'cl1', '--campaign', 'camp1']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(lastBody(), { client_id: 'cl1', campaignId: 'camp1' });
+  r = await runWith(['fsd', 'run', '-c', 'cl1', '--icp', 'icp1', '--target', '20', '--enrich', '--score', '--enrichment-services', 's1,s2', '--qualification-threshold', '70', '--send-to', 'woodpecker', '--email-campaign', 'wc1']);
+  assert.deepEqual(lastBody(), {
+    client_id: 'cl1', targetLeadCount: 20, enrichAfterGeneration: true, scoreAfterEnrichment: true, icpId: 'icp1',
+    enrichmentServiceIds: ['s1', 's2'], qualificationThreshold: 70, sendToEmailPlatform: 'woodpecker', emailCampaignId: 'wc1',
+  });
+});
+
+test('path IDs are URL-encoded', async () => {
+  for (const [args, url] of [
+    [['companies', 'get', 'a/b'], '/api/automation/companies/a%2Fb'],
+    [['tables', 'get', 'Client', 'a b'], '/api/automation/tables/Client/a%20b'],
+    [['users', 'get', 'u?1'], '/api/automation/users/u%3F1'],
+    [['fsd', 'status', 'p#1'], '/api/automation/fsd/run/p%231'],
+    [['webhooks', 'reprocess', 'w/1'], '/api/automation/webhook-events/w%2F1/reprocess'],
+  ]) {
+    const r = await runWith(args);
+    assert.equal(r.code, 0, args.join(' ') + r.stderr);
+    assert.equal(requests.at(-1).url, url, args.join(' '));
+  }
+});
+test('`fsd create-campaign` / `update-campaign` send the campaign settings the server reads', async () => {
+  let r = await runWith(['fsd', 'create-campaign', '-c', 'cl1', '-n', 'Q1', '--icp', 'icp1', '--enrich', 'true', '--score', 'false', '--threshold', '60', '--send-to', 'woodpecker', '--email-campaign', 'wc1']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/automation/fsd/campaigns');
+  assert.deepEqual(lastBody(), {
+    client_id: 'cl1', name: 'Q1', icpId: 'icp1', frequency: 'once', targetLeadCount: 100,
+    enrichAfterGeneration: true, scoreAfterEnrichment: false, qualificationThreshold: 60, sendToEmailPlatform: 'woodpecker', emailCampaignId: 'wc1',
+  });
+  r = await runWith(['fsd', 'update-campaign', 'camp1', '--active', 'false', '--threshold', '55', '--actor', 'a/b', '--input', '{"q":1}']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).method, 'PUT');
+  assert.deepEqual(lastBody(), { isActive: false, qualificationThreshold: 55, apifyActorId: 'a/b', apifyInput: { q: 1 } });
+  r = await runWith(['fsd', 'update-campaign', 'camp1', '--enrich', 'yes']);
+  assert.equal(r.code, 1);
+  assert.equal(requests.length, 0);
+  r = await runWith(['fsd', 'update-campaign', 'camp1']);
+  assert.equal(r.code, 1);
+  assert.equal(requests.length, 0);
+});
+
+test('`org` and `companies leads` / `tasks list` pagination options', async () => {
+  let r = await runWith(['org', 'list', '-l', '10']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(requests.at(-1).url, '/api/automation/companies/manage?limit=10');
+  r = await runWith(['org', 'users', 'co 1', '-l', '5']);
+  assert.equal(requests.at(-1).url, '/api/automation/companies/manage?id=co+1&users=true&limit=5');
+  r = await runWith(['org', 'add-user', 'co1', '-e', 'a@example.com', '--user-id', 'sub-1']);
+  assert.deepEqual(lastBody(), { company_id: 'co1', action: 'add-user', email: 'a@example.com', user_id: 'sub-1' });
+  r = await runWith(['companies', 'leads', 'tc1', '-l', '20', '-t', 'tok']);
+  assert.equal(requests.at(-1).url, '/api/automation/companies/tc1/leads?limit=20&nextToken=tok');
+  r = await runWith(['companies', 'leads', 'tc1']);
+  assert.equal(requests.at(-1).url, '/api/automation/companies/tc1/leads');
+  r = await runWith(['tasks', 'list', '-t', 'enrichment', '--next-token', 'tok']);
+  assert.equal(requests.at(-1).url, '/api/automation/tasks?type=enrichment&nextToken=tok');
+});
+test('the short flag -f json prints raw JSON like --format json', async () => {
+  const r = await runWith(['-f', 'json', 'auth', 'test']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).success, true);
+});
