@@ -1870,6 +1870,12 @@
       "reason": "Web only (campaign platforms design, decision 14): setting up the campaign assistant saves a third-party platform key and needs the Epsimo AI project owner signed in (backend2 accepts only their own user token for tool keys and assistant writes; lgp_ keys cannot get one). The read-only status is GET /api/automation/sell/campaigns/assistant."
     },
     {
+      "id": "sell.engagement.chat",
+      "webRoute": "GET|POST /api/sell/engagement/leads/{id}/chat, POST /api/sell/engagement/leads/{id}/chat/quote",
+      "plannedPath": "(none)",
+      "reason": "Web only (Chat with lead, decision 8): the Epsimo AI Engagement chat is an interactive panel next to the Engagement workbench list, with a paid confirmation in the browser and suggestions that open the browser action windows (LinkedIn, mailbox, phone, WhatsApp). There is no API, CLI or MCP surface."
+    },
+    {
       "id": "sell.crm_assistant.setup",
       "webRoute": "GET /api/sell/crm-assistant, POST /api/sell/crm-assistant/setup, POST /api/sell/crm-assistant/test, GET /api/sell/crm-assistant/assistants",
       "plannedPath": "(none)",
