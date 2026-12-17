@@ -405,6 +405,16 @@
       "docs": "docs/automation-api/25_CRM_Sync.md"
     },
     {
+      "id": "company_workbench.crm.sync.estimate",
+      "method": "POST",
+      "path": "/company-workbench/crm/sync/estimate",
+      "permission": "read",
+      "cli": "company-workbench crm estimate",
+      "cliSince": "3.5.0",
+      "mcp": "estimate_account_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
       "id": "company_workbench.crm.sync.preview",
       "method": "GET",
       "path": "/company-workbench/crm/sync/preview",
@@ -1117,6 +1127,16 @@
       "docs": "docs/automation-api/25_CRM_Sync.md"
     },
     {
+      "id": "sell.crm_sync.runs.retry.estimate",
+      "method": "GET",
+      "path": "/sell/crm-sync/runs/{runId}/retry/estimate",
+      "permission": "read",
+      "cli": "sell crm-sync retry-estimate",
+      "cliSince": "3.5.0",
+      "mcp": "estimate_crm_sync_retry",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
       "id": "sell.crm_sync.runs.status",
       "method": "GET",
       "path": "/sell/crm-sync/runs/{runId}/status",
@@ -1615,6 +1635,16 @@
       "cli": "workbench runs crm-sync estimate",
       "cliSince": "3.4.0",
       "mcp": "estimate_run_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "workbench.runs.crm_sync.estimate_selection",
+      "method": "POST",
+      "path": "/workbench/runs/{runId}/crm-sync/estimate",
+      "permission": "read",
+      "cli": "workbench runs crm-sync estimate-leads",
+      "cliSince": "3.5.0",
+      "mcp": "estimate_run_crm_sync_leads",
       "docs": "docs/automation-api/25_CRM_Sync.md"
     },
     {
