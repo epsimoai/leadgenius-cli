@@ -1,8 +1,8 @@
 import { getTuiClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
 
 // TUI menus of the lgp 3.3.0 groups. Same routes as commands/enrichment-services.ts,
-// tasks.ts (enrich-client), source-leads.ts and sell.ts. Paid starts show the
-// free estimate first and ask before sending it back.
+// tasks.ts (enrich-client), source-leads.ts and sell.ts (3.4.0: Sell > Sync with CRM,
+// crm-sync.ts). Paid starts show the free estimate first and ask before sending it back.
 
 const PAID = 'This uses the Epsimo AI credits of your company owner. Continue?';
 const ids = (text: string) => text.split(',').map((s) => s.trim()).filter(Boolean);
@@ -47,8 +47,48 @@ export async function enrichmentServicesMenu() {
 }
 
 export async function sellMenu() {
-  try { printJson(await getTuiClient().get('/sell/campaigns/assistant')); } catch (e: any) { console.error('Error:', e.message); }
-  await pause();
+  while (true) {
+    const action = await menuSelect('Sell', [
+      { name: 'Campaign assistant status', value: 'assistant' },
+      { name: 'CRM sync: context (target, clients)', value: 'context' },
+      { name: 'CRM sync: estimate for a client (free)', value: 'estimate' },
+      { name: 'CRM sync: start for a client (uses credits)', value: 'start' },
+      { name: 'CRM sync: history', value: 'history' },
+      { name: 'CRM sync: status of a sync', value: 'status' },
+      { name: 'Lead CRM settings', value: 'lead-settings' },
+      { name: 'Company CRM settings', value: 'settings' },
+      backChoice(),
+    ]);
+    if (action === BACK) return;
+    const c = getTuiClient();
+    try {
+      if (action === 'assistant') printJson(await c.get('/sell/campaigns/assistant'));
+      else if (action === 'context') printJson(await c.get('/sell/crm-sync/context'));
+      else if (action === 'history') printJson(await c.get('/sell/crm-sync/runs'));
+      else if (action === 'lead-settings') printJson(await c.get('/company-workbench/crm/lead-settings'));
+      else if (action === 'settings') printJson(await c.get('/company-workbench/crm/settings'));
+      else if (action === 'status') {
+        const runId = await menuInput('Sync id (runId):');
+        printJson(await c.get(`/sell/crm-sync/runs/${encodeURIComponent(runId)}/status`));
+      } else {
+        // Same body as `lgp sell crm-sync estimate|start`: all leads of the client, usable email required.
+        const min = (await menuInput('Minimum lead score (0-100, empty for none):')).trim();
+        const rules: Record<string, any> = { requireUsableEmail: true };
+        if (min) rules.minScore = Number(min);
+        const selection = { clientId: await menuInput('Client ID:'), base: 'all', rules };
+        const est = await c.post('/sell/crm-sync/estimate', { selection, cost: true, pageSize: 5 });
+        printJson(est);
+        const leads = est.data?.counts?.eligible;
+        const credits = est.data?.cost?.credits;
+        if (action === 'start' && est.success && typeof leads === 'number' && leads > 0 && typeof credits === 'number'
+          && await menuConfirm(`Sync ${leads} leads to the CRM for about ${credits} credits? ${PAID}`)) {
+          const requestId = `tui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+          printJson(await c.post('/sell/crm-sync', { selection, confirmLeads: leads, confirmCredits: credits, requestId }));
+        }
+      }
+    } catch (e: any) { console.error('Error:', e.message); }
+    await pause();
+  }
 }
 
 /** Prompts menu entry: side-by-side test of a saved version (estimate, then confirm). */

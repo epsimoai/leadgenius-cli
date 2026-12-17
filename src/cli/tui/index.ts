@@ -99,7 +99,7 @@ export async function startTui() {
       { name: 'Prompts - Scoring and email prompts', value: 'prompts' },
       { name: 'Credits - Company owner balance', value: 'credits' },
       { name: 'Enrichment services - Catalog, connections, client runs', value: 'enrichment-services' },
-      { name: 'Sell - Campaign assistant status', value: 'sell' },
+      { name: 'Sell - Campaign assistant and CRM sync', value: 'sell' },
       { name: '📊 Campaigns — ABM campaigns', value: 'campaigns' },
       { name: '📁 Clients — Client management', value: 'clients' },
       { name: '🔗 Shares — Shared links', value: 'shares' },
