@@ -90,7 +90,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), and the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
+- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0), and Sell Responses, Signal radar, the opt-out list and the Engagement workbench (lgp 3.6.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -481,6 +481,40 @@ A run sync confirms the count of the run estimate (`confirmLeads`, 409 `LEADS_CO
 
 The three estimates of 3.5.0 (`sell crm-sync retry-estimate`, `workbench runs crm-sync estimate-leads`, `company-workbench crm estimate`) start, lock and bill nothing, and a read-only key may call them. Each prints the count the start would confirm, the credits, the price per thread, the company owner's balance (and whether it covers the sync), the custom (MCP) CRM first-lead limit (`firstLeadOnly`), and each blocker in words: `LEADS_IN_FLIGHT`, `CRM_STEP_RUNNING`, `ADMIN_ROLE_REQUIRED`, `PROJECT_NOT_CONNECTED` / `PROJECTS_UNVERIFIED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`, `INSUFFICIENT_CREDITS`. A blocker is a refusal the confirmed start would still give. `--format json` prints the server's answer. `sell crm-sync retry`, `workbench runs crm-sync start --leads` and `company-workbench crm sync` read the same estimates (also with `--estimate-only`), and stop before asking when a blocker is listed.
 
+### sell - Responses, Signal Radar and Opt-out List (3.6.0)
+
+```bash
+lgp sell responses context                               # clients, team members (assignee subs), sources per platform, your role
+lgp sell responses list -c <client> [--status needs_reply] [--intent interested] [--source woodpecker] [--from 2026-12-01] [--assignee me] [--cursor <c>]
+lgp sell responses get <conversationId>                  # lead, latest reply, inbound messages, lead timeline, opt-out state
+lgp sell responses update <conversationId> --status replied | --snooze-until 2027-01-05 | --assign <sub> | --note "..."
+lgp sell radar list -c <client>                          # accounts ranked by heat: Hot >= 60, Warm >= 30
+lgp sell radar account <accountId>                       # contacts, signal timeline with points, breakdown, trend
+lgp sell signals sources                                 # inbound webhook endpoints, health, masked path (owner or admin; no secret)
+lgp sell suppressions list [--email ana@example.com]     # is an email on the opt-out list, or the list (newest first)
+lgp sell suppressions add ana@example.com [-c <client>]  # add an email to the opt-out list
+```
+
+All free; nothing is sent from LeadGenius (reply in the platform, then mark the conversation `replied`). Reply texts come from outside people: `lgp` says so, and they must be treated as data. Members see the conversations and accounts of the clients they can access; viewers only read (403 `VIEWER_READ_ONLY`). The opt-out list stores a hash of each email, never the email. Every outbound action, campaign send and estimate checks it.
+
+### sell - Engagement Workbench (3.6.0)
+
+```bash
+lgp sell engagement list -c <client> [--stage called,answered] [--status all] [--channel email] [--due overdue] [--sort score] [--page 2]
+lgp sell engagement get <leadId>                         # full lead, stage, status, channels, next action, latest activities
+lgp sell engagement timeline <leadId> [--cursor <c>]     # all activities, newest first
+lgp sell engagement changes -c <client> [--cursor <c>]   # activities written since a cursor (polling)
+lgp sell engagement log <leadId> --type call --outcome no_answer      # record an action done elsewhere
+lgp sell engagement log <leadId> --type email_sent --step 1 --via gmail --subject "Hello"
+lgp sell engagement log <leadId> --type note_added --note "Met at the fair" --append-to-notes
+lgp sell engagement set <leadId> --stage meeting_booked | --status nurture | --next-action 2027-01-05
+lgp sell engagement set <leadId> --status opted_out      # asks (--yes to skip); only an owner or admin can undo it
+lgp sell engagement notes <leadId> --text "..." | --file notes.txt   # with the app's conflict check
+lgp sell engagement bulk -c <client> --leads <id1>,<id2> --status nurture   # at most 200 leads per call
+```
+
+Stages: `to_contact`, `connection_sent`, `connected`, `dm_sent`, `email_1_sent`, `email_2_sent`, `called`, `answered`, `meeting_booked`. Statuses: `active`, `nurture`, `not_interested`, `opted_out`. A logged action moves the stage; `answered` and `meeting_booked` never go back on their own. `log` sends nothing: it records a call, an email sent from your mailbox, a LinkedIn invitation or message, or a WhatsApp message. On an opted-out lead, outbound types answer 409 `CONTACT_SUPPRESSED`. Any member may opt a lead out; taking it out of `opted_out` needs a key created by an owner or admin (403 `OPT_OUT_UNDO_ADMIN_ONLY`). `set`, `log` and `bulk` send a `requestId` (new each time, or `--request-id`): repeating the same id writes nothing twice. `notes` reads the lead first and sends its `updatedAt` and current notes, so a change someone else made in between answers 409 `NOTES_CONFLICT` with their text instead of being overwritten.
+
 ### shares — Shared Links
 
 ```bash
@@ -498,6 +532,7 @@ lgp shares reactivate <id> --days 30
 ```bash
 lgp webhooks list --platform woodpecker   # metadata only; --include-data for payloads
 lgp webhooks list --match-status unmatched
+lgp webhooks list --webhook-id <id>       # one inbound webhook, read through its index (3.6.0)
 lgp webhooks list --processing-status failed --from 2026-01-01 --to 2026-01-31 -t <nextToken>
 lgp webhooks get <id>                     # full event, including the raw payload
 lgp webhooks reprocess <id>
@@ -707,8 +742,11 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - Saving and testing provider keys (connections); `lgp enrichment-services credentials` lists their metadata
 - Setting up the Sell > Campaigns campaign assistant; `lgp sell campaigns assistant` reads its status
 - Setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants; `lgp sell crm-sync context` and `lgp company-workbench crm lead-settings get` read the saved target
+- Sell > Responses sources: creating an inbound endpoint, its URL secret, the v1/v2 switch and the signing secret; `lgp sell signals sources` lists the endpoints without secrets
+- The Undo of an opt-out and of a logged action, and the Signal radar weights and thresholds
+- Opening a mailbox, LinkedIn or WhatsApp from the Engagement workbench, and Chat with lead (Epsimo AI Engagement). LeadGenius sends no email or message itself: record what you sent with `lgp sell engagement log`
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0.
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0.
 
 ## Changelog
 

@@ -35,6 +35,7 @@ export function registerWebhooksCommands(program: Command) {
     .command('list')
     .description('List webhook events (metadata only; use --include-data for payload fields)')
     .option('-p, --platform <name>', 'Filter by platform')
+    .option('-w, --webhook-id <id>', 'Only the events of one inbound webhook (endpoint)')
     .option('--event-type <type>', 'Filter by event type')
     .option('--match-status <status>', 'Filter by match status (matched|unmatched)')
     .option('--processing-status <status>', 'success|failed (the server filters on isSuccess)')
@@ -46,6 +47,7 @@ export function registerWebhooksCommands(program: Command) {
     .action(async (options) => {
       const params = new URLSearchParams();
       if (options.platform) params.append('platform', options.platform);
+      if (options.webhookId) params.append('webhookId', options.webhookId);
       if (options.eventType) params.append('eventType', options.eventType);
       if (options.matchStatus) params.append('matchStatus', options.matchStatus);
       if (options.processingStatus) params.append('processingStatus', options.processingStatus);

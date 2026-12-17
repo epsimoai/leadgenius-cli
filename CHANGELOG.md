@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.6.0
+
+Commands for the Sell Responses, Signal radar, opt-out list and Engagement workbench routes of LeadGenius branch `feat/automation-sell-responses-engagement` (PR 10 of the Responses / Signal radar and Engagement workbench designs; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 184 operations) with `cliSince: "3.6.0"`, and was checked against its route handler. All of them are free: nothing calls Epsimo AI and nothing is sent to a contact.
+
+### Added
+
+- `lgp sell responses context` (`GET /sell/responses/context`): clients, team members (assignee subs), inbound sources per platform without secrets, the key creator's role.
+- `lgp sell responses list -c <client>` (`GET /sell/responses`) with `--status`, `--intent`, `--source`, `--campaign`, `--from`, `--to`, `--assignee any|me|none`, `--opted-out`, `--cursor`: 50 conversations per page and the counts per status.
+- `lgp sell responses get <id>` (`GET /sell/responses/{id}`): the conversation, its lead, the latest reply, the inbound messages, the lead timeline and the opt-out state, with a notice that the texts are outside-authored.
+- `lgp sell responses update <id>` (`PATCH /sell/responses/{id}`): `--status`, `--snooze-until`, `--assign <sub>` / `--unassign`, `--note` / `--clear-note`, `--unread` / `--read`.
+- `lgp sell radar list -c <client>` (`GET /sell/signals/radar`) and `lgp sell radar account <id>` (`GET /sell/signals/accounts/{id}`): accounts ranked by heat, one account's contacts, timeline with points, breakdown and trend.
+- `lgp sell signals sources` (`GET /sell/signals/sources`): the inbound webhook endpoints, their health and a masked path; owner or admin key creator; no secret is returned.
+- `lgp sell suppressions list [--email <email>]` (`GET /sell/suppressions`) and `lgp sell suppressions add <email> [-c <client>]` (`POST /sell/suppressions`): check an email or page the company's opt-out list (hashed emails), and add an email to it.
+- `lgp sell engagement list -c <client>` (`GET /sell/engagement`) with the filters of the page (`--stage`, `--status`, `--min-score`, `--qualification`, `--channel`, `--agent-email`, `--last-touch`, `--signal`, `--signal-days`, `--due`, `--crm`, `--created-from`, `--created-to`, `--search`, `--sort`, `--reverse`, `--page`).
+- `lgp sell engagement changes -c <client> [--cursor]` (`GET /sell/engagement/changes`), `get <leadId> [--timeline-limit]` (`GET /sell/engagement/leads/{id}`, the drawer and the first timeline page) and `timeline <leadId>` (`GET .../activities`).
+- `lgp sell engagement set <leadId>` (`PATCH /sell/engagement/leads/{id}`): `--stage` or `--status`, and/or `--next-action <date>|none`, with a `requestId`. `--status opted_out` asks first (`--yes`), because only an owner or admin can undo it.
+- `lgp sell engagement log <leadId> --type <type>` (`POST /sell/engagement/leads/{id}/activities`): records a connection request, DM, email (`--step`, `--via`), call (`--outcome`, `--meeting-booked`), WhatsApp message, accepted invitation or note done outside LeadGenius; the type rules are checked before any request.
+- `lgp sell engagement notes <leadId> --text|--file` (`PUT .../notes`): reads the lead first and sends its `updatedAt` and current notes, so the server's conflict check (409 `NOTES_CONFLICT`) protects someone else's change.
+- `lgp sell engagement bulk -c <client> --leads <ids>` (`POST /sell/engagement/bulk`): one stage, status, note or next action on up to 200 leads; opting several out asks and sends `confirmCount`; exit 1 with the `--request-id` to rerun when some leads failed.
+- `lgp webhooks list --webhook-id <id>`: the events of one inbound webhook, read through its index on the server.
+- Hints for `VIEWER_READ_ONLY`, `OPT_OUT_UNDO_ADMIN_ONLY`, `CONTACT_SUPPRESSED`, `NOTES_CONFLICT`, `OPT_OUT_CONFIRMATION_REQUIRED`, `BULK_TOO_LARGE`, `SOURCES_ADMIN_ONLY` and `CONVERSATION_NOT_FOUND`.
+- `test/v360.test.mjs`: the new commands against a mock server. `test/contract.test.mjs` checks that the 3.6.0 commands exist with `read` for GET and `write` for the rest, free, and that they send their routes.
+
+### Changed
+
+- `test/v350.test.mjs` accepts 3.5.0 or a later version.
+
+### Docs
+
+- README, skill (version 3.6.0, safety rules for replies and opt-outs) and references (`api_endpoints.md`, `cli_reference.md`, `workflows.md` section 18) describe the new commands, their answers, the roles and the web-only features (source secrets, Undo, radar rules, opening a mailbox, LinkedIn or WhatsApp, Chat with lead).
+
+### Release order
+
+The site routes must be live on app.leadgenius.app before 3.6.0 is published: against the current site the new commands answer 404 `ROUTE_NOT_FOUND`.
+
 ## 3.5.0
 
 Commands for the three read-only CRM sync estimate routes of LeadGenius PR #355 (branch `feat/automation-crm-sync-estimates`, not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 167 operations) with `cliSince: "3.5.0"`, and was checked against its route handler. The routes start, lock and bill nothing, and a read-only key may call them.

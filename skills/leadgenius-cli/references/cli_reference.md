@@ -3540,3 +3540,90 @@ lgp company-workbench crm sync [--companies <id1>,<id2>] [--estimate-only] [--ye
 ```
 
 `sync` sends the scored companies (the given ones, at most 500, else those of the saved tiers). It reads the company estimate (`POST .../crm/sync/estimate`, from 3.5.0; 3.4.0 sent a sync confirmed with 0 companies): the count, the credits, the owner's balance, the first-lead limit and the blockers. It stops before asking when a blocker is listed (for example `ADMIN_ROLE_REQUIRED` for a member key creator), asks, and sends `{ companyIds?, confirmCompanies }`. Owner or admin creator; read & write key. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `companies`, `enqueued`, `failed`. Errors: 409 `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`, `COMPANIES_CONFIRMATION_REQUIRED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 400 `NO_ITEMS`; 404 `COMPANY_NOT_FOUND`; 402 `INSUFFICIENT_CREDITS`; 403 `ADMIN_ROLE_REQUIRED`, `SDR_NOT_ENABLED_FOR_COMPANY`; 413 `SYNC_TOO_LARGE`.
+
+## Sell Responses, Signal radar and opt-out list (lgp 3.6.0)
+
+Free. Server: `docs/automation-api/26_Sell_Responses.md` of the LeadGenius repo.
+
+### `sell responses context`
+
+Clients, team members (`members[].sub` for `--assign`), inbound sources per platform (no secret), your role.
+
+### `sell responses list`
+
+```bash
+lgp sell responses list -c <client> [-s all|new|needs_reply|replied|snoozed|closed] [--intent <intent>|none] [--source woodpecker|smartlead|lemlist|heyreach|unipile]
+  [--campaign <id>] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--assignee any|me|none] [--opted-out] [--cursor <c>]
+```
+
+50 per page, newest first; stderr shows the counts per status and the next `--cursor`. `-c __none__` lists the conversations without a client.
+
+### `sell responses get <id>`
+
+The conversation, its lead, the latest reply and inbound messages, the lead timeline and the opt-out state. stderr warns that the texts are outside-authored.
+
+### `sell responses update <id>`
+
+`--status <status>`, `--snooze-until <date>` (sets snoozed), `--assign <sub>` / `--unassign`, `--note <text>` / `--clear-note`, `--unread` / `--read`. Sends `PATCH /sell/responses/{id}` with only those fields; nothing is sent to the contact.
+
+### `sell radar list` and `sell radar account <id>`
+
+`lgp sell radar list -c <client>`: accounts ranked by heat with the KPIs and the rules; stderr counts hot, warm and cold. `lgp sell radar account <id>`: contacts, timeline with points, breakdown, trend.
+
+### `sell signals sources`
+
+The inbound webhook endpoints (owner or admin key creator; 403 `SOURCES_ADMIN_ONLY` otherwise). No secret is returned; creating endpoints is done in the app.
+
+### `sell suppressions list` and `add`
+
+```bash
+lgp sell suppressions list [--email <email>] [-l 50] [--cursor <c>]
+lgp sell suppressions add <email> [-c <client>]
+```
+
+`--email` checks one email (`suppressed` true or false). `add` puts an email on the company's opt-out list (reason `api`): every outbound action, campaign send and estimate leaves it out. Taking an email off the list is done in the app by an owner or admin.
+
+## Sell Engagement workbench (lgp 3.6.0)
+
+Free. Server: `docs/automation-api/27_Sell_Engagement.md`. Stages: `to_contact`, `connection_sent`, `connected`, `dm_sent`, `email_1_sent`, `email_2_sent`, `called`, `answered`, `meeting_booked`. Statuses: `active`, `nurture`, `not_interested`, `opted_out`.
+
+### `sell engagement list`
+
+```bash
+lgp sell engagement list -c <client> [--stage <list>] [-s active|nurture|not_interested|opted_out|all] [--min-score <n>] [--qualification <list>]
+  [--channel linkedin,email,phone,whatsapp] [--agent-email yes|no] [--last-touch never|3|7|14] [--signal any|reply|interested|engaged|none]
+  [--signal-days 7|30] [--due today|overdue] [--crm any|never|synced|failed|changed] [--created-from <date>] [--created-to <date>]
+  [--search <text>] [--sort due|lastActivity|stage|score|name|company] [--reverse] [-p <page>]
+```
+
+Pages of 50 from the client's lead cards; stderr shows the page and the matching count.
+
+### `sell engagement changes`
+
+`lgp sell engagement changes -c <client> [--cursor <c>]`: activities written or undone since the cursor (`changesCursor` of `list`, then `cursor` of each answer).
+
+### `sell engagement get <leadId>` and `timeline <leadId>`
+
+`get [--timeline-limit <n>]`: the full lead, engagement state, channels, next action, permissions and the latest activities. `timeline [-l <n>] [--cursor <c>]`: every activity, newest first.
+
+### `sell engagement set <leadId>`
+
+`--stage <stage>` or `-s <status>` (not both), and/or `--next-action <date>|none`; `--request-id <id>` (default: a new one). `--status opted_out` asks first (`--yes` to skip; refuses without a terminal) because only an owner or admin can undo it: a member key gets 403 `OPT_OUT_UNDO_ADMIN_ONLY` when taking a lead out of Opted out.
+
+### `sell engagement log <leadId>`
+
+```bash
+lgp sell engagement log <leadId> -t connection_sent|dm_sent|email_sent|call|whatsapp_sent|linkedin_accepted|note_added
+  [--step 1-10] [--outcome <call outcome>] [--meeting-booked] [--via manual|mailto|gmail|outlook] [--subject <text>] [--body <text>]
+  [--note <text>] [--followup <date>] [--append-to-notes] [--request-id <id>]
+```
+
+Records an action done outside LeadGenius; sends nothing. `--outcome` is required for `call` (`connected_interested`, `connected_not_now`, `connected_not_interested`, `voicemail`, `no_answer`, `gatekeeper`, `wrong_number`, `callback_requested`), `--note` for `note_added`, `--step` only for `email_sent`. 409 `CONTACT_SUPPRESSED` for outbound types on an opted-out lead.
+
+### `sell engagement notes <leadId>`
+
+`--text <text>` or `--file <path>`, `--expected-updated-at <iso>`. Without `--expected-updated-at`, `lgp` reads the lead first and sends its `updatedAt` and current notes (`baseNotes`). 409 `NOTES_CONFLICT` prints the other person's text; nothing is saved.
+
+### `sell engagement bulk`
+
+`lgp sell engagement bulk -c <client> --leads <ids> (--stage <s> | -s <status> | --note <text> | --next-action <date>|none) [--request-id <id>] [--yes]`: one change on up to 200 leads of the client. `--status opted_out` asks first and sends `confirmCount`. stderr counts done, unchanged, already done, refused and failed; when some failed, exit 1 and run the same command with the printed `--request-id`.

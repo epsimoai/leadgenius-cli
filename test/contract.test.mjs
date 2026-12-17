@@ -89,6 +89,17 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('the 3.6.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new360 = contract.operations.filter((op) => op.cliSince === '3.6.0');
+  assert.ok(new360.length >= 17, `expected the 3.6.0 Sell Responses, radar, opt-out list and Engagement operations in the contract, got ${new360.length}`);
+  for (const op of new360) {
+    assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+    assert.equal(op.permission, op.method === 'GET' ? 'read' : 'write', `${op.method} ${op.path}`);
+    assert.ok(!op.paid, `${op.method} ${op.path} is free`);
+  }
+});
+
 test('the 3.5.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new350 = contract.operations.filter((op) => op.cliSince === '3.5.0');
@@ -212,7 +223,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0 and 3.5.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0 and 3.6.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -225,7 +236,11 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'GET /company-workbench/crm/settings', 'PUT /company-workbench/crm/settings', 'GET /company-workbench/crm/lead-settings',
     'PUT /company-workbench/crm/lead-settings', 'GET /company-workbench/crm/sync/preview', 'POST /company-workbench/crm/sync',
     // 3.5.0
-    'GET /sell/crm-sync/runs/1/retry/estimate', 'POST /workbench/runs/1/crm-sync/estimate', 'POST /company-workbench/crm/sync/estimate']) {
+    'GET /sell/crm-sync/runs/1/retry/estimate', 'POST /workbench/runs/1/crm-sync/estimate', 'POST /company-workbench/crm/sync/estimate',
+    // 3.6.0 (the commands that run with placeholder arguments; set, log, notes and bulk need a valid choice and are covered by v360.test.mjs)
+    'GET /sell/responses/context', 'GET /sell/responses', 'GET /sell/responses/1', 'GET /sell/signals/radar', 'GET /sell/signals/accounts/1',
+    'GET /sell/signals/sources', 'GET /sell/suppressions', 'POST /sell/suppressions', 'GET /sell/engagement', 'GET /sell/engagement/changes',
+    'GET /sell/engagement/leads/1', 'GET /sell/engagement/leads/1/activities']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

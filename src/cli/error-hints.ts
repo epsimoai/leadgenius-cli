@@ -5,7 +5,8 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // Codes and their meaning: docs/automation-api/01_Authentication.md ("Who a key
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
 // Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
-// 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync) of the LeadGenius repo.
+// 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync; 3.6.0: 26 Sell Responses,
+// 27 Sell Engagement) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -164,6 +165,23 @@ export function errorHint(res: ApiResponse): string | undefined {
     case 'LEAD_CRM_NOT_ENABLED_FOR_COMPANY':
     case 'SDR_NOT_ENABLED_FOR_COMPANY':
       return 'Assistant runs on the AWS runtime are not enabled for your company, so CRM syncs cannot run on this site.';
+    // --- lgp 3.6.0: Sell Responses, Signal radar, opt-out list, Engagement (docs/automation-api/26 and 27) ---
+    case 'VIEWER_READ_ONLY':
+      return "The person who created this API key is a viewer: they can read Sell pages but not change them. Use a key created by a member, admin or owner.";
+    case 'OPT_OUT_UNDO_ADMIN_ONLY':
+      return 'Only a company owner or admin can take a lead out of Opted out. Use a key created by an owner or admin, or ask one to do it in the app.';
+    case 'CONTACT_SUPPRESSED':
+      return 'This lead opted out (or its email is on the opt-out list), so no outbound action can be logged. Check with `lgp sell engagement get <leadId>`.';
+    case 'NOTES_CONFLICT':
+      return `Someone changed these notes since you read them; nothing was saved.${typeof d.currentNotes === 'string' ? ` Current notes:\n${d.currentNotes}\n` : ' '}Run the command again to save over the new version.`;
+    case 'OPT_OUT_CONFIRMATION_REQUIRED':
+      return `Opting out several leads needs a confirmation${d.count !== undefined ? ` of ${d.count} leads` : ''}. Run the command again and confirm (or add --yes).`;
+    case 'BULK_TOO_LARGE':
+      return `Send at most ${d.maxLeads ?? 200} leads per call: split --leads into parts.`;
+    case 'SOURCES_ADMIN_ONLY':
+      return 'Only a company owner or admin can list the inbound sources. Use a key created by an owner or admin.';
+    case 'CONVERSATION_NOT_FOUND':
+      return 'No such conversation in your company, or one of a client the key\'s creator cannot use. List them with: lgp sell responses list -c <client>';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;
