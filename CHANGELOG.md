@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.4.0
+
+CRM sync commands for the automation routes of LeadGenius PR #333 (live on app.leadgenius.app): send leads and companies to your CRM through your company's CRM assistant in Epsimo AI Agents. Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from the LeadGenius repo, 164 operations) with `cliSince: "3.4.0"`, and was checked against its route handler.
+
+### Added
+
+- `lgp sell crm-sync` (Sell > Sync with CRM):
+  - `context` (`GET /sell/crm-sync/context`): the clients you can sync, the CRM assistant, your role and the part limits. Free.
+  - `estimate -c <client> [selection flags] [--page] [--page-size] [--search] [--no-cost]` (`POST /sell/crm-sync/estimate`, read key): the leads a sync would send, the credits and the owner's balance. Free. The selection flags are those of the app: `--leads`, `--exclude`, `--min-score`, `--qualification`, `--status`, `--crm`, `--created-from`, `--created-to`, `--require-cold-emails`, and `--no-require-email` (leads without a usable email are left out by default, like the app).
+  - `preview -c <client> --lead <id>` (`GET /sell/crm-sync/preview`): the message the CRM assistant would get. Free.
+  - `start -c <client> [selection flags] [--exclude-in-flight] [--request-id] [--estimate-only] [--wait] [--yes]` (`POST /sell/crm-sync`): reads the estimate, stops when no CRM assistant is set up, no lead matches, leads are already being synced (`--exclude-in-flight`) or the owner cannot pay, asks unless `--yes` (refuses without a terminal), then confirms with `confirmLeads` and `confirmCredits`. On 409 `LEADS_CONFIRMATION_REQUIRED` / `CREDITS_CONFIRMATION_REQUIRED` it asks again on a terminal; with `--yes` it resends once only when the cost is not higher. Each start sends a `requestId` (a new UUID, or `--request-id`); `lgp` prints it so an interrupted start can be repeated without a second sync.
+  - `history [--limit] [--cursor]` (`GET /sell/crm-sync/runs`) and `status <runId> [--cursor] [--wait] [--interval]` (`GET /sell/crm-sync/runs/{runId}/status`). `--wait` polls with the cursor until the sync ends or its next part can start, and prints the counts as they change.
+  - `next <runId>` (`POST /sell/crm-sync/runs/{runId}/next`): the next part of a sync of more than 1,000 leads, after showing its leads and credits.
+  - `retry <runId> [--exclude-in-flight] [--request-id]` (`POST /sell/crm-sync/runs/{runId}/retry`): the failed and needs-check leads again. Its estimate is the server's answer to a retry confirmed with 0 leads and 0 credits, which starts nothing.
+- `lgp workbench runs crm-sync estimate|preview|start <runId>` (`/workbench/runs/{runId}/crm-sync/...`): sync the leads of a Workbench run, with `--require-email true|false`, `--min-score <n>|none` and `--leads`. `start` confirms the estimated count (`confirmLeads`) with the estimate's filters and refuses while the run's own CRM step is syncing.
+- `lgp company-workbench crm`: `settings get|set`, `lead-settings get|set` (`/company-workbench/crm/settings`, `/company-workbench/crm/lead-settings`; `set` needs a full access key and an owner or admin creator, and asks unless `--yes`), `preview --company <id>` and `sync [--companies <ids>]` (`POST /company-workbench/crm/sync`; the count comes from a sync confirmed with 0 companies, then `confirmCompanies`).
+- Readable hints for the new codes: `LEADS_CONFIRMATION_REQUIRED`, `COMPANIES_CONFIRMATION_REQUIRED`, `LEADS_IN_FLIGHT`, `CUSTOM_CRM_FIRST_LEAD_ONLY` (the 1-lead limit of a CRM assistant that reaches the CRM through an MCP server; `sell crm-sync start` prints the command that syncs the first lead), `CRM_TARGET_REQUIRED`, `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`, `PROJECT_NOT_CONNECTED`, `CRM_STEP_RUNNING`, `REQUEST_IN_PROGRESS`, `SYNC_TOO_LARGE`, `PART_IN_PROGRESS`, `NO_MORE_PARTS`, `PART_ALREADY_STARTED`, `LEADS_INDEX_UNAVAILABLE`, `SELL_QUEUE_UNAVAILABLE`, `SELL_STORE_UNAVAILABLE`, `LEAD_CRM_NOT_ENABLED_FOR_COMPANY`, `SDR_NOT_ENABLED_FOR_COMPANY`. `CREDITS_CONFIRMATION_REQUIRED` and `INSUFFICIENT_CREDITS` also read the Sell details (`credits`, `leads`, `remaining`).
+- TUI: the Sell menu reads the CRM sync context, history, status and settings, and starts a sync after its estimate.
+- `test/v340.test.mjs`: the new commands against a mock server. `test/contract.test.mjs` also checks that the 3.4.0 commands exist and that they send their routes.
+
+### Changed
+
+- `paid-start.ts` (the estimate-then-confirm flow) takes several "estimate changed" codes and an amount label, and can leave a successful answer to the caller (used by `--wait`).
+
+### Docs
+
+- README, skill and references describe the new commands, the confirmation flow, their cost (one Epsimo AI assistant thread per synced lead or company, billed to the company owner) and the permissions they need. New workflow in `references/workflows.md`: sync a client's leads to the CRM.
+- Web-app only: setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants.
+
 ## 3.3.0
 
 Commands for the phase 2 automation routes of LeadGenius and the Sell campaign assistant status. Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from the LeadGenius repo, 147 operations) with `cliSince: "3.3.0"`, and was checked against its route handler.
