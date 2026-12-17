@@ -1147,6 +1147,183 @@
       "docs": "docs/automation-api/25_CRM_Sync.md"
     },
     {
+      "id": "sell.engagement.list",
+      "method": "GET",
+      "path": "/sell/engagement",
+      "permission": "read",
+      "cli": "sell engagement list",
+      "cliSince": "3.6.0",
+      "mcp": "list_engagement",
+      "docs": "docs/automation-api/27_Sell_Engagement.md"
+    },
+    {
+      "id": "sell.engagement.bulk",
+      "method": "POST",
+      "path": "/sell/engagement/bulk",
+      "permission": "write",
+      "cli": "sell engagement bulk",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/27_Sell_Engagement.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.engagement.changes",
+      "method": "GET",
+      "path": "/sell/engagement/changes",
+      "permission": "read",
+      "cli": "sell engagement changes",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/27_Sell_Engagement.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.engagement.get",
+      "method": "GET",
+      "path": "/sell/engagement/leads/{id}",
+      "permission": "read",
+      "cli": "sell engagement get",
+      "cliSince": "3.6.0",
+      "mcp": "get_lead_engagement",
+      "docs": "docs/automation-api/27_Sell_Engagement.md"
+    },
+    {
+      "id": "sell.engagement.update",
+      "method": "PATCH",
+      "path": "/sell/engagement/leads/{id}",
+      "permission": "write",
+      "cli": "sell engagement set",
+      "cliSince": "3.6.0",
+      "mcp": "update_lead_engagement",
+      "docs": "docs/automation-api/27_Sell_Engagement.md"
+    },
+    {
+      "id": "sell.engagement.activities.list",
+      "method": "GET",
+      "path": "/sell/engagement/leads/{id}/activities",
+      "permission": "read",
+      "cli": "sell engagement timeline",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/27_Sell_Engagement.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.engagement.activities.create",
+      "method": "POST",
+      "path": "/sell/engagement/leads/{id}/activities",
+      "permission": "write",
+      "cli": "sell engagement log",
+      "cliSince": "3.6.0",
+      "mcp": "log_lead_activity",
+      "docs": "docs/automation-api/27_Sell_Engagement.md"
+    },
+    {
+      "id": "sell.engagement.notes.update",
+      "method": "PUT",
+      "path": "/sell/engagement/leads/{id}/notes",
+      "permission": "write",
+      "cli": "sell engagement notes",
+      "cliSince": "3.6.0",
+      "mcp": "update_lead_notes",
+      "docs": "docs/automation-api/27_Sell_Engagement.md"
+    },
+    {
+      "id": "sell.responses.list",
+      "method": "GET",
+      "path": "/sell/responses",
+      "permission": "read",
+      "cli": "sell responses list",
+      "cliSince": "3.6.0",
+      "mcp": "list_responses",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.context",
+      "method": "GET",
+      "path": "/sell/responses/context",
+      "permission": "read",
+      "cli": "sell responses context",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.get",
+      "method": "GET",
+      "path": "/sell/responses/{id}",
+      "permission": "read",
+      "cli": "sell responses get",
+      "cliSince": "3.6.0",
+      "mcp": "get_response",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.update",
+      "method": "PATCH",
+      "path": "/sell/responses/{id}",
+      "permission": "write",
+      "cli": "sell responses update",
+      "cliSince": "3.6.0",
+      "mcp": "update_response",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.signals.accounts.get",
+      "method": "GET",
+      "path": "/sell/signals/accounts/{id}",
+      "permission": "read",
+      "cli": "sell radar account",
+      "cliSince": "3.6.0",
+      "mcp": "get_account_signals",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.signals.radar",
+      "method": "GET",
+      "path": "/sell/signals/radar",
+      "permission": "read",
+      "cli": "sell radar list",
+      "cliSince": "3.6.0",
+      "mcp": "get_signal_radar",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.signals.sources",
+      "method": "GET",
+      "path": "/sell/signals/sources",
+      "permission": "read",
+      "cli": "sell signals sources",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.suppressions.list",
+      "method": "GET",
+      "path": "/sell/suppressions",
+      "permission": "read",
+      "cli": "sell suppressions list",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.suppressions.create",
+      "method": "POST",
+      "path": "/sell/suppressions",
+      "permission": "write",
+      "cli": "sell suppressions add",
+      "cliSince": "3.6.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
       "id": "shares.list",
       "method": "GET",
       "path": "/shares",
@@ -1703,6 +1880,36 @@
       "webRoute": "GET /api/company-workbench/crm/assistants",
       "plannedPath": "/company-workbench/crm/assistants",
       "reason": "Web only (design §3.2): it lists a project's assistants with the signed-in person's own Epsimo AI token. Pick the assistant in the app; the API saves and reads the chosen assistantId (PUT/GET /api/automation/company-workbench/crm/settings)."
+    },
+    {
+      "id": "sell.responses.sources.manage",
+      "webRoute": "POST /api/sell/responses/sources, PATCH /api/sell/responses/sources/[id]",
+      "plannedPath": "(none)",
+      "reason": "Web only (Responses design, decision 19: secrets stay web-only): creating an inbound endpoint shows its URL secret once, and the PATCH switches v1/v2 processing or sets a signing secret; owner or admin in the app. The endpoints, their health and masked path (no secret) are readable with GET /api/automation/sell/signals/sources."
+    },
+    {
+      "id": "sell.responses.opt_out.undo",
+      "webRoute": "POST /api/sell/responses/[id]/opt-out/undo",
+      "plannedPath": "/sell/responses/{id}/opt-out/undo",
+      "reason": "Web only (Responses design, decision 19; Engagement design section 8): the inbox Undo of an opt-out (owner or admin, never a platform opt-out) stays in the app. A key can opt a contact out (PATCH /api/automation/sell/engagement/leads/{id} with status opted_out, POST /api/automation/sell/suppressions); taking a lead out of Opted out with that PATCH keeps the app's rule: owner or admin only (403 OPT_OUT_UNDO_ADMIN_ONLY)."
+    },
+    {
+      "id": "sell.engagement.activities.undo",
+      "webRoute": "POST /api/sell/engagement/leads/[id]/activities/[activityId]/undo",
+      "plannedPath": "/sell/engagement/leads/{id}/activities/{activityId}/undo",
+      "reason": "Web only (Engagement design section 8): Undo is the toast of a logged action in the app (a member, 10 minutes, own actions; an opt-out only by an owner or admin). Through the API, set the stage or status again with PATCH /api/automation/sell/engagement/leads/{id}."
+    },
+    {
+      "id": "sell.engagement.browser_actions",
+      "webRoute": "/sell/engagement in the browser: mailbox compose (mailto, Gmail, Outlook), LinkedIn profile and note copy, wa.me WhatsApp; GET /api/sell/engagement/linkedin-invites",
+      "plannedPath": "(none)",
+      "reason": "Web only (Engagement design decision 21, Responses design decision 10): opening a mailbox, LinkedIn or WhatsApp happens in the person's browser, and LeadGenius sends no email or message itself. Log what was sent elsewhere with POST /api/automation/sell/engagement/leads/{id}/activities."
+    },
+    {
+      "id": "sell.signals.rules",
+      "webRoute": "GET|PUT /api/sell/signal-radar/rules",
+      "plannedPath": "/sell/signals/rules",
+      "reason": "Web only (Responses design section 4: radar weights and thresholds are owner/admin settings of the app). The rules in force come back in GET /api/automation/sell/signals/radar."
     }
   ]
 }
