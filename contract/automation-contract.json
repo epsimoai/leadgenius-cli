@@ -354,6 +354,67 @@
       "docs": "docs/automation-api/21_Company_Workbench.md"
     },
     {
+      "id": "company_workbench.crm.lead_settings.get",
+      "method": "GET",
+      "path": "/company-workbench/crm/lead-settings",
+      "permission": "read",
+      "cli": "company-workbench crm lead-settings get",
+      "cliSince": "3.4.0",
+      "mcp": "get_lead_crm_settings",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "company_workbench.crm.lead_settings.update",
+      "method": "PUT",
+      "path": "/company-workbench/crm/lead-settings",
+      "permission": "admin",
+      "cli": "company-workbench crm lead-settings set",
+      "cliSince": "3.4.0",
+      "mcp": "update_lead_crm_settings",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "company_workbench.crm.settings.get",
+      "method": "GET",
+      "path": "/company-workbench/crm/settings",
+      "permission": "read",
+      "cli": "company-workbench crm settings get",
+      "cliSince": "3.4.0",
+      "mcp": "get_account_crm_settings",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "company_workbench.crm.settings.update",
+      "method": "PUT",
+      "path": "/company-workbench/crm/settings",
+      "permission": "admin",
+      "cli": "company-workbench crm settings set",
+      "cliSince": "3.4.0",
+      "mcp": "update_account_crm_settings",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "company_workbench.crm.sync.start",
+      "method": "POST",
+      "path": "/company-workbench/crm/sync",
+      "permission": "write",
+      "paid": true,
+      "cli": "company-workbench crm sync",
+      "cliSince": "3.4.0",
+      "mcp": "start_account_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "company_workbench.crm.sync.preview",
+      "method": "GET",
+      "path": "/company-workbench/crm/sync/preview",
+      "permission": "read",
+      "cli": "company-workbench crm preview",
+      "cliSince": "3.4.0",
+      "mcp": "preview_account_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
       "id": "company_workbench.import",
       "method": "POST",
       "path": "/company-workbench/import",
@@ -983,6 +1044,89 @@
       "docs": "docs/automation-api/24_Sell.md"
     },
     {
+      "id": "sell.crm_sync.start",
+      "method": "POST",
+      "path": "/sell/crm-sync",
+      "permission": "write",
+      "paid": true,
+      "cli": "sell crm-sync start",
+      "cliSince": "3.4.0",
+      "mcp": "start_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.context",
+      "method": "GET",
+      "path": "/sell/crm-sync/context",
+      "permission": "read",
+      "cli": "sell crm-sync context",
+      "cliSince": "3.4.0",
+      "mcp": "get_crm_sync_context",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.estimate",
+      "method": "POST",
+      "path": "/sell/crm-sync/estimate",
+      "permission": "read",
+      "cli": "sell crm-sync estimate",
+      "cliSince": "3.4.0",
+      "mcp": "estimate_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.preview",
+      "method": "GET",
+      "path": "/sell/crm-sync/preview",
+      "permission": "read",
+      "cli": "sell crm-sync preview",
+      "cliSince": "3.4.0",
+      "mcp": "preview_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.runs.list",
+      "method": "GET",
+      "path": "/sell/crm-sync/runs",
+      "permission": "read",
+      "cli": "sell crm-sync history",
+      "cliSince": "3.4.0",
+      "mcp": "list_crm_syncs",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.runs.next",
+      "method": "POST",
+      "path": "/sell/crm-sync/runs/{runId}/next",
+      "permission": "write",
+      "paid": true,
+      "cli": "sell crm-sync next",
+      "cliSince": "3.4.0",
+      "mcp": "start_crm_sync_next_part",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.runs.retry",
+      "method": "POST",
+      "path": "/sell/crm-sync/runs/{runId}/retry",
+      "permission": "write",
+      "paid": true,
+      "cli": "sell crm-sync retry",
+      "cliSince": "3.4.0",
+      "mcp": "retry_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "sell.crm_sync.runs.status",
+      "method": "GET",
+      "path": "/sell/crm-sync/runs/{runId}/status",
+      "permission": "read",
+      "cli": "sell crm-sync status",
+      "cliSince": "3.4.0",
+      "mcp": "get_crm_sync_status",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
       "id": "shares.list",
       "method": "GET",
       "path": "/shares",
@@ -1453,6 +1597,37 @@
       "docs": "docs/automation-api/19_Workbench.md"
     },
     {
+      "id": "workbench.runs.crm_sync.start",
+      "method": "POST",
+      "path": "/workbench/runs/{runId}/crm-sync",
+      "permission": "write",
+      "paid": true,
+      "cli": "workbench runs crm-sync start",
+      "cliSince": "3.4.0",
+      "mcp": "start_run_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "workbench.runs.crm_sync.estimate",
+      "method": "GET",
+      "path": "/workbench/runs/{runId}/crm-sync/estimate",
+      "permission": "read",
+      "cli": "workbench runs crm-sync estimate",
+      "cliSince": "3.4.0",
+      "mcp": "estimate_run_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
+      "id": "workbench.runs.crm_sync.preview",
+      "method": "GET",
+      "path": "/workbench/runs/{runId}/crm-sync/preview",
+      "permission": "read",
+      "cli": "workbench runs crm-sync preview",
+      "cliSince": "3.4.0",
+      "mcp": "preview_run_crm_sync",
+      "docs": "docs/automation-api/25_CRM_Sync.md"
+    },
+    {
       "id": "workbench.runs.export",
       "method": "POST",
       "path": "/workbench/runs/{runId}/export",
@@ -1486,6 +1661,18 @@
       "webRoute": "POST /api/sell/campaign-assistant/setup, POST /api/sell/campaign-assistant/test, GET /api/sell/campaign-assistant/read",
       "plannedPath": "(none)",
       "reason": "Web only (campaign platforms design, decision 14): setting up the campaign assistant saves a third-party platform key and needs the Epsimo AI project owner signed in (backend2 accepts only their own user token for tool keys and assistant writes; lgp_ keys cannot get one). The read-only status is GET /api/automation/sell/campaigns/assistant."
+    },
+    {
+      "id": "sell.crm_assistant.setup",
+      "webRoute": "GET /api/sell/crm-assistant, POST /api/sell/crm-assistant/setup, POST /api/sell/crm-assistant/test, GET /api/sell/crm-assistant/assistants",
+      "plannedPath": "(none)",
+      "reason": "Web only (Sell CRM assistant setup design): setting up the CRM assistant saves a CRM token in Epsimo AI Agents and creates or updates the assistant, which needs the Epsimo AI project owner signed in (backend2 accepts only their own user token; lgp_ keys cannot get one). The saved target is readable with GET /api/automation/sell/crm-sync/context and GET /api/automation/company-workbench/crm/lead-settings."
+    },
+    {
+      "id": "company_workbench.crm.assistants",
+      "webRoute": "GET /api/company-workbench/crm/assistants",
+      "plannedPath": "/company-workbench/crm/assistants",
+      "reason": "Web only (design §3.2): it lists a project's assistants with the signed-in person's own Epsimo AI token. Pick the assistant in the app; the API saves and reads the chosen assistantId (PUT/GET /api/automation/company-workbench/crm/settings)."
     }
   ]
 }
