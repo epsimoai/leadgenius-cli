@@ -89,6 +89,13 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('the 3.4.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new340 = contract.operations.filter((op) => op.cliSince === '3.4.0');
+  assert.ok(new340.length >= 17, `expected the 3.4.0 CRM sync operations in the contract, got ${new340.length}`);
+  for (const op of new340) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+});
+
 test('the 3.3.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new330 = contract.operations.filter((op) => op.cliSince === '3.3.0');
@@ -115,6 +122,9 @@ const DEFAULT_DATA = {
   estimate: 1, count: 1, creditsPerCompany: 1, withinLimit: true, done: true,
   definition: { id: 'd1', updatedAt: '2026-12-16T00:00:00.000Z', steps: [] },
   kinds: [], remaining: 10,
+  // 3.4.0 CRM sync: estimates of the Sell, run, next-part and company syncs.
+  counts: { total: 1, matched: 1, eligible: 1, excluded: {} }, cost: { credits: 1, remaining: 10 }, target: { assistantId: 'a1' },
+  leads: 1, credits: 1, companies: 1, partCount: 2, partsStarted: 1, nextPart: 2,
 };
 
 before(async () => {
@@ -192,12 +202,18 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0 and 3.3.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0 and 3.4.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
     'GET /enrichment-services/catalog', 'POST /enrichment-services/catalog', 'POST /enrichment-services/provider',
-    'DELETE /enrichment-services/provider/1', 'GET /sell/campaigns/assistant', 'POST /companies/run-pipeline']) {
+    'DELETE /enrichment-services/provider/1', 'GET /sell/campaigns/assistant', 'POST /companies/run-pipeline',
+    // 3.4.0
+    'GET /sell/crm-sync/context', 'POST /sell/crm-sync/estimate', 'GET /sell/crm-sync/preview', 'POST /sell/crm-sync', 'GET /sell/crm-sync/runs',
+    'GET /sell/crm-sync/runs/1/status', 'POST /sell/crm-sync/runs/1/next', 'POST /sell/crm-sync/runs/1/retry',
+    'GET /workbench/runs/1/crm-sync/estimate', 'GET /workbench/runs/1/crm-sync/preview', 'POST /workbench/runs/1/crm-sync',
+    'GET /company-workbench/crm/settings', 'PUT /company-workbench/crm/settings', 'GET /company-workbench/crm/lead-settings',
+    'PUT /company-workbench/crm/lead-settings', 'GET /company-workbench/crm/sync/preview', 'POST /company-workbench/crm/sync']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }
