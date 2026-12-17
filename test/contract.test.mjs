@@ -89,6 +89,16 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('the 3.5.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new350 = contract.operations.filter((op) => op.cliSince === '3.5.0');
+  assert.ok(new350.length >= 3, `expected the 3.5.0 CRM sync estimate operations in the contract, got ${new350.length}`);
+  for (const op of new350) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+  for (const cli of ['sell crm-sync retry-estimate', 'workbench runs crm-sync estimate-leads', 'company-workbench crm estimate']) {
+    assert.ok(new350.some((op) => op.cli === cli && op.permission === 'read'), `contract entry for lgp ${cli} (read)`);
+  }
+});
+
 test('the 3.4.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new340 = contract.operations.filter((op) => op.cliSince === '3.4.0');
@@ -202,7 +212,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0 and 3.4.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0 and 3.5.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -213,7 +223,9 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'GET /sell/crm-sync/runs/1/status', 'POST /sell/crm-sync/runs/1/next', 'POST /sell/crm-sync/runs/1/retry',
     'GET /workbench/runs/1/crm-sync/estimate', 'GET /workbench/runs/1/crm-sync/preview', 'POST /workbench/runs/1/crm-sync',
     'GET /company-workbench/crm/settings', 'PUT /company-workbench/crm/settings', 'GET /company-workbench/crm/lead-settings',
-    'PUT /company-workbench/crm/lead-settings', 'GET /company-workbench/crm/sync/preview', 'POST /company-workbench/crm/sync']) {
+    'PUT /company-workbench/crm/lead-settings', 'GET /company-workbench/crm/sync/preview', 'POST /company-workbench/crm/sync',
+    // 3.5.0
+    'GET /sell/crm-sync/runs/1/retry/estimate', 'POST /workbench/runs/1/crm-sync/estimate', 'POST /company-workbench/crm/sync/estimate']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }
