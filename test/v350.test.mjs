@@ -363,3 +363,9 @@ test('`--help` of the 3.5.0 commands explains the billing, names Epsimo AI, and 
   const r = await run(['sell', 'crm-sync', '--help']);
   assert.match(r.stdout, /retry-estimate/);
 });
+
+test('package version is 3.5.0', async () => {
+  const r = await run(['--version']);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /^3\.5\.0\s*$/);
+});
