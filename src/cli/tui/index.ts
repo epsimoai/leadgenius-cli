@@ -5,6 +5,7 @@ import { fsdMenu, companiesMenu, webhooksMenu, tablesMenu } from './menus-data.j
 import { usersMenu, orgMenu, cognitoMenu, epsimoMenu } from './menus-users.js';
 import { adminMenu, generateMenu, campaignsMenu, clientsMenu, sharesMenu, maintenanceMenu, pipelineMenu, accountAnalysisMenu } from './menus-extra.js';
 import { workbenchMenu, companyWorkbenchMenu, promptsMenu, creditsMenu } from './menus-workbench.js';
+import { enrichmentServicesMenu, sellMenu } from './menus-v330.js';
 import { loadSession, saveSession, clearSession, sessionSummary, sessionPath } from '../session.js';
 import { isSecretKey } from '../secrets.js';
 import { DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../../core/api.js';
@@ -97,6 +98,8 @@ export async function startTui() {
       { name: 'Company Workbench - Account ABM scoring', value: 'company-workbench' },
       { name: 'Prompts - Scoring and email prompts', value: 'prompts' },
       { name: 'Credits - Company owner balance', value: 'credits' },
+      { name: 'Enrichment services - Catalog, connections, client runs', value: 'enrichment-services' },
+      { name: 'Sell - Campaign assistant status', value: 'sell' },
       { name: '📊 Campaigns — ABM campaigns', value: 'campaigns' },
       { name: '📁 Clients — Client management', value: 'clients' },
       { name: '🔗 Shares — Shared links', value: 'shares' },
@@ -122,6 +125,7 @@ export async function startTui() {
         generate: generateMenu, campaigns: campaignsMenu, clients: clientsMenu,
         shares: sharesMenu, pipeline: pipelineMenu, 'account-analysis': accountAnalysisMenu,
         workbench: workbenchMenu, 'company-workbench': companyWorkbenchMenu, prompts: promptsMenu, credits: creditsMenu,
+        'enrichment-services': enrichmentServicesMenu, sell: sellMenu,
         maintenance: maintenanceMenu, admin: adminMenu,
       };
       await menus[group]();

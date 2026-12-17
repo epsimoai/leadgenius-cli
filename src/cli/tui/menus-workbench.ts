@@ -1,5 +1,6 @@
 import { getTuiClient, menuSelect, menuInput, menuConfirm, printJson, pause, BACK, backChoice } from './engine.js';
 import { sleep } from '../cmd-helpers.js';
+import { promptTestAction } from './menus-v330.js';
 
 // TUI menus of the lgp 3.2.0 groups. Same routes as commands/workbench.ts,
 // company-workbench.ts, prompts.ts and credits.ts.
@@ -88,12 +89,16 @@ export async function promptsMenu() {
     const action = await menuSelect('Prompts', [
       { name: 'List prompts and versions', value: 'list' },
       { name: 'Get a version', value: 'get' },
+      { name: 'Test a version against the active prompt (uses credits)', value: 'test' },
+      { name: 'Test result', value: 'result' },
       backChoice(),
     ]);
     if (action === BACK) return;
     const c = getTuiClient();
     try {
       if (action === 'list') printJson(await c.get('/prompts'));
+      else if (action === 'test') await promptTestAction();
+      else if (action === 'result') printJson(await c.get(`/prompts/tests/${seg(await menuInput('Test ID:'))}`));
       else printJson(await c.get(`/prompts/${seg(await menuInput('Kind (score, cold_email, cold_email_1..3):'))}/versions/${seg(await menuInput('Version ID:'))}`));
     } catch (e: any) { console.error('Error:', e.message); }
     await pause();
