@@ -364,8 +364,8 @@ test('`--help` of the 3.5.0 commands explains the billing, names Epsimo AI, and 
   assert.match(r.stdout, /retry-estimate/);
 });
 
-test('package version is 3.5.0', async () => {
+test('package version is 3.5.0 or later (3.6.0 keeps the 3.5.0 commands)', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^3\.5\.0\s*$/);
+  assert.match(r.stdout, /^3\.([5-9]|\d{2,})\.\d+\s*$/);
 });
