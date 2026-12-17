@@ -5220,6 +5220,47 @@ Server: `src/lib/automation/crmSyncRoutes.server.ts`, which runs the web-app han
 
 ---
 
+## Sell Responses, Signal radar, opt-out list and Engagement workbench (lgp 3.6.0)
+
+Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handlers as the key's creator (role and client access of the person). Docs: `docs/automation-api/26_Sell_Responses.md` and `27_Sell_Engagement.md` in the LeadGenius repo. All free; nothing is sent from LeadGenius. Viewers read only (403 `VIEWER_READ_ONLY`). Rows of another company or of a client the creator cannot access answer 404. Reads go by id or through an index.
+
+| Method | Path (under `/api/automation`) | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/responses/context` | read | `sell responses context` |
+| GET | `/sell/responses?clientId=&status=&intent=&source=&campaign=&from=&to=&assignee=&optedOut=1&cursor=` | read | `sell responses list` |
+| GET | `/sell/responses/{id}` | read | `sell responses get` |
+| PATCH | `/sell/responses/{id}` | read & write | `sell responses update` |
+| GET | `/sell/signals/radar?clientId=` | read | `sell radar list` |
+| GET | `/sell/signals/accounts/{id}` | read | `sell radar account` |
+| GET | `/sell/signals/sources` | read (owner or admin creator) | `sell signals sources` |
+| GET | `/sell/suppressions?email=` or `?limit=&cursor=` | read | `sell suppressions list` |
+| POST | `/sell/suppressions` | read & write | `sell suppressions add` |
+| GET | `/sell/engagement?clientId=&stage=&status=&...&page=` | read | `sell engagement list` |
+| GET | `/sell/engagement/changes?clientId=&cursor=` | read | `sell engagement changes` |
+| GET | `/sell/engagement/leads/{id}?timelineLimit=` | read | `sell engagement get` |
+| GET | `/sell/engagement/leads/{id}/activities?limit=&cursor=` | read | `sell engagement timeline` |
+| PATCH | `/sell/engagement/leads/{id}` | read & write | `sell engagement set` |
+| POST | `/sell/engagement/leads/{id}/activities` | read & write | `sell engagement log` |
+| PUT | `/sell/engagement/leads/{id}/notes` | read & write | `sell engagement notes` |
+| POST | `/sell/engagement/bulk` | read & write | `sell engagement bulk` |
+
+- **Responses list answer:** `conversations[]` (id, status, intent, source, lead name and company, subject, preview, assignee, last inbound time, campaign), `nextCursor`, `counts` per status on the first page (`{ value, capped }`), `filters`. `clientId=__none__`: conversations without a client (company-wide access only).
+- **Conversation answer:** `conversation` (with `note`), `lead` (or null), `reply`, `messages` (10 at most, text up to 4,000 characters), `timeline` (50), `platformUrl`, `optOut { optedOut, reason, canUndo }`, `readOnly`, `ai { classify, draft }` (`coming_next`). Texts are outside-authored.
+- **Conversation PATCH body:** `{ status?, snoozeUntil?, assigneeSub? | null, note? | null, unread? }`. Errors: 400 `SNOOZE_IN_PAST`, `SNOOZE_TOO_FAR`, `SNOOZE_DATE_REQUIRED`, `NOTE_TOO_LONG`; 404 `CONVERSATION_NOT_FOUND`.
+- **Radar answer:** `accounts[]` (id, name, domain, heat, level `hot`/`warm`/`cold`, contacts, engaged contacts, last signal, top signals, 14-day trend, breakdown, campaign), the KPIs and `rules`. **Account answer:** contacts (25 at most), timeline with points (60), breakdown, trend; 404 `ACCOUNT_NOT_FOUND`.
+- **Sources answer:** `endpoints[]` (platform, client, v1/v2, health, last event, request counts, masked path); never a secret. 403 `SOURCES_ADMIN_ONLY` for a member creator.
+- **Opt-out list:** a row id is the SHA-256 of `company_id#email`; the email is never stored. `?email=` answers `{ suppressed, suppression }`; the list answers `suppressions[] { id, clientId, leadId, reason, source, createdAt }` and `cursor`. `POST { email, clientId? }` answers 201 `{ created: true, suppression }` or 200 `{ created: false }` (reason `api`).
+- **Engagement list answer:** `rows[]` (id, name, title, company, email, phone, channels, stage, status, last touch, last signal, `awaitingReply`, `nextAction`, score, qualification, crm), `page`, `pageCount`, `matched`, `total`, `stageCounts`, `statusCounts`, `facets`, `truncated` (20,000 newest leads), `changesCursor`.
+- **Lead answer:** `lead` (every field; `updatedAt` and `notes` for the notes PUT), `engagement` (stage, status, channels, next action), `links`, `permissions { canEdit, canUndoOptOut, isLeadOwner }`, `timeline`, `timelineCursor`.
+- **Lead PATCH body:** `{ stage } | { status }`, and/or `{ nextActionDate | null }`, `requestId?`. Leaving `opted_out`: owner or admin only (403 `OPT_OUT_UNDO_ADMIN_ONLY`).
+- **Activity POST body:** `{ type: connection_sent | dm_sent | email_sent | call | whatsapp_sent | linkedin_accepted | note_added, step? (email, 1-10), outcome? (call), meetingBooked?, via? (manual, mailto, gmail, outlook), subject?, bodyText?, note?, followupAt?, appendToNotes?, requestId? }`. 201, or 200 `duplicate: true`. 409 `CONTACT_SUPPRESSED` for outbound types on an opted-out lead.
+- **Notes PUT body:** `{ notes, expectedUpdatedAt, baseNotes? }`. 409 `NOTES_CONFLICT` with `currentNotes` and `updatedAt` in `details`; 413 `NOTES_TOO_LONG`.
+- **Bulk body:** `{ clientId, leadIds (<= 200), action: stage | status | note | nextAction, stage?, status?, note?, nextActionDate?, requestId, confirmCount? }`. Opting out more than one lead needs `confirmCount` = the number of leads (409 `OPT_OUT_CONFIRMATION_REQUIRED`). **Answer:** 200 with `counts { done, unchanged, already, refused, failed }`, `results[]`, `complete` (false when some failed; retry with the same `requestId`). 413 `BULK_TOO_LARGE`.
+- Web only: source endpoints and secrets, the opt-out and activity Undo, radar rules, opening a mailbox, LinkedIn or WhatsApp, Chat with lead.
+- `GET /webhook-events?webhookId=` (3.6.0 server): one inbound webhook, read through the webhook index; `clientId` is its older name. `lgp webhooks list --webhook-id <id>`.
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.
