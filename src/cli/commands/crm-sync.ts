@@ -17,6 +17,10 @@ import { runPaidStart } from '../paid-start.js';
 // Every start needs the confirmation of the estimate the server computed
 // (409 LEADS_/CREDITS_/COMPANIES_CONFIRMATION_REQUIRED otherwise), so each paid
 // command reads the estimate first and sends its numbers back (paid-start.ts).
+// lgp 3.5.0: the retry, the run sync with --leads and the company sync read that
+// estimate from their read-only estimate routes (the routes of retry-estimate,
+// estimate-leads and company-workbench crm estimate) instead of a start confirmed
+// with 0. Those also give the credits, the first-lead limit and the blockers.
 
 export const CRM_BILLING_HELP = `
 Billing: each synced lead or company runs one Epsimo AI assistant thread, billed to
@@ -135,15 +139,6 @@ async function balanceLine(c: ApiClient): Promise<string | null> {
   const res = await c.get('/credits');
   if (!res.success || !num(res.data?.remaining)) return null;
   return `Company owner's credits left: ${res.data.remaining}${res.data?.unavailable ? ' (last known value; Epsimo AI did not answer)' : ''}.`;
-}
-
-/** A refused probe start (confirmation 0) read as the server's count, or the response itself. */
-function probeAsEstimate(res: ApiResponse, codes: string[], field: string): ApiResponse {
-  const d = obj(res.details);
-  if (!res.success && codes.includes(res.code ?? '') && num(d[field])) {
-    return { success: true, data: { ...d, estimatedBy: `409 ${res.code} (nothing was started)` }, requestId: res.requestId };
-  }
-  return res;
 }
 
 function assistantOf(target: any): string {
@@ -694,8 +689,10 @@ ${CRM_BILLING_HELP}`)
     true,
   )
     .addHelpText('after', `
-The estimate is the server's answer to a retry confirmed with 0 leads and 0 credits
-(409 with the real numbers): nothing is started by it. It needs a read & write key.
+The estimate comes from GET .../retry/estimate (the same numbers as the retry's own
+confirmation, free; see lgp sell crm-sync retry-estimate). It lists what would still
+block the retry, and lgp stops before asking when something does. The retry itself
+needs a read & write key.
 ${CRM_BILLING_HELP}`)
     .action(async (runId, options) => {
       const requestId = requestIdFlag(options.requestId);
@@ -706,21 +703,19 @@ ${CRM_BILLING_HELP}`)
       const res = await runPaidStart<SellEstimate>({
         yes: options.yes,
         estimateOnly: options.estimateOnly,
-        estimate: async () => probeAsEstimate(await c.post(path, { confirmLeads: 0, confirmCredits: 0, requestId, ...extra }), CONFIRM_CODES, 'leads'),
-        read: (r) => {
-          const d = obj(r.data);
-          return num(d.leads) && num(d.credits)
-            ? { leads: d.leads, credits: d.credits, remaining: num(d.remaining) ? d.remaining : undefined, inFlight: num(d.inFlight) ? d.inFlight : 0 }
-            : null;
-        },
+        estimate: () => c.get(`${path}/estimate${query({ excludeInFlight: options.excludeInFlight ? 'true' : undefined })}`),
+        read: (r) => readRetryEstimate(r.data),
         readChanged: readSellChanged,
         changedCode: CONFIRM_CODES,
         credits: (e) => e.credits ?? 0,
         amount: (e) => `${e.leads} leads for about ${e.credits} credits`,
-        describe: (e) => [
-          `Retry of sync ${runId}: ${e.leads} failed or needs-check leads, about ${e.credits} credits (one Epsimo AI assistant thread per lead).`,
-          ...(num(e.remaining) ? [`Company owner's credits left: ${e.remaining}.`] : []),
-        ],
+        describe: (e) => ('blockers' in e
+          ? describeRetry(runId, e as RetryEstimate, false)
+          : [
+            `Retry of sync ${runId}: ${e.leads} failed or needs-check leads, about ${e.credits} credits (one Epsimo AI assistant thread per lead).`,
+            ...(num(e.remaining) ? [`Company owner's credits left: ${e.remaining}.`] : []),
+          ]),
+        refuse: (e) => ('blockers' in e ? refuseBlockers((e as RetryEstimate).blockers, retryContext(e as RetryEstimate)) : null),
         question: (e) => `sync ${e.leads} leads of sync ${runId} again for about ${e.credits} credits`,
         start: (e) => c.post(path, { confirmLeads: e.leads, confirmCredits: e.credits, requestId, ...extra }),
         printSuccess: false,
@@ -877,15 +872,14 @@ ${CRM_BILLING_HELP}`)
     false,
   )
     .addHelpText('after', `
-With --leads the count comes from the server's answer to a start confirmed with 0
-leads (409 with the real count): nothing is started by it.
+With --leads the count, the credits and what would still block the sync come from
+the free estimate for those ids (lgp workbench runs crm-sync estimate-leads).
 ${CRM_BILLING_HELP}`)
     .action(async (runId, options) => {
       const q = runFilterQuery(options);
       if (q === null) return;
-      const leadIds = idList(options.leads);
-      if (options.leads !== undefined && leadIds.length === 0) { fail('--leads needs at least one lead id.'); return; }
-      if (leadIds.length > MAX_IDS) { fail(`--leads has ${leadIds.length} ids; a sync takes at most ${MAX_IDS}.`); return; }
+      const leadIds = runLeadIds(options.leads);
+      if (!leadIds) return;
       const c = getClient();
       const path = `/workbench/runs/${seg(runId)}/crm-sync`;
       let balance: string | null = null;
@@ -894,34 +888,45 @@ ${CRM_BILLING_HELP}`)
         yes: options.yes,
         estimateOnly: options.estimateOnly,
         estimate: async () => {
+          if (leadIds.length) {
+            // The GET estimate counts every lead that passes the filters: the POST one counts these ids.
+            const est = await runSelectionEstimate(c, runId, leadIds, q, true);
+            return est.success ? { ...est, data: { ...obj(est.data), leadIds: leadIds.length } } : est;
+          }
           const est = await c.get(`${path}/estimate${q}`);
           if (!est.success) return est;
           balance = await balanceLine(c);
-          if (!leadIds.length) return est;
-          // The estimate counts every lead that passes the filters: ask the server for the count of these ids.
-          const filters = obj(est.data).filters;
-          const probe = probeAsEstimate(await c.post(path, { leadIds, ...(filters ? { filters } : {}), confirmLeads: 0 }), ['LEADS_CONFIRMATION_REQUIRED'], 'leads');
-          return probe.success ? { ...est, data: { ...obj(est.data), leads: probe.data.leads, leadIds: leadIds.length } } : probe;
+          return est;
         },
         read: (r) => (num(r.data?.leads) ? (r.data as RunEstimate) : null),
         readChanged: (r) => (num(r.details?.leads) ? { leads: r.details.leads } : null),
         changedCode: 'LEADS_CONFIRMATION_REQUIRED',
         credits: (e) => e.leads,
         amount: (e) => `${e.leads} leads`,
-        describe: (e) => [
-          `Run ${runId}: ${e.leads} leads to sync${num(e.total) ? ` (of the ${e.total} run leads you can see)` : ''}${e.leadIds ? `, from the ${e.leadIds} ids of --leads` : ''}.`,
-          ...(e.filters ? [`Filters: ${obj(e.filters).requireValidEmail ? 'valid email required' : 'any email'}, minimum score ${obj(e.filters).minLeadScore ?? 'none'}.`] : []),
-          ...(e.target ? [`CRM assistant: ${assistantOf(e.target)}.`] : []),
-          'Cost: one Epsimo AI assistant thread per lead, billed to the company owner as each runs (0.5 credit per lead with Epsimo LLM AI in the December 2026 test).',
-          ...(balance ? [balance] : []),
-        ],
+        describe: (e) => {
+          const cost = e.cost ? readCost(obj(e.cost), 'pricePerLead') : null;
+          return [
+            `Run ${runId}: ${e.leads} leads to sync${num(e.total) ? ` (of the ${e.total} run leads you can see)` : ''}${e.leadIds ? `, from the ${e.leadIds} ids of --leads` : ''}.`,
+            ...filtersLine(e.filters),
+            ...(e.target ? [`CRM assistant: ${assistantOf(e.target)}.`] : []),
+            ...(cost
+              ? costLines(cost, 'lead')
+              : ['Cost: one Epsimo AI assistant thread per lead, billed to the company owner as each runs (0.5 credit per lead with Epsimo LLM AI in the December 2026 test).']),
+            ...(balance ? [balance] : []),
+            ...firstLeadLine(e.firstLeadOnly),
+            ...blockerList(e.blockers).map((b) => `Blocked (${b}): ${blockerText(b, { cost: cost ?? undefined, runId })}`),
+          ];
+        },
         refuse: (e) => {
           if (e.target === null) return 'No CRM assistant is set up for leads. Set it up in the app: Sell > Sync with CRM, "CRM assistant".';
           if (e.crmStepRunning) return 'The run\'s own CRM step is syncing. Wait until it ends (lgp workbench runs get <runId> --watch).';
           if (e.leads === 0) return 'No lead of this run passes the filters. Change --require-email or --min-score.';
           const max = num(e.maxLeadsPerSync) ? e.maxLeadsPerSync : MAX_IDS;
           if (e.leads > max) return `${e.leads} leads is more than the ${max} of one sync. Pick them with --leads, or raise --min-score.`;
-          return null;
+          const f = obj(e.firstLeadOnly);
+          return refuseBlockers(blockerList(e.blockers), {
+            cost: e.cost ? readCost(obj(e.cost), 'pricePerLead') : undefined, runId, maxLeads: num(f.maxLeads) ? f.maxLeads : undefined,
+          });
         },
         question: (e) => `sync ${e.leads} leads of run ${runId} to ${assistantOf(e.target)}`,
         start: (e) => c.post(path, {
@@ -1085,43 +1090,33 @@ ${CRM_BILLING_HELP}`)
     false,
   )
     .addHelpText('after', `
-The count comes from the server's answer to a sync confirmed with 0 companies (409
-COMPANIES_CONFIRMATION_REQUIRED with the real count): nothing is started by it.
+The count, the credits and what would still block the sync come from the free
+estimate (lgp company-workbench crm estimate); lgp stops before asking when
+something blocks it.
 ${CRM_BILLING_HELP}`)
     .action(async (options) => {
-      const companyIds = idList(options.companies);
-      if (options.companies !== undefined && companyIds.length === 0) { fail('--companies needs at least one id.'); return; }
-      if (companyIds.length > MAX_COMPANIES) { fail(`--companies has ${companyIds.length} ids; a sync takes at most ${MAX_COMPANIES}.`); return; }
+      const companyIds = companyIdsFlag(options.companies);
+      if (!companyIds) return;
       const c = getClient();
       const scope = companyIds.length ? { companyIds } : {};
-      let saved: Record<string, any> = {};
-      let balance: string | null = null;
       type CompanyEstimate = Record<string, any> & { companies: number };
       const res = await runPaidStart<CompanyEstimate>({
         yes: options.yes,
         estimateOnly: options.estimateOnly,
-        estimate: async () => {
-          const s = await c.get('/company-workbench/crm/settings');
-          if (s.success) saved = obj(s.data);
-          balance = await balanceLine(c);
-          return probeAsEstimate(await c.post('/company-workbench/crm/sync', { ...scope, confirmCompanies: 0 }), ['COMPANIES_CONFIRMATION_REQUIRED'], 'companies');
-        },
+        estimate: () => companyEstimate(c, companyIds),
         read: (r) => (num(r.data?.companies) ? (r.data as CompanyEstimate) : null),
         readChanged: (r) => (num(r.details?.companies) ? { companies: r.details.companies } : null),
         changedCode: 'COMPANIES_CONFIRMATION_REQUIRED',
         credits: (e) => e.companies,
         amount: (e) => `${e.companies} companies`,
-        describe: (e) => {
-          const st = obj(saved.settings);
-          return [
-            `Company sync: ${e.companies} companies${companyIds.length ? ` of the ${companyIds.length} ids of --companies` : Array.isArray(st.tiers) ? ` of tiers ${st.tiers.join(', ')}` : ''}.`,
-            ...(st.assistantId ? [`CRM assistant: ${assistantOf(st)}.`] : []),
-            'Cost: one Epsimo AI assistant thread per company, billed to the company owner as each runs.',
-            ...(balance ? [balance] : []),
-          ];
+        describe: (e) => ('cost' in e
+          ? describeCompanyEstimate(e, null)
+          : [`Company sync: ${e.companies} companies.`, 'Cost: one Epsimo AI assistant thread per company, billed to the company owner as each runs.']),
+        refuse: (e) => {
+          if (e.companies === 0) return 'There is no company to sync. Score them first: lgp company-workbench run';
+          return refuseBlockers(blockerList(e.blockers), companyContext(e));
         },
-        refuse: (e) => (e.companies === 0 ? 'There is no company to sync. Score them first: lgp company-workbench run' : null),
-        question: (e) => `sync ${e.companies} companies to ${assistantOf(obj(saved.settings))}`,
+        question: (e) => `sync ${e.companies} companies to ${assistantOf(e.target)}`,
         start: (e) => c.post('/company-workbench/crm/sync', { ...scope, confirmCompanies: e.companies }),
       });
       if (res?.success && !jsonOutput()) {
