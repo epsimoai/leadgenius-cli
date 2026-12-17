@@ -3397,3 +3397,115 @@ lgp sell campaigns assistant
 ```
 
 The answer has `target` (`platform`: `woodpecker`, `smartlead` or `lemlist`, the Epsimo AI project and assistant, or `null` when none is set up), `memberState` (`ready`, `not_ready`, `unknown`), `summary` (`tokenHint`: the last 4 characters of the saved key, `lastTestAt`, `lastTestOk`, `mailboxCount`, who checked it), `lists` and `maxLeads` (`1` for an MCP assistant). Setting the assistant up is web only. Errors: 502 `SETTINGS_READ_FAILED`, 503 `TENANT_LOOKUP_FAILED`.
+
+---
+
+## CRM sync (lgp 3.4.0)
+
+Send leads and companies to the company's CRM through its CRM assistant in Epsimo AI Agents. Server docs: `docs/automation-api/25_CRM_Sync.md` in the LeadGenius repo. Each synced lead or company runs one Epsimo AI assistant thread, billed to the company owner at the assistant's thread price (0.5 credit per lead with the Epsimo LLM AI model in the December 2026 test). Nothing is charged when a sync starts; each thread is charged after it runs. Estimates, previews, history, status and settings reads are free. Setting the CRM assistant up (CRM token, assistant, connection test) is web only (Sell > Sync with CRM, "CRM assistant").
+
+| Command | Route | Key | Creator |
+|---------|-------|-----|---------|
+| `sell crm-sync context` | `GET /sell/crm-sync/context` | read | any member |
+| `sell crm-sync estimate` | `POST /sell/crm-sync/estimate` | read | any member |
+| `sell crm-sync preview` | `GET /sell/crm-sync/preview` | read | any member |
+| `sell crm-sync start` | `POST /sell/crm-sync` | read & write, paid | any member (their client access) |
+| `sell crm-sync history` | `GET /sell/crm-sync/runs` | read | any member |
+| `sell crm-sync status <runId>` | `GET /sell/crm-sync/runs/{runId}/status` | read | any member |
+| `sell crm-sync next <runId>` | `POST /sell/crm-sync/runs/{runId}/next` | read & write, paid | any member |
+| `sell crm-sync retry <runId>` | `POST /sell/crm-sync/runs/{runId}/retry` | read & write, paid | any member |
+| `workbench runs crm-sync estimate <runId>` | `GET /workbench/runs/{runId}/crm-sync/estimate` | read | any member |
+| `workbench runs crm-sync preview <runId>` | `GET /workbench/runs/{runId}/crm-sync/preview` | read | any member |
+| `workbench runs crm-sync start <runId>` | `POST /workbench/runs/{runId}/crm-sync` | read & write, paid | any member |
+| `company-workbench crm settings get` / `set` | `GET` / `PUT /company-workbench/crm/settings` | read / admin (full access) | set: owner or admin |
+| `company-workbench crm lead-settings get` / `set` | `GET` / `PUT /company-workbench/crm/lead-settings` | read / admin (full access) | set: owner or admin |
+| `company-workbench crm preview` | `GET /company-workbench/crm/sync/preview` | read | any member |
+| `company-workbench crm sync` | `POST /company-workbench/crm/sync` | read & write, paid | owner or admin |
+
+### Selection flags (`sell crm-sync estimate` and `start`)
+
+| Flag | Sent as | Description |
+|------|---------|-------------|
+| `-c, --client <id>` | `selection.clientId` | Required. One client per sync |
+| `--leads <ids>` | `selection.base: "ids"`, `selection.leadIds` | Only these leads (at most 1,000). Default: `base: "all"` |
+| `--exclude <ids>` | `selection.excludeIds` | Leads to leave out of `all` |
+| `--min-score <n>` | `rules.minScore` | 0 to 100 |
+| `--qualification <list>`, `--status <list>` | `rules.qualification`, `rules.status` | At most 20 values each |
+| `--no-require-email` | no `rules.requireUsableEmail` | Default: leads without a usable email are left out, like the app |
+| `--require-cold-emails` | `rules.requireColdEmails` | Only leads with cold emails 1 to 3 |
+| `--crm <state>` | `rules.crm` | `never`, `synced`, `failed`, `changed` (`any`: no rule) |
+| `--created-from`, `--created-to` | `rules.createdFrom`, `rules.createdTo` | Dates, `YYYY-MM-DD` |
+
+### `sell crm-sync estimate`
+
+```bash
+lgp sell crm-sync estimate -c <client> [selection flags] [--page <n>] [--page-size <n>] [--search <text>] [--no-cost]
+```
+
+Free; starts nothing. The answer has `counts { total, matched, eligible, excluded { noUsableEmail, inFlight, notFound, unticked } }`, `parts`, `firstLeadId`, one page of `rows` (no email addresses), and, unless `--no-cost`, `cost { credits, pricePerLead, remaining, insufficient, checkUnavailable }` and `target`. `lgp` prints a summary on stderr. Errors: 404 `CLIENT_NOT_FOUND`, 503 `LEADS_INDEX_UNAVAILABLE`.
+
+### `sell crm-sync start`
+
+```bash
+lgp sell crm-sync start -c <client> [selection flags] [--exclude-in-flight] [--request-id <id>] [--estimate-only] [--wait] [--interval <s>] [--yes]
+```
+
+1. Reads the estimate (with `cost: true`) and prints the leads, the credits, the owner's balance and the CRM assistant.
+2. Stops before asking when no CRM assistant is set up, when no lead matches, when leads are already being synced without `--exclude-in-flight`, or when the owner's credits do not cover the estimate.
+3. Asks (refuses without a terminal unless `--yes`), then sends `{ selection, confirmLeads, confirmCredits, requestId, excludeInFlight? }`.
+4. On 409 `LEADS_CONFIRMATION_REQUIRED` or `CREDITS_CONFIRMATION_REQUIRED` (new numbers in `details`: `leads`, `credits`, `remaining`, `inFlight`) it asks again on a terminal; with `--yes` it resends once, with the same `requestId`, only when the cost is not higher.
+
+`requestId` is a new UUID unless `--request-id` (8 to 64 letters, digits or hyphens). `lgp` prints it before the start: a repeat with the same id answers the same sync (`duplicate: true`) instead of a second one. The answer has `runId` (also `jobId`), `leads`, `parts`, `enqueued`, `failed`, `excluded`, `credits`, `billingNotice`, `warnings`. `--wait` follows the sync like `status --wait`; with `--format json` it prints `{ start, status }` once at the end.
+
+Errors: 409 `CRM_TARGET_REQUIRED`, `LEADS_IN_FLIGHT`, `CUSTOM_CRM_FIRST_LEAD_ONLY` (an MCP-server CRM assistant: sync 1 lead first; `lgp` prints the command with the first lead of the selection), `REQUEST_IN_PROGRESS`; 402 `INSUFFICIENT_CREDITS`; 413 `SYNC_TOO_LARGE` (more than 20,000 leads); 422 `NO_ITEMS`; 503 `LEADS_INDEX_UNAVAILABLE`, `SELL_QUEUE_UNAVAILABLE`.
+
+### `sell crm-sync status`
+
+```bash
+lgp sell crm-sync status <runId> [--cursor <c>] [--wait] [--interval <s>]
+```
+
+Per-lead `rows` (`leadId`, `part`, `state`: `pending`, `queued`, `syncing`, `created`, `updated`, `unchanged`, `check`, `failed`, `skipped`; `recordId`, `reason`, `note`), `run`, `counts` (first call only), `partsStarted`, `partCount`, `nextPart`, `done` and a `cursor`. `--wait` polls with the cursor until `done`, or until `nextPart` is set (then it prints the `next` command). It answers every row seen and their counts. 404 `RUN_NOT_FOUND` for a sync of another company or outside the creator's access.
+
+### `sell crm-sync next` and `retry`
+
+```bash
+lgp sell crm-sync next <runId> [--estimate-only] [--wait] [--yes]
+lgp sell crm-sync retry <runId> [--exclude-in-flight] [--request-id <id>] [--estimate-only] [--wait] [--yes]
+```
+
+`next` reads the status, shows the next part (its leads and the credits at the price confirmed at the start), stops when the current part is still running or every part has started, and asks before `POST .../next` (no body). Errors: 409 `PART_IN_PROGRESS`, `NO_MORE_PARTS`, `PART_ALREADY_STARTED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`.
+
+`retry` syncs the failed and needs-check leads of a finished sync again. It has no estimate route: `lgp` sends a retry confirmed with 0 leads and 0 credits, which the server refuses with the real numbers (409 `LEADS_CONFIRMATION_REQUIRED`), and starts nothing. So `--estimate-only` needs a read & write key. Then it asks and confirms those numbers with the same `requestId`. Errors: 409 `PART_IN_PROGRESS`, `LEADS_IN_FLIGHT`, 422 `NO_ITEMS`, and those of `start`.
+
+### `workbench runs crm-sync estimate`, `preview` and `start`
+
+```bash
+lgp workbench runs crm-sync estimate <runId> [--require-email true|false] [--min-score <n>|none]
+lgp workbench runs crm-sync preview <runId> --lead <leadId>
+lgp workbench runs crm-sync start <runId> [--leads <ids>] [--require-email true|false] [--min-score <n>|none] [--estimate-only] [--yes]
+```
+
+Absent filters use the saved lead CRM filters. The estimate answers `leads`, `total`, `filters`, `firstLeadId`, `target`, `maxLeadsPerSync` (1,000) and `crmStepRunning`. `start` reads it (and the balance), stops when no target is set up, when the run's own CRM step is syncing, when no lead passes or when more than 1,000 do, asks, then sends `{ leadIds?, filters, confirmLeads }` with the filters of the estimate. With `--leads`, the count comes from a start confirmed with 0 leads (409 with `details.leads`, nothing started). On 409 `LEADS_CONFIRMATION_REQUIRED` it asks again; with `--yes` it resends once when the count is not higher. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `leads`, `leadIds`, `enqueued`, `failed`, `excluded`. Errors: 404 `NOT_FOUND_OR_ACCESS_DENIED`, 409 `CRM_TARGET_REQUIRED`, `CRM_STEP_RUNNING`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 402 `INSUFFICIENT_CREDITS`; 413 `SYNC_TOO_LARGE`; 422 `NO_ITEMS`.
+
+### `company-workbench crm settings` and `lead-settings`
+
+```bash
+lgp company-workbench crm settings get
+lgp company-workbench crm settings set --file crm.json [--yes]
+lgp company-workbench crm lead-settings get
+lgp company-workbench crm lead-settings set --file lead-crm.json [--yes]
+```
+
+`settings` is the company target: `projectId`, `assistantId`, `assistantName`, `tiers`, `instruction`, with `issue` (`PROJECT_REQUIRED`, `ASSISTANT_REQUIRED` or `null`), `connectedProjectIds`, `canManage`, `role`, `maxCompaniesPerSync`. `lead-settings` is the target of Workbench runs and Sell: `settings` (own `projectId`/`assistantId`, or `null` to inherit the company target; `filters { requireValidEmail, minLeadScore }`, `instruction`, `updateChangedFields`, `recordUrlTemplate`), the resolved `target` (`inherited: true` when it comes from the company settings), `companyTarget`, `defaultInstruction`, `maxLeadsPerSync`.
+
+`set` sends the file (the settings, or `{ "settings": { ... } }`; send the whole object read with `get`) after a confirmation. It needs a full-access key and an owner or admin creator (403 `ADMIN_ROLE_REQUIRED`). The project must be connected to the company (403 `PROJECT_NOT_CONNECTED`). `lead-settings set` keeps the CRM assistant setup and the custom (MCP) CRM target saved by the app, so it cannot lift the first-lead limit; `lgp` notes when the file has them.
+
+### `company-workbench crm preview` and `sync`
+
+```bash
+lgp company-workbench crm preview --company <id>
+lgp company-workbench crm sync [--companies <id1>,<id2>] [--estimate-only] [--yes]
+```
+
+`sync` sends the scored companies (the given ones, at most 500, else those of the saved tiers). It reads the settings and the balance, then the count from a sync confirmed with 0 companies (409 `COMPANIES_CONFIRMATION_REQUIRED` with `details.companies`, nothing started), asks, and sends `{ companyIds?, confirmCompanies }`. Owner or admin creator; read & write key. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `companies`, `enqueued`, `failed`. Errors: 409 `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`, `COMPANIES_CONFIRMATION_REQUIRED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 400 `NO_ITEMS`; 404 `COMPANY_NOT_FOUND`; 402 `INSUFFICIENT_CREDITS`; 403 `ADMIN_ROLE_REQUIRED`, `SDR_NOT_ENABLED_FOR_COMPANY`; 413 `SYNC_TOO_LARGE`.
