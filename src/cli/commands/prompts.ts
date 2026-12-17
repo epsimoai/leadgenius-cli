@@ -101,6 +101,7 @@ export function registerPromptsCommands(program: Command) {
     .option('--leads <n>', `Sample size: at most ${TEST_MAX_LEADS.score} for score, ${TEST_MAX_LEADS.cold_email} for the cold email kinds (default: the maximum)`)
     .option('--estimate-only', 'Print the estimate and stop (free)', false)
     .option('--wait', 'After the start, poll the result until the test is finished', false)
+    .option('--interval <seconds>', 'Seconds between polls with --wait', String(TEST_POLL_SECONDS))
     .option('-y, --yes', 'Start without asking (the server still checks the estimate)', false)
     .addHelpText('after', `
 Cost: one AI call per sample lead, variant and changed email slot, at the
@@ -111,6 +112,8 @@ tests. Read the result with lgp prompts test-result <testId>.${KINDS_HELP}`)
       const max = kind === 'score' ? TEST_MAX_LEADS.score : TEST_MAX_LEADS.cold_email;
       const leadCount = intFlag(options.leads, '--leads', 1, max);
       if (leadCount === null) return;
+      const interval = pollInterval(options.interval);
+      if (interval === null) return;
       const body: Record<string, any> = { versionId, clientId: options.client };
       if (leadCount !== undefined) body.leadCount = leadCount;
       const c = getClient();
@@ -140,34 +143,44 @@ tests. Read the result with lgp prompts test-result <testId>.${KINDS_HELP}`)
       });
       const testId = res?.success ? res.data?.testId : undefined;
       if (!testId) return;
-      if (options.wait) { await waitForTest(testId); return; }
+      if (options.wait) { await waitForTest(testId, interval); return; }
       if (!jsonOutput()) console.error(`Test queued. Read the result with: lgp prompts test-result ${testId} --wait`);
     });
 
   prompts
     .command('test-result <testId>')
     .description('State and result of a side-by-side test: A and B outputs per sample lead, the report and the credits charged (only the creator who started it)')
-    .option('--wait', `Poll every ${TEST_POLL_SECONDS} seconds until the test is finished`, false)
+    .option('--wait', 'Poll until the test is finished', false)
+    .option('--interval <seconds>', 'Seconds between polls with --wait', String(TEST_POLL_SECONDS))
     .option('--timeout <seconds>', 'Stop waiting after this many seconds (default 600)', '600')
     .action(async (testId, options) => {
       if (!options.wait) { formatOutput(await getClient().get(`/prompts/tests/${seg(testId)}`)); return; }
       const timeout = intFlag(options.timeout, '--timeout', 1, 86400);
       if (timeout === null || timeout === undefined) return;
-      await waitForTest(testId, timeout);
+      const interval = pollInterval(options.interval);
+      if (interval === null) return;
+      await waitForTest(testId, interval, timeout);
     });
 }
 
 const TEST_MAX_LEADS = { score: 10, cold_email: 5 };
 const TEST_POLL_SECONDS = 5;
 
+/** --interval in seconds, or null (after an error) when it is not a positive number. */
+function pollInterval(value: string): number | null {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) { fail('--interval must be a positive number of seconds.'); return null; }
+  return n;
+}
+
 /** Poll GET /prompts/tests/{id} until `finished`, then print it. */
-async function waitForTest(testId: string, timeoutSeconds = 600) {
+async function waitForTest(testId: string, intervalSeconds: number, timeoutSeconds = 600) {
   const c = getClient();
   const deadline = Date.now() + timeoutSeconds * 1000;
   let res = await c.get(`/prompts/tests/${seg(testId)}`);
   while (res.success && res.data?.finished !== true && Date.now() < deadline) {
     console.error(`Test ${testId}: ${res.data?.status ?? 'running'}...`);
-    await sleep(TEST_POLL_SECONDS * 1000);
+    await sleep(intervalSeconds * 1000);
     res = await c.get(`/prompts/tests/${seg(testId)}`);
   }
   formatOutput(res);
