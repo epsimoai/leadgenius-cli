@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.3.0
+
+Commands for the phase 2 automation routes of LeadGenius and the Sell campaign assistant status. Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from the LeadGenius repo, 147 operations) with `cliSince: "3.3.0"`, and was checked against its route handler.
+
+### Added
+
+- `lgp source-leads copy <ids...> --target b2b|enrich [-c <client>]` (`POST /source-leads/copy`): copies 1 to 200 source leads into B2B leads, or B2B and enriched leads, with the app's duplicate rules. Free. Prints the created, merged, skipped and failed counts.
+- `lgp enrichment-services`:
+  - `catalog list` (`GET /enrichment-services/catalog`): Epsimo AI catalog entries with their credits, and the company's enrichment runtime.
+  - `catalog install <entryId> [--name] [--question] [--query-template] [--idempotency-key]` (`POST /enrichment-services/catalog`, full access key). `--idempotency-key` is sent as the `Idempotency-Key` header.
+  - `credentials` (`GET /enrichment-credentials`): the connections saved in the app, metadata only (id, provider, label, status, created). Never a key.
+  - `provider create --preset --credential [...]`, `provider update <id> [...] [--active true|false]` and `provider delete <id>` (`/enrichment-services/provider`, full access key, owner or admin creator). `delete` asks for confirmation unless `--yes`.
+- `lgp tasks enrich-client -c <client> --services <ids> [--limit] [--overwrite] [--only-empty <field>] [--search-job <jobId>] [--estimate-only] [--yes]` (`POST /tasks/enrich/client`): client-wide enrichment. It reads the free estimate, prints leads, calls, credits per service and the owner's balance, stops when the owner cannot pay, asks unless `--yes` (refuses without a terminal), then confirms with `expectedItems` and `expectedCredits`. On 409 `ENRICHMENT_RUN_COST_CHANGED` it asks again on a terminal; with `--yes` it resends once only when the new cost is not higher.
+- `lgp prompts test <kind> <versionId> -c <client> [--leads] [--estimate-only] [--wait] [--yes]` (`POST /prompts/{kind}/tests`) and `lgp prompts test-result <testId> [--wait] [--interval] [--timeout]` (`GET /prompts/tests/{id}`): side-by-side tests of a saved version against the active prompt, with the same estimate-then-confirm flow (`expectedCalls`, `expectedCredits`; 409 `PROMPT_TEST_COST_CHANGED`).
+- `lgp companies run-pipeline <clientId> [--batch-size <n>]` (`POST /companies/run-pipeline`): the Territory Workbench "Run pipeline". Free. Pipeline schedules have no API route.
+- `lgp sell campaigns assistant` (`GET /sell/campaigns/assistant`): read-only status of the Sell > Campaigns campaign assistant.
+- Readable hints for the new codes: `ENRICHMENT_RUN_COST_CHANGED`, `PROMPT_TEST_COST_CHANGED`, `RUN_NOTHING_TO_DO`, `ENRICHMENT_RUN_NOT_AVAILABLE`, `ENRICHMENT_CATALOG_NOT_AVAILABLE`, `PROMPT_TEST_NOT_AVAILABLE`, `BILLING_OWNER_UNKNOWN`, `BILLING_OWNER_NOT_ELIGIBLE`, `BILLING_LOOKUP_FAILED`, `CREDENTIAL_MANAGER_REQUIRED`, `PROMPT_COACH_MANAGER_REQUIRED`, `ENRICHMENT_CREDENTIAL_REQUIRED`, `CREDENTIAL_NOT_FOUND`, `CREDENTIAL_PROVIDER_MISMATCH`, `CREDENTIAL_HOST_MISMATCH`, `PROVIDER_INVALID`, `PROVIDER_OPERATION_INVALID`, the output mapping and field errors, `CATALOG_ENTRY_UNKNOWN`, `IDEMPOTENCY_KEY_REUSED`, `PROMPT_TEST_NO_ICP`, `PROMPT_TEST_NO_LEADS`, `PROMPT_TEST_NO_CHANGE`, `SDR_SETTINGS_MISSING`, `PROMPT_TEST_NOT_FOUND`, `CLIENT_FORBIDDEN`, `CLIENT_NOT_FOUND`, `DEDUP_UNAVAILABLE`, `SERVICE_OFF`.
+- TUI: an Enrichment services menu (catalog, connections, client-wide enrichment with the estimate first, source-lead copy), a Sell menu, and prompt tests in the Prompts menu.
+- `test/v330.test.mjs`: the new commands against a mock server. `test/contract.test.mjs` also checks that the 3.3.0 commands exist and that they send their routes.
+
+### Docs
+
+- README, skill and references describe the new commands, their cost and the permissions they need. Two new workflows in `references/workflows.md`: enrich the leads of a client with catalog or provider services; test a prompt version before activating it.
+- The web-app only list now names what stays in the app: pipeline schedules, the chats, saving and testing provider keys, and setting up the campaign assistant.
 ## 3.2.0
 
 Commands for the automation routes that LeadGenius added for the Workbench, the Company Workbench, prompt versions and the company credit balance (live on app.leadgenius.app). Every command matches the route contract of the LeadGenius repo (`src/lib/automation/contract.ts`), which a new test checks.
