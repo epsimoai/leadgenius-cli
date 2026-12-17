@@ -392,31 +392,34 @@ test('`sell crm-sync next` reads the status, shows the part and its cost, and st
   assert.match(r.stderr, /lgp sell crm-sync status <runId> --wait/);
 });
 
-test('`sell crm-sync retry` gets the numbers from a 0/0 confirmation and confirms them with the same requestId', async () => {
+test('`sell crm-sync retry` gets the numbers from the retry estimate and confirms them with the requestId', async () => {
   const isRetry = (e) => e.method === 'POST' && e.path === `${A}/sell/crm-sync/runs/run-1/retry`;
-  const refused = err(409, 'LEADS_CONFIRMATION_REQUIRED', 'The number of leads changed.', { leads: 5, credits: 2.5, remaining: 80, inFlight: 0 });
+  const isRetryEstimate = (e) => e.method === 'GET' && e.path === `${A}/sell/crm-sync/runs/run-1/retry/estimate`;
+  const estimate = (over = {}) => ok({ runId: 'run-1', leads: 5, credits: 2.5, remaining: 80, inFlight: 0, pricePerLead: 0.5, insufficient: false, checkUnavailable: false, parts: 1, target: { assistantName: 'CRM Twenty' }, firstLeadOnly: { applies: false, maxLeads: 1 }, excludeInFlight: false, blockers: [], ...over });
 
-  let r = await run(['sell', 'crm-sync', 'retry', 'run-1'], { responder: () => refused });
+  let r = await run(['sell', 'crm-sync', 'retry', 'run-1'], { responder: () => estimate() });
   assert.equal(r.code, 1);
   assert.equal(r.requests.length, 1);
-  assert.equal(r.requests[0].body.confirmLeads, 0);
-  assert.equal(r.requests[0].body.confirmCredits, 0);
-  assert.match(r.requests[0].body.requestId, UUID);
-  assert.match(r.stderr, /Retry of sync run-1: 5 failed or needs-check leads, about 2\.5 credits/);
+  assert.ok(isRetryEstimate(r.requests[0]));
+  assert.equal(r.requests[0].url, `${A}/sell/crm-sync/runs/run-1/retry/estimate`);
+  assert.match(r.stderr, /Retry of sync run-1: 5 failed or needs-check leads to sync again/);
+  assert.match(r.stderr, /Cost: about 2\.5 credits \(0\.5 per lead\)/);
   assert.match(r.stderr, /Refusing to run without confirmation/);
 
   r = await run(['sell', 'crm-sync', 'retry', 'run-1', '--yes', '--exclude-in-flight', '--request-id', 'retry-run-1-a'], {
-    responder: (e) => (isRetry(e) && e.body.confirmLeads === 0 ? refused : ok({ runId: 'run-7', jobId: 'run-7', leads: 5, credits: 2.5 })),
+    responder: (e) => (isRetryEstimate(e) ? estimate({ excludeInFlight: true }) : ok({ runId: 'run-7', jobId: 'run-7', leads: 5, credits: 2.5 })),
   });
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.requests.length, 2);
+  assert.equal(r.requests[0].url, `${A}/sell/crm-sync/runs/run-1/retry/estimate?excludeInFlight=true`);
+  assert.ok(isRetry(r.requests[1]));
   assert.deepEqual(r.requests[1].body, { confirmLeads: 5, confirmCredits: 2.5, requestId: 'retry-run-1-a', excludeInFlight: true });
-  assert.equal(r.requests[0].body.requestId, 'retry-run-1-a');
   assert.match(r.stderr, /lgp sell crm-sync status run-7 --wait/);
 
-  r = await run(['--format', 'json', 'sell', 'crm-sync', 'retry', 'run-1', '--estimate-only'], { responder: () => refused });
+  r = await run(['--format', 'json', 'sell', 'crm-sync', 'retry', 'run-1', '--estimate-only'], { responder: () => estimate() });
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.requests.length, 1);
+  assert.ok(isRetryEstimate(r.requests[0]));
   assert.equal(JSON.parse(r.stdout).data.leads, 5);
 
   r = await run(['sell', 'crm-sync', 'retry', 'run-1', '--yes'], { responder: () => err(422, 'NO_ITEMS', 'No failed lead to retry') });
@@ -424,7 +427,8 @@ test('`sell crm-sync retry` gets the numbers from a 0/0 confirmation and confirm
   assert.equal(r.requests.length, 1);
   assert.match(r.stderr, /No failed lead to retry/);
 
-  r = await run(['sell', 'crm-sync', 'retry', 'run-1', '--yes'], { responder: () => err(409, 'LEADS_IN_FLIGHT', '1 of the selected leads are already being synced.', { inFlight: 1, leads: 5 }) });
+  // Some leads in flight: the estimate lists LEADS_IN_FLIGHT and lgp stops before the retry.
+  r = await run(['sell', 'crm-sync', 'retry', 'run-1', '--yes'], { responder: () => estimate({ inFlight: 1, blockers: ['LEADS_IN_FLIGHT'] }) });
   assert.equal(r.code, 1);
   assert.equal(r.requests.length, 1);
   assert.match(r.stderr, /Re-run with --exclude-in-flight/);
@@ -476,20 +480,24 @@ test('`workbench runs crm-sync start` confirms the estimated count with the esti
   assert.deepEqual(last(r).body, { filters: { requireValidEmail: true, minLeadScore: 50 }, confirmLeads: 12 });
   assert.match(r.stderr, /Follow it with: lgp tasks status job-1/);
 
-  // --leads: the count of those ids comes from a start confirmed with 0 leads.
+  // --leads: the count of those ids comes from the POST estimate (lgp 3.5.0), with the GET estimate's filters.
+  const isRunEstimatePost = (e) => e.method === 'POST' && e.path === `${A}/workbench/runs/run-1/crm-sync/estimate`;
   r = await run(['workbench', 'runs', 'crm-sync', 'start', 'run-1', '--leads', 'rl-1,rl-2', '--yes'], {
     responder: (e) => {
       if (e.path.endsWith('/credits')) return ok({ remaining: 90 });
-      if (isRunStart(e)) return e.body.confirmLeads === 0 ? err(409, 'LEADS_CONFIRMATION_REQUIRED', 'Confirm the number of leads to sync', { leads: 2 }) : ok({ jobId: 'job-2', leads: 2 });
+      if (isRunStart(e)) return ok({ jobId: 'job-2', leads: 2 });
+      if (isRunEstimatePost(e)) return runEstimate({ leads: 2, requested: 2, excluded: 0, cost: { credits: 1, pricePerLead: 0.5, remaining: 90, insufficient: false, checkUnavailable: false }, firstLeadOnly: { applies: false, maxLeads: 1 }, blockers: [] });
       return runEstimate();
     },
   });
   assert.equal(r.code, 0, r.stderr);
   const starts = r.requests.filter(isRunStart);
-  assert.equal(starts.length, 2);
-  assert.deepEqual(starts[0].body, { leadIds: ['rl-1', 'rl-2'], filters: { requireValidEmail: true, minLeadScore: 50 }, confirmLeads: 0 });
-  assert.deepEqual(starts[1].body, { leadIds: ['rl-1', 'rl-2'], filters: { requireValidEmail: true, minLeadScore: 50 }, confirmLeads: 2 });
+  assert.equal(starts.length, 1);
+  assert.deepEqual(r.requests.filter(isRunEstimatePost).map((e) => e.body), [{ leadIds: ['rl-1', 'rl-2'], filters: { requireValidEmail: true, minLeadScore: 50 } }]);
+  assert.deepEqual(starts[0].body, { leadIds: ['rl-1', 'rl-2'], filters: { requireValidEmail: true, minLeadScore: 50 }, confirmLeads: 2 });
+  assert.equal(r.requests.some((e) => e.path.endsWith('/credits')), false);
   assert.match(r.stderr, /2 leads to sync .*from the 2 ids of --leads/);
+  assert.match(r.stderr, /Cost: about 1 credits \(0\.5 per lead\)/);
 });
 
 test('`workbench runs crm-sync start` refuses a running CRM step or no target, resends a lower count, explains the first-lead limit', async () => {
@@ -577,32 +585,35 @@ test('`company-workbench crm preview` sends the company id', async () => {
   assert.equal(last(r).url, `${A}/company-workbench/crm/sync/preview?companyId=tca-1`);
 });
 
-test('`company-workbench crm sync` gets the count from a 0 confirmation, asks, and confirms it', async () => {
+test('`company-workbench crm sync` gets the count from the company estimate, asks, and confirms it', async () => {
   const isSync = (e) => e.method === 'POST' && e.path === `${A}/company-workbench/crm/sync`;
-  const responder = (start) => (e) => {
-    if (e.path.endsWith('/credits')) return ok({ remaining: 50 });
-    if (e.method === 'GET') return ok({ settings: { projectId: 'p1', assistantId: 'a1', assistantName: 'CRM Pipedrive', tiers: ['A', 'B'] }, issue: null });
-    if (isSync(e) && e.body.confirmCompanies === 0) return err(409, 'COMPANIES_CONFIRMATION_REQUIRED', 'Confirm the number of companies to sync', { companies: 7 });
-    return start(e);
-  };
+  const isEstimate = (e) => e.method === 'POST' && e.path === `${A}/company-workbench/crm/sync/estimate`;
+  const estimate = (over = {}) => ok({
+    companies: 7, requested: null, excluded: null, tiers: ['A', 'B'], target: { projectId: 'p1', assistantId: 'a1', assistantName: 'CRM Pipedrive' }, maxCompaniesPerSync: 500,
+    cost: { credits: 3.5, pricePerCompany: 0.5, remaining: 50, insufficient: false, checkUnavailable: false }, canManage: true, firstLeadOnly: { applies: false, maxLeads: 1 }, blockers: [], ...over,
+  });
+  const responder = (start, over) => (e) => (isEstimate(e) ? estimate(over) : start(e));
   let r = await run(['company-workbench', 'crm', 'sync'], { responder: responder(() => ok({})) });
   assert.equal(r.code, 1);
-  assert.equal(r.requests.filter(isSync).length, 1);
+  assert.equal(r.requests.length, 1);
+  assert.ok(isEstimate(r.requests[0]));
+  assert.deepEqual(r.requests[0].body, {});
   assert.match(r.stderr, /Company sync: 7 companies of tiers A, B/);
   assert.match(r.stderr, /CRM assistant: "CRM Pipedrive"/);
   assert.match(r.stderr, /Company owner's credits left: 50/);
   assert.match(r.stderr, /Refusing to run without confirmation: This uses the Epsimo AI credits of your company owner: sync 7 companies to "CRM Pipedrive"/);
 
-  r = await run(['company-workbench', 'crm', 'sync', '--yes', '--companies', 'tca-1,tca-2'], { responder: responder(() => ok({ jobId: 'cw-job-1', companies: 2, enqueued: 2, failed: 0 })) });
+  r = await run(['company-workbench', 'crm', 'sync', '--yes', '--companies', 'tca-1,tca-2'], { responder: responder(() => ok({ jobId: 'cw-job-1', companies: 2, enqueued: 2, failed: 0 }), { companies: 2, requested: 2, excluded: 0, tiers: null }) });
   assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.requests.filter(isEstimate).map((e) => e.body), [{ companyIds: ['tca-1', 'tca-2'] }]);
   const sent = r.requests.filter(isSync);
-  assert.deepEqual(sent[0].body, { companyIds: ['tca-1', 'tca-2'], confirmCompanies: 0 });
-  assert.deepEqual(sent[1].body, { companyIds: ['tca-1', 'tca-2'], confirmCompanies: 7 });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].body, { companyIds: ['tca-1', 'tca-2'], confirmCompanies: 2 });
   assert.match(r.stderr, /Follow it with: lgp tasks status cw-job-1/);
 
   r = await run(['--format', 'json', 'company-workbench', 'crm', 'sync', '--estimate-only'], { responder: responder(() => ok({})) });
   assert.equal(r.code, 0, r.stderr);
-  assert.equal(r.requests.filter(isSync).length, 1);
+  assert.equal(r.requests.filter(isSync).length, 0);
   assert.equal(JSON.parse(r.stdout).data.companies, 7);
 
   r = await run(['company-workbench', 'crm', 'sync', '--yes'], {
@@ -611,7 +622,7 @@ test('`company-workbench crm sync` gets the count from a 0 confirmation, asks, a
   assert.equal(r.code, 1);
   assert.match(r.stderr, /first sync is limited to 1 lead/);
 
-  r = await run(['company-workbench', 'crm', 'sync', '--yes'], { responder: (e) => (e.method === 'GET' ? ok({}) : err(409, 'PROJECT_REQUIRED', 'Choose and save an Epsimo AI Agents project first')) });
+  r = await run(['company-workbench', 'crm', 'sync', '--yes'], { responder: () => err(409, 'PROJECT_REQUIRED', 'Choose and save an Epsimo AI Agents project first') });
   assert.equal(r.code, 1);
   assert.match(r.stderr, /lgp company-workbench crm settings get/);
 

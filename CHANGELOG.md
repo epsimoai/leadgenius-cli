@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.5.0
+
+Commands for the three read-only CRM sync estimate routes of LeadGenius PR #355 (branch `feat/automation-crm-sync-estimates`, not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 167 operations) with `cliSince: "3.5.0"`, and was checked against its route handler. The routes start, lock and bill nothing, and a read-only key may call them.
+
+### Added
+
+- `lgp sell crm-sync retry-estimate <runId> [--exclude-in-flight]` (`GET /sell/crm-sync/runs/{runId}/retry/estimate?excludeInFlight=`): the leads and credits a retry would confirm (the same numbers as the retry's 409 `details`), the price per lead, the owner's balance, the parts, the CRM assistant, `firstLeadOnly` and `blockers`.
+- `lgp workbench runs crm-sync estimate-leads <runId> [--leads <ids>] [--require-email true|false] [--min-score <n>|none]` (`POST /workbench/runs/{runId}/crm-sync/estimate`, body `{ leadIds?, filters? }`): the count a run sync of these leads (all run leads without `--leads`) would confirm, with `total`, `requested`, `excluded`, the credits, the price per lead, the balance, `firstLeadOnly` and `blockers`. Without filter flags the server applies the saved lead CRM filters. With a filter flag `lgp` first reads the GET estimate with the flags, because a `filters` body replaces the saved filters as a whole.
+- `lgp company-workbench crm estimate [--companies <ids>]` (`POST /company-workbench/crm/sync/estimate`, body `{ companyIds? }`): the companies a sync would confirm, those given but not scored yet, the tiers, the credits, the price per company, the balance, `firstLeadOnly` and `blockers`. Any member may read it.
+- Readable output on stderr (not with `--format json`, which prints the server's answer): the cost and the price per thread, `Company owner's credits left: <n> (enough for this sync | not enough for this sync | the balance could not be checked)` for `remaining`, `insufficient` and `checkUnavailable`, the custom (MCP) CRM first-lead limit, and one `Blocked (<CODE>): <what to do>` line per blocker (`LEADS_IN_FLIGHT`, `CRM_STEP_RUNNING`, `ADMIN_ROLE_REQUIRED`, `PROJECT_NOT_CONNECTED`, `PROJECTS_UNVERIFIED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`, `INSUFFICIENT_CREDITS`; another code is named as is), or the start command when nothing blocks it.
+- `test/v350.test.mjs`: the new commands and the paid commands on the new routes against a mock server. `test/contract.test.mjs` checks that the 3.5.0 commands exist with a `read` permission and that they send their routes.
+
+### Changed
+
+- `lgp sell crm-sync retry` reads its estimate from `GET .../retry/estimate` instead of sending a retry confirmed with 0 leads and 0 credits and reading the 409. `--estimate-only` now works with a read key.
+- `lgp workbench runs crm-sync start --leads` reads the count of those ids from `POST .../crm-sync/estimate` (with the filters of the GET estimate, as before) instead of a start confirmed with 0 leads, and shows the credits and the balance of that estimate. Without `--leads` the command is unchanged (GET estimate and `GET /credits`).
+- `lgp company-workbench crm sync` reads its count from `POST .../crm/sync/estimate` instead of the settings, the balance and a sync confirmed with 0 companies. It shows the same information, plus the credits, the price per company.
+- These three commands keep their flags, their questions, their start bodies and the resend on a 409 `*_CONFIRMATION_REQUIRED`. They now also print the first-lead limit and the blockers, and stop before asking (exit 1) when the estimate lists a blocker, because the confirmed start would refuse it. `--estimate-only` prints the estimate and its blockers and exits 0.
+
+### Docs
+
+- README, skill (version 3.5.0) and references (`api_endpoints.md`, `cli_reference.md`, `workflows.md`) describe the three estimates, their fields, the blockers and the paid commands that read them.
+
 ## 3.4.0
 
 CRM sync commands for the automation routes of LeadGenius PR #333 (live on app.leadgenius.app): send leads and companies to your CRM through your company's CRM assistant in Epsimo AI Agents. Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from the LeadGenius repo, 164 operations) with `cliSince: "3.4.0"`, and was checked against its route handler.

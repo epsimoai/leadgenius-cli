@@ -17,6 +17,10 @@ import { runPaidStart } from '../paid-start.js';
 // Every start needs the confirmation of the estimate the server computed
 // (409 LEADS_/CREDITS_/COMPANIES_CONFIRMATION_REQUIRED otherwise), so each paid
 // command reads the estimate first and sends its numbers back (paid-start.ts).
+// lgp 3.5.0: the retry, the run sync with --leads and the company sync read that
+// estimate from their read-only estimate routes (the routes of retry-estimate,
+// estimate-leads and company-workbench crm estimate) instead of a start confirmed
+// with 0. Those also give the credits, the first-lead limit and the blockers.
 
 export const CRM_BILLING_HELP = `
 Billing: each synced lead or company runs one Epsimo AI assistant thread, billed to
@@ -34,6 +38,7 @@ Typical flow:
   lgp sell crm-sync estimate -c <client>         leads and credits (free)
   lgp sell crm-sync start -c <client> --wait     shows the estimate, asks, starts, follows
   lgp sell crm-sync next <runId>                 next part of a sync of more than 1,000 leads
+  lgp sell crm-sync retry-estimate <runId>       leads and credits of a retry (free)
   lgp sell crm-sync retry <runId>                sync the failed leads again
 When the CRM assistant reaches your CRM through an MCP server, the first sync is
 limited to 1 lead (409 CUSTOM_CRM_FIRST_LEAD_ONLY): start with --leads <one id>.
@@ -136,18 +141,112 @@ async function balanceLine(c: ApiClient): Promise<string | null> {
   return `Company owner's credits left: ${res.data.remaining}${res.data?.unavailable ? ' (last known value; Epsimo AI did not answer)' : ''}.`;
 }
 
-/** A refused probe start (confirmation 0) read as the server's count, or the response itself. */
-function probeAsEstimate(res: ApiResponse, codes: string[], field: string): ApiResponse {
-  const d = obj(res.details);
-  if (!res.success && codes.includes(res.code ?? '') && num(d[field])) {
-    return { success: true, data: { ...d, estimatedBy: `409 ${res.code} (nothing was started)` }, requestId: res.requestId };
-  }
-  return res;
-}
-
 function assistantOf(target: any): string {
   const t = obj(target);
   return t.assistantName ? `"${t.assistantName}"` : 'the CRM assistant';
+}
+
+// ---------------------------------------------------------------------------
+// The 3.5.0 estimates: credits, balance, first-lead limit and blockers
+// ---------------------------------------------------------------------------
+// GET /sell/crm-sync/runs/{runId}/retry/estimate, POST /workbench/runs/{runId}/crm-sync/estimate
+// and POST /company-workbench/crm/sync/estimate (read keys). They answer the numbers
+// the start would confirm, without starting anything, plus `firstLeadOnly` and
+// `blockers`: the refusals that the confirmed start would still give.
+
+interface EstimateCost {
+  credits: number | null;
+  price: number | null;
+  remaining: number | null;
+  insufficient: boolean;
+  checkUnavailable: boolean;
+}
+
+/** `cost` of a run or company estimate, or the flat fields of the retry estimate. */
+function readCost(c: Record<string, any>, priceField: string): EstimateCost {
+  return {
+    credits: num(c.credits) ? c.credits : null,
+    price: num(c[priceField]) ? c[priceField] : null,
+    remaining: num(c.remaining) ? c.remaining : null,
+    insufficient: c.insufficient === true,
+    checkUnavailable: c.checkUnavailable === true,
+  };
+}
+
+function costLines(cost: EstimateCost, unit: 'lead' | 'company'): string[] {
+  const lines: string[] = [];
+  if (cost.credits !== null) {
+    lines.push(`Cost: about ${cost.credits} credits${cost.price !== null ? ` (${cost.price} per ${unit})` : ''}, one Epsimo AI assistant thread per ${unit}, billed to the company owner as each runs.`);
+  }
+  if (cost.remaining !== null) {
+    const enough = cost.checkUnavailable ? 'the balance could not be checked' : cost.insufficient ? 'not enough for this sync' : 'enough for this sync';
+    lines.push(`Company owner's credits left: ${cost.remaining} (${enough}).`);
+  } else if (cost.insufficient) {
+    lines.push("The company owner's credits are not enough for this sync.");
+  } else if (cost.checkUnavailable) {
+    lines.push("The company owner's balance could not be checked.");
+  }
+  return lines;
+}
+
+function firstLeadLine(f: unknown): string[] {
+  const x = obj(f);
+  if (typeof x.applies !== 'boolean') return [];
+  const max = num(x.maxLeads) ? x.maxLeads : 1;
+  return [x.applies
+    ? `First-lead limit of a custom (MCP) CRM: applies. Until one lead is synced, a sync takes at most ${max} lead${max === 1 ? '' : 's'}.`
+    : 'First-lead limit of a custom (MCP) CRM: does not apply.'];
+}
+
+interface BlockerContext {
+  /** Leads already being synced (retry estimate), for LEADS_IN_FLIGHT. */
+  inFlight?: number;
+  cost?: EstimateCost;
+  maxLeads?: number;
+  runId?: string;
+}
+
+/** A readable sentence for one `blockers` code of an estimate. */
+export function blockerText(code: string, ctx: BlockerContext = {}): string {
+  switch (code) {
+    case 'LEADS_IN_FLIGHT':
+      return `${num(ctx.inFlight) && ctx.inFlight > 0 ? `${ctx.inFlight} of these leads are` : 'Some of these leads are'} already being synced. Re-run with --exclude-in-flight to leave them out.`;
+    case 'CUSTOM_CRM_FIRST_LEAD_ONLY':
+      return `Your CRM assistant reaches the CRM through an MCP server that LeadGenius cannot check, so the first sync is limited to ${ctx.maxLeads ?? 1} lead. ` +
+        'Sync one lead first with `lgp sell crm-sync start -c <client> --leads <leadId>`; once it is created, updated or unchanged in your CRM, larger syncs are allowed.';
+    case 'INSUFFICIENT_CREDITS': {
+      const c = ctx.cost;
+      const numbers = c && (c.credits !== null || c.remaining !== null)
+        ? ` (${c.credits !== null ? `about ${c.credits} needed` : ''}${c.credits !== null && c.remaining !== null ? ', ' : ''}${c.remaining !== null ? `${c.remaining} left` : ''})`
+        : '';
+      return `The company owner's credits do not cover this sync${numbers}. ${BUY_CREDITS_MESSAGE}`;
+    }
+    case 'CRM_STEP_RUNNING':
+      return `The run's own CRM step is syncing. Wait until it ends (lgp workbench runs get ${ctx.runId ?? '<runId>'} --watch).`;
+    case 'ADMIN_ROLE_REQUIRED':
+      return 'Only a company owner or admin can start the company sync. This key acts as its creator, who is a member: use a key created by an owner or admin.';
+    case 'PROJECT_NOT_CONNECTED':
+      return 'The Epsimo AI Agents project of the company CRM settings is not connected to your company. Check it with `lgp company-workbench crm settings get` (connectedProjectIds).';
+    case 'PROJECTS_UNVERIFIED':
+      return 'LeadGenius could not check that the Epsimo AI Agents project is connected to your company, so the sync would be refused. Try again in a moment.';
+    default:
+      return `The start would be refused with ${code}.`;
+  }
+}
+
+function blockerList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((b): b is string => typeof b === 'string') : [];
+}
+
+/** "Blocked (CODE): ..." per blocker, or a line that nothing blocks the start. */
+function blockerLines(blockers: string[], ctx: BlockerContext, startHint: string): string[] {
+  if (!blockers.length) return [`Nothing blocks the start: ${startHint}`];
+  return blockers.map((b) => `Blocked (${b}): ${blockerText(b, ctx)}`);
+}
+
+/** The first blocker as a refusal of a paid command, or null. */
+function refuseBlockers(blockers: string[], ctx: BlockerContext): string | null {
+  return blockers.length ? `${blockerText(blockers[0], ctx)}${blockers.length > 1 ? ` (also: ${blockers.slice(1).join(', ')})` : ''}` : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -288,6 +387,54 @@ function readSellChanged(res: ApiResponse): SellEstimate | null {
   const d = obj(res.details);
   if (!num(d.leads) || !num(d.credits)) return null;
   return { leads: d.leads, credits: d.credits, remaining: num(d.remaining) ? d.remaining : undefined, inFlight: num(d.inFlight) ? d.inFlight : 0 };
+}
+
+/** The answer of GET /sell/crm-sync/runs/{runId}/retry/estimate (lgp 3.5.0). */
+interface RetryEstimate extends SellEstimate {
+  cost: EstimateCost;
+  firstLeadOnly: Record<string, any>;
+  blockers: string[];
+  excludeInFlight: boolean;
+}
+
+function readRetryEstimate(d: any): RetryEstimate | null {
+  const x = obj(d);
+  if (!num(x.leads) || !num(x.credits)) return null;
+  return {
+    leads: x.leads,
+    credits: x.credits,
+    remaining: num(x.remaining) ? x.remaining : undefined,
+    inFlight: num(x.inFlight) ? x.inFlight : 0,
+    parts: num(x.parts) ? x.parts : undefined,
+    pricePerLead: num(x.pricePerLead) ? x.pricePerLead : undefined,
+    insufficient: x.insufficient === true,
+    checkUnavailable: x.checkUnavailable === true,
+    target: x.target ?? null,
+    cost: readCost(x, 'pricePerLead'),
+    firstLeadOnly: obj(x.firstLeadOnly),
+    blockers: blockerList(x.blockers),
+    excludeInFlight: x.excludeInFlight === true,
+  };
+}
+
+function retryContext(e: RetryEstimate): BlockerContext {
+  return { inFlight: e.inFlight, cost: e.cost, maxLeads: num(e.firstLeadOnly.maxLeads) ? e.firstLeadOnly.maxLeads : undefined };
+}
+
+function describeRetry(runId: string, e: RetryEstimate, withStartHint: boolean): string[] {
+  const inFlight = e.inFlight
+    ? `; ${e.inFlight} more already being synced${e.excludeInFlight ? ' (left out with --exclude-in-flight)' : ''}`
+    : '';
+  const lines = [
+    `Retry of sync ${runId}: ${e.leads} failed or needs-check leads to sync again${inFlight}${num(e.parts) && e.parts > 1 ? `, in ${e.parts} parts` : ''}.`,
+    ...costLines(e.cost, 'lead'),
+    ...(e.target ? [`CRM assistant: ${assistantOf(e.target)}${obj(e.target).inherited ? ' (from the Company Workbench CRM settings)' : ''}.`] : []),
+    ...firstLeadLine(e.firstLeadOnly),
+  ];
+  if (withStartHint || e.blockers.length) {
+    lines.push(...blockerLines(e.blockers, retryContext(e), `lgp sell crm-sync retry ${runId}${e.excludeInFlight ? ' --exclude-in-flight' : ''}`));
+  }
+  return lines;
 }
 
 function describeSell(e: SellEstimate, clientId?: string): string[] {
@@ -516,6 +663,23 @@ export function registerSellCrmSyncCommands(sell: Command) {
       if (res?.success) await afterSellStart(c, { ...res, data: { ...obj(res.data), runId } }, options);
     });
 
+  crm
+    .command('retry-estimate <runId>')
+    .description('The leads and credits a retry of this sync would confirm, the balance, the first-lead limit and what would still block it (free; read key; starts nothing) (lgp 3.5.0)')
+    .option('--exclude-in-flight', 'Count as the retry with --exclude-in-flight would (the leads already being synced are left out)', false)
+    .addHelpText('after', `
+Same numbers as the retry's own confirmation: pass them on with
+  lgp sell crm-sync retry <runId> [--exclude-in-flight]
+which shows this estimate again and asks before it starts.
+${CRM_BILLING_HELP}`)
+    .action(async (runId, options) => {
+      const res = await getClient().get(`/sell/crm-sync/runs/${seg(runId)}/retry/estimate${query({ excludeInFlight: options.excludeInFlight ? 'true' : undefined })}`);
+      formatOutput(res);
+      if (!res.success || jsonOutput()) return;
+      const e = readRetryEstimate(res.data);
+      if (e) for (const line of describeRetry(runId, e, true)) console.error(line);
+    });
+
   addPaidOptions(
     crm
       .command('retry <runId>')
@@ -525,8 +689,10 @@ export function registerSellCrmSyncCommands(sell: Command) {
     true,
   )
     .addHelpText('after', `
-The estimate is the server's answer to a retry confirmed with 0 leads and 0 credits
-(409 with the real numbers): nothing is started by it. It needs a read & write key.
+The estimate comes from GET .../retry/estimate (the same numbers as the retry's own
+confirmation, free; see lgp sell crm-sync retry-estimate). It lists what would still
+block the retry, and lgp stops before asking when something does. The retry itself
+needs a read & write key.
 ${CRM_BILLING_HELP}`)
     .action(async (runId, options) => {
       const requestId = requestIdFlag(options.requestId);
@@ -537,21 +703,19 @@ ${CRM_BILLING_HELP}`)
       const res = await runPaidStart<SellEstimate>({
         yes: options.yes,
         estimateOnly: options.estimateOnly,
-        estimate: async () => probeAsEstimate(await c.post(path, { confirmLeads: 0, confirmCredits: 0, requestId, ...extra }), CONFIRM_CODES, 'leads'),
-        read: (r) => {
-          const d = obj(r.data);
-          return num(d.leads) && num(d.credits)
-            ? { leads: d.leads, credits: d.credits, remaining: num(d.remaining) ? d.remaining : undefined, inFlight: num(d.inFlight) ? d.inFlight : 0 }
-            : null;
-        },
+        estimate: () => c.get(`${path}/estimate${query({ excludeInFlight: options.excludeInFlight ? 'true' : undefined })}`),
+        read: (r) => readRetryEstimate(r.data),
         readChanged: readSellChanged,
         changedCode: CONFIRM_CODES,
         credits: (e) => e.credits ?? 0,
         amount: (e) => `${e.leads} leads for about ${e.credits} credits`,
-        describe: (e) => [
-          `Retry of sync ${runId}: ${e.leads} failed or needs-check leads, about ${e.credits} credits (one Epsimo AI assistant thread per lead).`,
-          ...(num(e.remaining) ? [`Company owner's credits left: ${e.remaining}.`] : []),
-        ],
+        describe: (e) => ('blockers' in e
+          ? describeRetry(runId, e as RetryEstimate, false)
+          : [
+            `Retry of sync ${runId}: ${e.leads} failed or needs-check leads, about ${e.credits} credits (one Epsimo AI assistant thread per lead).`,
+            ...(num(e.remaining) ? [`Company owner's credits left: ${e.remaining}.`] : []),
+          ]),
+        refuse: (e) => ('blockers' in e ? refuseBlockers((e as RetryEstimate).blockers, retryContext(e as RetryEstimate)) : null),
         question: (e) => `sync ${e.leads} leads of sync ${runId} again for about ${e.credits} credits`,
         start: (e) => c.post(path, { confirmLeads: e.leads, confirmCredits: e.credits, requestId, ...extra }),
         printSuccess: false,
@@ -594,6 +758,59 @@ function addRunFilterOptions(cmd: Command): Command {
     .option('--min-score <n>', 'Minimum lead score 0 to 100, or "none" (default: the saved lead CRM filters)');
 }
 
+function filtersLine(filters: unknown): string[] {
+  if (!filters) return [];
+  const f = obj(filters);
+  return [`Filters: ${f.requireValidEmail ? 'valid email required' : 'any email'}, minimum score ${f.minLeadScore ?? 'none'}.`];
+}
+
+/**
+ * POST /workbench/runs/{runId}/crm-sync/estimate (lgp 3.5.0): the count the run sync
+ * would confirm for these lead ids (all run leads without ids), with the credits,
+ * the first-lead limit and the blockers. A `filters` body replaces the saved lead
+ * CRM filters as a whole, so with `resolve` the GET estimate first turns the filter
+ * flags (or the saved filters) into the full filters, and its fields (total,
+ * crmStepRunning, ...) are kept under the POST answer.
+ */
+async function runSelectionEstimate(c: ApiClient, runId: string, leadIds: string[], q: string, resolve: boolean): Promise<ApiResponse> {
+  const path = `/workbench/runs/${seg(runId)}/crm-sync/estimate`;
+  let base: Record<string, any> = {};
+  if (resolve) {
+    const est = await c.get(`${path}${q}`);
+    if (!est.success) return est;
+    base = obj(est.data);
+  }
+  const res = await c.post(path, { ...(leadIds.length ? { leadIds } : {}), ...(base.filters ? { filters: base.filters } : {}) });
+  if (!res.success || !resolve) return res;
+  return { ...res, data: { ...base, ...obj(res.data) } };
+}
+
+function describeRunSelection(runId: string, d: Record<string, any>): string[] {
+  const requested = num(d.requested) ? d.requested : null;
+  const excluded = num(d.excluded) && d.excluded > 0 ? d.excluded : 0;
+  const cost = readCost(obj(d.cost), 'pricePerLead');
+  const firstLeadOnly = obj(d.firstLeadOnly);
+  const blockers = blockerList(d.blockers);
+  return [
+    `Run ${runId}: ${d.leads} leads to sync${requested !== null ? `, of the ${requested} ids of --leads` : num(d.total) ? `, of the ${d.total} run leads you can see` : ''}` +
+      `${excluded ? ` (${excluded} left out by the filters or your access)` : ''}${num(d.maxLeadsPerSync) ? `; at most ${d.maxLeadsPerSync} per sync` : ''}.`,
+    ...filtersLine(d.filters),
+    ...(d.target ? [`CRM assistant: ${assistantOf(d.target)}.`] : []),
+    ...costLines(cost, 'lead'),
+    ...firstLeadLine(firstLeadOnly),
+    ...blockerLines(blockers, { cost, runId, maxLeads: num(firstLeadOnly.maxLeads) ? firstLeadOnly.maxLeads : undefined },
+      `lgp workbench runs crm-sync start ${runId}${requested !== null ? ' --leads <the same ids>' : ''}`),
+  ];
+}
+
+/** --leads of the run commands: ids without duplicates, or null (after an error). */
+function runLeadIds(value: string | undefined): string[] | null {
+  const leadIds = idList(value);
+  if (value !== undefined && leadIds.length === 0) { fail('--leads needs at least one lead id.'); return null; }
+  if (leadIds.length > MAX_IDS) { fail(`--leads has ${leadIds.length} ids; a sync takes at most ${MAX_IDS}.`); return null; }
+  return leadIds;
+}
+
 export function registerRunCrmSyncCommands(runs: Command) {
   const crm = runs
     .command('crm-sync')
@@ -615,6 +832,29 @@ export function registerRunCrmSyncCommands(runs: Command) {
     if (d.crmStepRunning) console.error('The run\'s own CRM step is syncing: wait until it ends before a sync.');
   });
 
+  addRunFilterOptions(
+    crm
+      .command('estimate-leads <runId>')
+      .description('The leads a sync of these run leads (all of them without --leads) would confirm, its credits, the balance, the first-lead limit and what would still block it (free; read key) (lgp 3.5.0)')
+      .option('--leads <ids>', `These leads of the run, comma-separated (at most ${MAX_IDS}). Default: all run leads that pass the filters`),
+  )
+    .addHelpText('after', `
+Same count as the sync's own confirmation: start it with
+  lgp workbench runs crm-sync start <runId> [--leads <ids>] [filters]
+which shows this estimate again and asks first.
+${CRM_BILLING_HELP}`)
+    .action(async (runId, options) => {
+      const q = runFilterQuery(options);
+      if (q === null) return;
+      const leadIds = runLeadIds(options.leads);
+      if (!leadIds) return;
+      // Without filter flags the server applies the saved lead CRM filters itself.
+      const res = await runSelectionEstimate(getClient(), runId, leadIds, q, q !== '');
+      formatOutput(res);
+      if (!res.success || jsonOutput()) return;
+      if (num(res.data?.leads)) for (const line of describeRunSelection(runId, obj(res.data))) console.error(line);
+    });
+
   crm
     .command('preview <runId>')
     .description('The message the CRM assistant would get for one lead of the run, and its values (free)')
@@ -632,15 +872,14 @@ export function registerRunCrmSyncCommands(runs: Command) {
     false,
   )
     .addHelpText('after', `
-With --leads the count comes from the server's answer to a start confirmed with 0
-leads (409 with the real count): nothing is started by it.
+With --leads the count, the credits and what would still block the sync come from
+the free estimate for those ids (lgp workbench runs crm-sync estimate-leads).
 ${CRM_BILLING_HELP}`)
     .action(async (runId, options) => {
       const q = runFilterQuery(options);
       if (q === null) return;
-      const leadIds = idList(options.leads);
-      if (options.leads !== undefined && leadIds.length === 0) { fail('--leads needs at least one lead id.'); return; }
-      if (leadIds.length > MAX_IDS) { fail(`--leads has ${leadIds.length} ids; a sync takes at most ${MAX_IDS}.`); return; }
+      const leadIds = runLeadIds(options.leads);
+      if (!leadIds) return;
       const c = getClient();
       const path = `/workbench/runs/${seg(runId)}/crm-sync`;
       let balance: string | null = null;
@@ -649,34 +888,45 @@ ${CRM_BILLING_HELP}`)
         yes: options.yes,
         estimateOnly: options.estimateOnly,
         estimate: async () => {
+          if (leadIds.length) {
+            // The GET estimate counts every lead that passes the filters: the POST one counts these ids.
+            const est = await runSelectionEstimate(c, runId, leadIds, q, true);
+            return est.success ? { ...est, data: { ...obj(est.data), leadIds: leadIds.length } } : est;
+          }
           const est = await c.get(`${path}/estimate${q}`);
           if (!est.success) return est;
           balance = await balanceLine(c);
-          if (!leadIds.length) return est;
-          // The estimate counts every lead that passes the filters: ask the server for the count of these ids.
-          const filters = obj(est.data).filters;
-          const probe = probeAsEstimate(await c.post(path, { leadIds, ...(filters ? { filters } : {}), confirmLeads: 0 }), ['LEADS_CONFIRMATION_REQUIRED'], 'leads');
-          return probe.success ? { ...est, data: { ...obj(est.data), leads: probe.data.leads, leadIds: leadIds.length } } : probe;
+          return est;
         },
         read: (r) => (num(r.data?.leads) ? (r.data as RunEstimate) : null),
         readChanged: (r) => (num(r.details?.leads) ? { leads: r.details.leads } : null),
         changedCode: 'LEADS_CONFIRMATION_REQUIRED',
         credits: (e) => e.leads,
         amount: (e) => `${e.leads} leads`,
-        describe: (e) => [
-          `Run ${runId}: ${e.leads} leads to sync${num(e.total) ? ` (of the ${e.total} run leads you can see)` : ''}${e.leadIds ? `, from the ${e.leadIds} ids of --leads` : ''}.`,
-          ...(e.filters ? [`Filters: ${obj(e.filters).requireValidEmail ? 'valid email required' : 'any email'}, minimum score ${obj(e.filters).minLeadScore ?? 'none'}.`] : []),
-          ...(e.target ? [`CRM assistant: ${assistantOf(e.target)}.`] : []),
-          'Cost: one Epsimo AI assistant thread per lead, billed to the company owner as each runs (0.5 credit per lead with Epsimo LLM AI in the December 2026 test).',
-          ...(balance ? [balance] : []),
-        ],
+        describe: (e) => {
+          const cost = e.cost ? readCost(obj(e.cost), 'pricePerLead') : null;
+          return [
+            `Run ${runId}: ${e.leads} leads to sync${num(e.total) ? ` (of the ${e.total} run leads you can see)` : ''}${e.leadIds ? `, from the ${e.leadIds} ids of --leads` : ''}.`,
+            ...filtersLine(e.filters),
+            ...(e.target ? [`CRM assistant: ${assistantOf(e.target)}.`] : []),
+            ...(cost
+              ? costLines(cost, 'lead')
+              : ['Cost: one Epsimo AI assistant thread per lead, billed to the company owner as each runs (0.5 credit per lead with Epsimo LLM AI in the December 2026 test).']),
+            ...(balance ? [balance] : []),
+            ...firstLeadLine(e.firstLeadOnly),
+            ...blockerList(e.blockers).map((b) => `Blocked (${b}): ${blockerText(b, { cost: cost ?? undefined, runId })}`),
+          ];
+        },
         refuse: (e) => {
           if (e.target === null) return 'No CRM assistant is set up for leads. Set it up in the app: Sell > Sync with CRM, "CRM assistant".';
           if (e.crmStepRunning) return 'The run\'s own CRM step is syncing. Wait until it ends (lgp workbench runs get <runId> --watch).';
           if (e.leads === 0) return 'No lead of this run passes the filters. Change --require-email or --min-score.';
           const max = num(e.maxLeadsPerSync) ? e.maxLeadsPerSync : MAX_IDS;
           if (e.leads > max) return `${e.leads} leads is more than the ${max} of one sync. Pick them with --leads, or raise --min-score.`;
-          return null;
+          const f = obj(e.firstLeadOnly);
+          return refuseBlockers(blockerList(e.blockers), {
+            cost: e.cost ? readCost(obj(e.cost), 'pricePerLead') : undefined, runId, maxLeads: num(f.maxLeads) ? f.maxLeads : undefined,
+          });
         },
         question: (e) => `sync ${e.leads} leads of run ${runId} to ${assistantOf(e.target)}`,
         start: (e) => c.post(path, {
@@ -697,6 +947,45 @@ ${CRM_BILLING_HELP}`)
 // ---------------------------------------------------------------------------
 
 const MAX_COMPANIES = 500;
+
+/** --companies: ids without duplicates, or null (after an error). */
+function companyIdsFlag(value: string | undefined): string[] | null {
+  const companyIds = idList(value);
+  if (value !== undefined && companyIds.length === 0) { fail('--companies needs at least one id.'); return null; }
+  if (companyIds.length > MAX_COMPANIES) { fail(`--companies has ${companyIds.length} ids; a sync takes at most ${MAX_COMPANIES}.`); return null; }
+  return companyIds;
+}
+
+/** POST /company-workbench/crm/sync/estimate (lgp 3.5.0; read key, any member). */
+function companyEstimate(c: ApiClient, companyIds: string[]): Promise<ApiResponse> {
+  return c.post('/company-workbench/crm/sync/estimate', companyIds.length ? { companyIds } : {});
+}
+
+function companyCost(d: Record<string, any>): EstimateCost {
+  return readCost(obj(d.cost), 'pricePerCompany');
+}
+
+function companyContext(d: Record<string, any>): BlockerContext {
+  const f = obj(d.firstLeadOnly);
+  return { cost: companyCost(d), maxLeads: num(f.maxLeads) ? f.maxLeads : undefined };
+}
+
+function describeCompanyEstimate(d: Record<string, any>, startHint: string | null): string[] {
+  const requested = num(d.requested) ? d.requested : null;
+  const excluded = num(d.excluded) && d.excluded > 0 ? d.excluded : 0;
+  const scope = requested !== null
+    ? ` of the ${requested} ids of --companies${excluded ? ` (${excluded} not scored yet)` : ''}`
+    : Array.isArray(d.tiers) && d.tiers.length ? ` of tiers ${d.tiers.join(', ')}` : '';
+  const blockers = blockerList(d.blockers);
+  const lines = [
+    `Company sync: ${d.companies} companies${scope}${num(d.maxCompaniesPerSync) ? `; at most ${d.maxCompaniesPerSync} per sync` : ''}.`,
+    ...(obj(d.target).assistantId ? [`CRM assistant: ${assistantOf(d.target)}.`] : []),
+    ...costLines(companyCost(d), 'company'),
+    ...firstLeadLine(d.firstLeadOnly),
+  ];
+  if (startHint !== null || blockers.length) lines.push(...blockerLines(blockers, companyContext(d), startHint ?? ''));
+  return lines;
+}
 
 export function registerCompanyCrmCommands(cw: Command) {
   const crm = cw
@@ -775,6 +1064,24 @@ app: this command cannot change them, nor lift the first-lead limit of a custom 
       formatOutput(await getClient().get(`/company-workbench/crm/sync/preview${query({ companyId: options.company })}`));
     });
 
+  crm
+    .command('estimate')
+    .description('The companies a sync would confirm, its credits, the balance, the first-lead limit and what would still block it (free; read key, any member) (lgp 3.5.0)')
+    .option('--companies <ids>', `Comma-separated company ids, at most ${MAX_COMPANIES}. Default: the scored companies of the saved tiers`)
+    .addHelpText('after', `
+Same count as the sync's own confirmation: start it with
+  lgp company-workbench crm sync [--companies <ids>]
+which shows this estimate again and asks first (owner or admin).
+${CRM_BILLING_HELP}`)
+    .action(async (options) => {
+      const companyIds = companyIdsFlag(options.companies);
+      if (!companyIds) return;
+      const res = await companyEstimate(getClient(), companyIds);
+      formatOutput(res);
+      if (!res.success || jsonOutput() || !num(res.data?.companies)) return;
+      for (const line of describeCompanyEstimate(obj(res.data), `lgp company-workbench crm sync${companyIds.length ? ' --companies <the same ids>' : ''}`)) console.error(line);
+    });
+
   addPaidOptions(
     crm
       .command('sync')
@@ -783,43 +1090,33 @@ app: this command cannot change them, nor lift the first-lead limit of a custom 
     false,
   )
     .addHelpText('after', `
-The count comes from the server's answer to a sync confirmed with 0 companies (409
-COMPANIES_CONFIRMATION_REQUIRED with the real count): nothing is started by it.
+The count, the credits and what would still block the sync come from the free
+estimate (lgp company-workbench crm estimate); lgp stops before asking when
+something blocks it.
 ${CRM_BILLING_HELP}`)
     .action(async (options) => {
-      const companyIds = idList(options.companies);
-      if (options.companies !== undefined && companyIds.length === 0) { fail('--companies needs at least one id.'); return; }
-      if (companyIds.length > MAX_COMPANIES) { fail(`--companies has ${companyIds.length} ids; a sync takes at most ${MAX_COMPANIES}.`); return; }
+      const companyIds = companyIdsFlag(options.companies);
+      if (!companyIds) return;
       const c = getClient();
       const scope = companyIds.length ? { companyIds } : {};
-      let saved: Record<string, any> = {};
-      let balance: string | null = null;
       type CompanyEstimate = Record<string, any> & { companies: number };
       const res = await runPaidStart<CompanyEstimate>({
         yes: options.yes,
         estimateOnly: options.estimateOnly,
-        estimate: async () => {
-          const s = await c.get('/company-workbench/crm/settings');
-          if (s.success) saved = obj(s.data);
-          balance = await balanceLine(c);
-          return probeAsEstimate(await c.post('/company-workbench/crm/sync', { ...scope, confirmCompanies: 0 }), ['COMPANIES_CONFIRMATION_REQUIRED'], 'companies');
-        },
+        estimate: () => companyEstimate(c, companyIds),
         read: (r) => (num(r.data?.companies) ? (r.data as CompanyEstimate) : null),
         readChanged: (r) => (num(r.details?.companies) ? { companies: r.details.companies } : null),
         changedCode: 'COMPANIES_CONFIRMATION_REQUIRED',
         credits: (e) => e.companies,
         amount: (e) => `${e.companies} companies`,
-        describe: (e) => {
-          const st = obj(saved.settings);
-          return [
-            `Company sync: ${e.companies} companies${companyIds.length ? ` of the ${companyIds.length} ids of --companies` : Array.isArray(st.tiers) ? ` of tiers ${st.tiers.join(', ')}` : ''}.`,
-            ...(st.assistantId ? [`CRM assistant: ${assistantOf(st)}.`] : []),
-            'Cost: one Epsimo AI assistant thread per company, billed to the company owner as each runs.',
-            ...(balance ? [balance] : []),
-          ];
+        describe: (e) => ('cost' in e
+          ? describeCompanyEstimate(e, null)
+          : [`Company sync: ${e.companies} companies.`, 'Cost: one Epsimo AI assistant thread per company, billed to the company owner as each runs.']),
+        refuse: (e) => {
+          if (e.companies === 0) return 'There is no company to sync. Score them first: lgp company-workbench run';
+          return refuseBlockers(blockerList(e.blockers), companyContext(e));
         },
-        refuse: (e) => (e.companies === 0 ? 'There is no company to sync. Score them first: lgp company-workbench run' : null),
-        question: (e) => `sync ${e.companies} companies to ${assistantOf(obj(saved.settings))}`,
+        question: (e) => `sync ${e.companies} companies to ${assistantOf(e.target)}`,
         start: (e) => c.post('/company-workbench/crm/sync', { ...scope, confirmCompanies: e.companies }),
       });
       if (res?.success && !jsonOutput()) {
