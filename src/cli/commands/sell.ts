@@ -1,14 +1,18 @@
 import { Command } from 'commander';
 import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { registerSellCrmSyncCommands } from './crm-sync.js';
+import { registerSellResponsesCommands } from './sell-responses.js';
+import { registerSellEngagementCommands } from './sell-engagement.js';
 
 // Sell: GET /api/automation/sell/campaigns/assistant (docs/automation-api/24_Sell.md
 // in the LeadGenius repo). Read-only and free. Setting the campaign assistant up
 // (platform key, assistant, connection test) is done in the web app only.
 // lgp 3.4.0: `sell crm-sync ...` (Sell > Sync with CRM), in crm-sync.ts.
+// lgp 3.6.0: `sell responses|radar|signals|suppressions ...` (sell-responses.ts) and
+// `sell engagement ...` (sell-engagement.ts).
 
 export function registerSellCommands(program: Command) {
-  const sell = program.command('sell').description('Sell: campaign assistant status and Sync with CRM');
+  const sell = program.command('sell').description('Sell: campaign assistant status, Sync with CRM, Responses, Signal radar, opt-out list and Engagement workbench');
   const campaigns = sell.command('campaigns').description('Campaigns of Sell > Campaigns');
 
   campaigns
@@ -39,4 +43,6 @@ never returned; summary.tokenHint is its last 4 characters.`)
     });
 
   registerSellCrmSyncCommands(sell);
+  registerSellResponsesCommands(sell);
+  registerSellEngagementCommands(sell);
 }
