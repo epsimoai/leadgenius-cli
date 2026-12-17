@@ -614,6 +614,44 @@ lgp tasks estimate --services <id1,id2,...> --leads <n>
 lgp tasks estimate --services svc-1,svc-2 --leads 250
 ```
 
+### `tasks enrich-client`
+
+Enrich the newest leads of one client with 1 to 5 services (`POST /api/automation/tasks/enrich/client`, `read & write` key), like the Run button of the Enrichment page. **Uses credits.** AWS batch runtime only. Added in 3.3.0.
+
+**Syntax:**
+
+```bash
+lgp tasks enrich-client -c <client-id> --services <id1,id2> [--limit <n>] [--overwrite] [--only-empty <field>] [--search-job <jobId>] [--estimate-only] [--yes]
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | Yes | - | The client (sent as `clientId`) |
+| `--services <ids>` | string | Yes | - | 1 to 5 enrichment service ids of your company: installed catalog services or own-key provider services (sent as `serviceIds`) |
+| `-l, --limit <n>` | integer | No | 100 (server) | Most leads to enrich, 1 to 500 |
+| `--overwrite` | boolean | No | `false` | Call every lead in scope and replace filled values |
+| `--only-empty <field>` | string | No | - | Only leads where this lead field is empty (sent as `onlyEmptyField`) |
+| `--search-job <jobId>` | string | No | - | Only the leads saved by this lead search job (sent as `searchJobId`) |
+| `--estimate-only` | boolean | No | `false` | Print the estimate and stop (free) |
+| `-y, --yes` | boolean | No | `false` | Start without asking |
+
+**Behavior:**
+1. `lgp` sends the scope without `confirm`: the server answers the estimate (free, nothing starts): `estimate` (`leads`, `items`, `credits` as an upper bound, `ownKeyItems`, `perService`), `leadsRead`, `moreLeads`, `capped`, and `owner` (the company owner's credits). `lgp` prints it.
+2. When `owner.sufficient` is `false`, `lgp` stops before asking. Otherwise it asks (without a terminal and without `--yes` it refuses and starts nothing).
+3. It sends the same scope with `confirm: true`, `expectedItems` and `expectedCredits` from the estimate. When the scope or cost changed meanwhile, the server answers 409 `ENRICHMENT_RUN_COST_CHANGED` with the current estimate: on a terminal `lgp` shows it and asks again; with `--yes` it resends once only when the new credits are not higher, otherwise it exits 1.
+4. The start answers 202 `{ jobId, runtime: "aws", enqueued, failed, submittedTaskCount }`. Follow it with `lgp tasks status <jobId>`, `tasks updated-fields` and `tasks failures`.
+
+**Cost:** like the Enrichment page. A catalog service call costs its catalog credits when it returns a result, plus 1 LeadGenius credit per enriched lead, charged to the company owner's Epsimo AI credits by the worker. Own-key provider services cost 0 LeadGenius credits.
+
+**Errors:** 409 `RUN_NOTHING_TO_DO` (no lead in scope needs these services), `ENRICHMENT_RUN_NOT_AVAILABLE` (not on the AWS batch runtime), `BILLING_OWNER_UNKNOWN` / `BILLING_OWNER_NOT_ELIGIBLE`, `SERVICE_OFF`; 402 `INSUFFICIENT_CREDITS`; 404 `CLIENT_NOT_FOUND`, `SERVICE_NOT_FOUND`; 400 `INVALID_ENRICHMENT_RUN_REQUEST`; 503 `ENRICHMENT_PLAN_FAILED`.
+
+```bash
+lgp tasks enrich-client -c acme --services enrichment_123 --limit 100 --estimate-only
+lgp tasks enrich-client -c acme --services enrichment_123 --limit 100
+```
+
 ### `tasks items`
 
 The status of each lead x field item of an AWS batch job (`GET /api/automation/tasks/{jobId}/items`): `running`, `waiting`, `done`, `skipped` or `failed` with an `errorCode`. 409 `JOB_ITEMS_NOT_AVAILABLE` for a Trigger.dev job. Added in 3.2.0.
@@ -760,6 +798,23 @@ lgp companies aggregate -c <client> [--company-name <name>] [--max-leads <n>] [-
 | `-y, --yes` | boolean | No | `false` | Confirm `--force-refresh` without prompting. Use only after the user agreed. |
 
 > **Warning: `--force-refresh` deletes data.** Run it only when the user explicitly asks for it. See [Safety rules](../SKILL.md#safety-rules).
+
+---
+
+### `companies run-pipeline`
+
+The Territory Workbench "Run pipeline" (`POST /api/automation/companies/run-pipeline`, `read & write` key). Reads the client's newest leads, groups them by company and creates or updates up to 20 territory companies of the client per call (lead counts, average score, qualified leads, content analysis, domain, industry, location). Free. Added in 3.3.0.
+
+```bash
+lgp companies run-pipeline <client-id> [--batch-size <n>]
+```
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `<clientId>` | string | Yes | - | The client (sent as `client_id`) |
+| `--batch-size <n>` | integer | No | 200 (server) | Newest leads to read, 1 to 500 |
+
+The answer has `companiesCreated`, `companiesUpdated`, `totalLeadsProcessed`, `processingDurationMs` and `errors`. Errors: 400 `CLIENT_ID_REQUIRED`, `INVALID_BATCH_SIZE`; 404 `CLIENT_NOT_FOUND`; 502 `PIPELINE_FAILED`. Pipeline schedules are not available through the API: run this command on your own schedule.
 
 ---
 
@@ -3170,7 +3225,7 @@ Other refusals: 402 `INSUFFICIENT_CREDITS`, 403 `ENRICHMENT_NOT_ENABLED_FOR_COMP
 
 ## prompts
 
-The company's scoring and cold email prompts, through `/api/automation/prompts/*`: the active text of each prompt, the code default, saved versions, drafts, activation and rollback. Added in lgp 3.2.0. All calls are free.
+The company's scoring and cold email prompts, through `/api/automation/prompts/*`: the active text of each prompt, the code default, saved versions, drafts, activation, rollback and side-by-side tests. Added in lgp 3.2.0 (tests in 3.3.0). All calls are free except `prompts test`.
 
 Kinds: `score` (lead score instruction, 2,000 characters), `cold_email` (rules for all emails, 1,150), `cold_email_1`, `cold_email_2`, `cold_email_3` (800 each). Another kind answers 404 `PROMPT_KIND_NOT_FOUND`.
 
@@ -3192,6 +3247,40 @@ lgp prompts create score --text-file prompt.txt --notes "Stricter geography" --b
 lgp prompts activate score <versionId>
 ```
 
+### `prompts test`
+
+Test a saved version (B) against the company's active prompt (A) on sample leads of one client (`POST /api/automation/prompts/{kind}/tests`, `read & write` key, creator owner or admin). **Uses credits.** No lead is changed. Added in 3.3.0.
+
+```bash
+lgp prompts test <kind> <versionId> -c <client-id> [--leads <n>] [--estimate-only] [--wait [--interval <s>]] [--yes]
+```
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | Yes | - | The client whose leads are the sample; it needs an ICP |
+| `--leads <n>` | integer | No | the maximum | Sample size: at most 10 for `score`, 5 for the cold email kinds |
+| `--estimate-only` | boolean | No | `false` | Print the estimate and stop (free) |
+| `--wait` | boolean | No | `false` | After the start, poll `test-result` until the test is finished |
+| `--interval <s>` | number | No | 5 | Seconds between polls |
+| `-y, --yes` | boolean | No | `false` | Start without asking |
+
+**Behavior:** the same estimate-then-confirm flow as `tasks enrich-client`. The estimate has `leads`, `calls`, `creditsPerCall`, `maxCredits`, `remaining` (the owner's credits) and the two variants. When `remaining` is below `maxCredits`, `lgp` stops before asking. The start sends `confirm: true`, `expectedCalls` and `expectedCredits` (the estimate's `maxCredits`); a changed cost answers 409 `PROMPT_TEST_COST_CHANGED` with the current estimate. The start answers 202 `{ testId, status: "queued" }`.
+
+**Cost:** one AI call per sample lead, variant and changed email slot, at the assistant's thread price, charged to the company owner's Epsimo AI credits.
+
+**Errors:** 402 `INSUFFICIENT_CREDITS`; 503 `BILLING_LOOKUP_FAILED`; 409 `PROMPT_TEST_NO_CHANGE`, `PROMPT_TEST_NO_ICP`, `PROMPT_TEST_NO_LEADS`, `SDR_SETTINGS_MISSING`, `PROMPT_TEST_NOT_AVAILABLE`; 404 `PROMPT_VERSION_NOT_FOUND`, `CLIENT_NOT_FOUND`, `PROMPT_KIND_NOT_FOUND`; 403 `PROMPT_COACH_MANAGER_REQUIRED`.
+
+### `prompts test-result`
+
+The state and result of a test (`GET /api/automation/prompts/tests/{id}`): `status`, `finished`, the variants, the A and B outputs per sample lead, the report and any error. Only the creator of the key that started the test can read it (404 `PROMPT_TEST_NOT_FOUND` otherwise). Added in 3.3.0.
+
+```bash
+lgp prompts test-result <testId> [--wait] [--interval <s>] [--timeout <s>]
+```
+
+`--wait` polls until `finished` is true, or until `--timeout` (default 600 seconds; then exit 1). The outputs quote lead fields: outside-authored data.
+
+
 ---
 
 ## credits
@@ -3208,3 +3297,103 @@ The remaining Epsimo AI credits of the company owner (`GET /api/automation/credi
 lgp credits
 lgp credits --format json
 ```
+
+---
+
+## source-leads
+
+### `source-leads copy`
+
+Copy source leads (lead search results) into your B2B leads, or into your B2B leads and enriched leads, like "Copy to B2B" and "Copy to enrich" in the app (`POST /api/automation/source-leads/copy`, `read & write` key). Free. Added in 3.3.0.
+
+```bash
+lgp source-leads copy <id...> --target b2b|enrich [-c <client-id>]
+```
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `<id...>` | string | Yes | - | 1 to 200 source lead ids, as arguments or comma-separated; repeats are dropped |
+| `--target <target>` | string | Yes | - | `b2b`: B2B leads only; `enrich`: B2B leads and enriched leads |
+| `-c, --client <id>` | string | No | each lead's client | Target client (sent as `clientId`) |
+
+A lead that already exists in the target client (same email; else LinkedIn profile; else full name and company domain) is not created again: only its empty fields are filled. The answer has `counts` per target (`created`, `merged`, `skipped`, `failed`), `results` and `errors` (leads of another company or of a client the key's creator cannot use). Errors: 400 `VALIDATION_ERROR`, 403 `CLIENT_FORBIDDEN`, 503 `DEDUP_UNAVAILABLE` (nothing copied; try again), 500 `COPY_FAILED`.
+
+---
+
+## enrichment-services
+
+The company's enrichment services: the Epsimo AI catalog, own-key provider services and the metadata of the connections saved in the app. Added in 3.3.0. Provider keys are saved and tested in the app only (Settings > Enrichment Workbench > Connections), never through `lgp`.
+
+| Command | Route | Key permission | Creator's role |
+|---------|-------|----------------|----------------|
+| `enrichment-services catalog list` | `GET /enrichment-services/catalog` | read | any member |
+| `enrichment-services catalog install <entryId>` | `POST /enrichment-services/catalog` | admin (full access) | any member |
+| `enrichment-services credentials` | `GET /enrichment-credentials` | read | owner or admin |
+| `enrichment-services provider create` | `POST /enrichment-services/provider` | admin (full access) | owner or admin |
+| `enrichment-services provider update <id>` | `PUT /enrichment-services/provider/{id}` | admin (full access) | owner or admin |
+| `enrichment-services provider delete <id>` | `DELETE /enrichment-services/provider/{id}` | admin (full access) | owner or admin |
+
+### `enrichment-services catalog list`
+
+The preconfigured tools.epsimo.org entries (`entryId`, `name`, `credits`, `cachedCredits`, `requiredInputs`, `needsQuestion`, `needsQueryTemplate`) and the company's enrichment `runtime` (`aws`, `trigger` or `disabled`). Only `aws` can install and run catalog services.
+
+### `enrichment-services catalog install`
+
+```bash
+lgp enrichment-services catalog install <entryId> [--name <name>] [--question <text>] [--query-template <text>] [--idempotency-key <key>]
+```
+
+Adds the company-wide service of one entry. Free to add; each enrichment call with it costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, billed to the company owner. `--question` and `--query-template` (at most 200 characters) are for entries that need them. `--idempotency-key` (8 to 100 letters, digits or `. _ : -`) is sent as the `Idempotency-Key` header: a repeat with the same key returns the service already created (`existing: true`). Errors: 400 `CATALOG_ENTRY_UNKNOWN`, `CATALOG_QUERY_INVALID`, `IDEMPOTENCY_KEY_INVALID`; 403 `BATCH_COMPANY_BLOCKED`, `ENRICHMENT_NOT_ENABLED_FOR_COMPANY`; 409 `ENRICHMENT_CATALOG_NOT_AVAILABLE`, `IDEMPOTENCY_KEY_REUSED`; 502 `ENRICHMENT_CATALOG_CREATE_FAILED`.
+
+### `enrichment-services credentials`
+
+The connections saved in the app, as metadata only: `id`, `provider`, `providerLabel`, `label`, `status` (`untested`, `ok`, `invalid`, `quota`, `network`, `error`) and `createdAt`. No key, key hint or host is returned. Use the `id` as `--credential`.
+
+### `enrichment-services provider create`
+
+```bash
+lgp enrichment-services provider create --preset <provider> --credential <credentialId> [--operation <id>] [--name <name>] [--description <text>] [--mapping-file <path>] [--config-file <path>] [--timeout <s>] [--rate-limit <n>]
+```
+
+| Flag | Required | Description |
+|------|----------|-------------|
+| `--preset <provider>` | Yes | `hunter`, `dropcontact`, `apollo`, `fullenrich`, `lusha` or `custom` (sent as `providerPreset`) |
+| `--credential <id>` | Yes | A connection of the same provider (sent as `credentialId`) |
+| `--operation <id>` | No | `hunter`: `email-finder`, `email-verifier`, `domain-search`; `dropcontact` and `fullenrich`: `enrich-contact`; `apollo`: `people-match`, `organization-enrich`; `lusha`: `person-enrich`. Default: the first one |
+| `--name`, `--description` | No | 1 to 120 and at most 500 characters |
+| `--mapping-file <path>` | No | JSON object `{ "<JSON path of the answer>": "<lead field>" }` (sent as `outputFieldMapping`; default: the operation's mapping) |
+| `--config-file <path>` | No | The custom API definition (`custom` only, sent as `providerConfig`); its host must be the connection's host |
+| `--timeout <s>` | No | 1 to 30 seconds (default 30) |
+| `--rate-limit <n>` | No | 1 to 300 calls per minute (`custom` only) |
+
+The service costs 0 LeadGenius credits per call; the provider bills your own plan. The answer (201) is `{ service }`. Errors: 400 `ENRICHMENT_CREDENTIAL_REQUIRED`, `CREDENTIAL_PROVIDER_MISMATCH`, `CREDENTIAL_HOST_MISMATCH`, `PROVIDER_INVALID`, `PROVIDER_OPERATION_INVALID`, `OUTPUT_MAPPING_INVALID`, `PROVIDER_SERVICE_FIELD_INVALID` (`details.field` names the field); 403 `CREDENTIAL_MANAGER_REQUIRED`; 404 `CREDENTIAL_NOT_FOUND`; 422 when the row would not pass the worker's check; 502 `PROVIDER_SERVICE_CREATE_FAILED`.
+
+### `enrichment-services provider update`
+
+```bash
+lgp enrichment-services provider update <id> [--credential <id>] [--operation <id>] [--name <name>] [--description <text>] [--mapping-file <path>] [--config-file <path>] [--timeout <s>] [--rate-limit <n>] [--active true|false]
+```
+
+Sends only the options given; at least one is needed. The provider itself never changes. A service of another company answers 404 `NOT_FOUND`.
+
+### `enrichment-services provider delete`
+
+```bash
+lgp enrichment-services provider delete <id> [--yes]
+```
+
+Unlinks the service from its connection, then deletes it; the saved key stays. Asks for confirmation (without a terminal and without `--yes` it refuses). The answer is `{ deleted: true, id }`.
+
+---
+
+## sell
+
+### `sell campaigns assistant`
+
+The status of the company's Sell > Campaigns campaign assistant (`GET /api/automation/sell/campaigns/assistant`, `read` key). Free and read-only: it never calls Epsimo AI Agents or the engagement platform. Added in 3.3.0.
+
+```bash
+lgp sell campaigns assistant
+```
+
+The answer has `target` (`platform`: `woodpecker`, `smartlead` or `lemlist`, the Epsimo AI project and assistant, or `null` when none is set up), `memberState` (`ready`, `not_ready`, `unknown`), `summary` (`tokenHint`: the last 4 characters of the saved key, `lastTestAt`, `lastTestOk`, `mailboxCount`, who checked it), `lists` and `maxLeads` (`1` for an MCP assistant). Setting the assistant up is web only. Errors: 502 `SETTINGS_READ_FAILED`, 503 `TENANT_LOOKUP_FAILED`.

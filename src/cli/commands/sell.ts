@@ -1,0 +1,38 @@
+import { Command } from 'commander';
+import { getClient, formatOutput, jsonOutput } from '../index.js';
+
+// Sell: GET /api/automation/sell/campaigns/assistant (docs/automation-api/24_Sell.md
+// in the LeadGenius repo). Read-only and free. Setting the campaign assistant up
+// (platform key, assistant, connection test) is done in the web app only.
+
+export function registerSellCommands(program: Command) {
+  const sell = program.command('sell').description('Sell > Campaigns (read-only through the API)');
+  const campaigns = sell.command('campaigns').description('Campaigns of Sell > Campaigns');
+
+  campaigns
+    .command('assistant')
+    .description('Status of the company\'s campaign assistant: platform, Epsimo AI assistant, last connection test (free)')
+    .addHelpText('after', `
+Setting the assistant up is web only: in the app, Sell > Campaigns > Campaign
+assistant (it needs the Epsimo AI project owner signed in). The platform key is
+never returned; summary.tokenHint is its last 4 characters.`)
+    .action(async () => {
+      const res = await getClient().get('/sell/campaigns/assistant');
+      formatOutput(res);
+      if (!res.success || jsonOutput()) return;
+      const d = res.data ?? {};
+      if (!d.target) {
+        console.error('No campaign assistant is set up. Set it up in the app: Sell > Campaigns > Campaign assistant.');
+        return;
+      }
+      const s = d.summary ?? {};
+      const state: Record<string, string> = {
+        ready: 'ready',
+        not_ready: 'not ready (changes are off or the last connection test failed)',
+        unknown: 'unknown (no saved connection test)',
+      };
+      console.error(`Campaign assistant on ${d.target.platform ?? '?'}${d.target.custom === 'mcp' ? ' (through an MCP server, send only)' : ''}: ${state[d.memberState] ?? d.memberState ?? '?'}.`);
+      if (s.lastTestAt) console.error(`Last test ${s.lastTestOk ? 'passed' : 'failed'} at ${s.lastTestAt}${s.checkedByName ? ` by ${s.checkedByName}` : ''}${typeof s.mailboxCount === 'number' ? `, ${s.mailboxCount} sending mailboxes` : ''}.`);
+      if (d.maxLeads === 1) console.error('The first send of an MCP assistant is limited to 1 lead.');
+    });
+}

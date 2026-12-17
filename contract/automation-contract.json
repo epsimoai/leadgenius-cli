@@ -264,6 +264,16 @@
       "gap": "MCP: admin, user or company management, kept off MCP."
     },
     {
+      "id": "companies.run_pipeline",
+      "method": "POST",
+      "path": "/companies/run-pipeline",
+      "permission": "write",
+      "cli": "companies run-pipeline",
+      "cliSince": "3.3.0",
+      "mcp": "run_territory_pipeline",
+      "docs": "docs/automation-api/04_Territory_Companies.md"
+    },
+    {
       "id": "companies.get",
       "method": "GET",
       "path": "/companies/{id}",
@@ -425,6 +435,16 @@
       "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
     },
     {
+      "id": "enrichment_credentials.list",
+      "method": "GET",
+      "path": "/enrichment-credentials",
+      "permission": "read",
+      "cli": "enrichment-services credentials",
+      "cliSince": "3.3.0",
+      "mcp": "list_enrichment_credentials",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
+    },
+    {
       "id": "enrichment_services.list",
       "method": "GET",
       "path": "/enrichment-services",
@@ -443,6 +463,56 @@
       "mcp": null,
       "docs": "docs/automation-api/17_Enrichment_Services.md",
       "gap": "CLI: no lgp command yet; use curl. MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "enrichment_services.catalog.list",
+      "method": "GET",
+      "path": "/enrichment-services/catalog",
+      "permission": "read",
+      "cli": "enrichment-services catalog list",
+      "cliSince": "3.3.0",
+      "mcp": "list_catalog_services",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
+    },
+    {
+      "id": "enrichment_services.catalog.install",
+      "method": "POST",
+      "path": "/enrichment-services/catalog",
+      "permission": "admin",
+      "cli": "enrichment-services catalog install",
+      "cliSince": "3.3.0",
+      "mcp": "install_catalog_service",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
+    },
+    {
+      "id": "enrichment_services.provider.create",
+      "method": "POST",
+      "path": "/enrichment-services/provider",
+      "permission": "admin",
+      "cli": "enrichment-services provider create",
+      "cliSince": "3.3.0",
+      "mcp": "create_provider_service",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
+    },
+    {
+      "id": "enrichment_services.provider.update",
+      "method": "PUT",
+      "path": "/enrichment-services/provider/{id}",
+      "permission": "admin",
+      "cli": "enrichment-services provider update",
+      "cliSince": "3.3.0",
+      "mcp": "update_provider_service",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
+    },
+    {
+      "id": "enrichment_services.provider.delete",
+      "method": "DELETE",
+      "path": "/enrichment-services/provider/{id}",
+      "permission": "admin",
+      "cli": "enrichment-services provider delete",
+      "cliSince": "3.3.0",
+      "mcp": "delete_provider_service",
+      "docs": "docs/automation-api/17_Enrichment_Services.md"
     },
     {
       "id": "enrichment_services.get",
@@ -842,6 +912,16 @@
       "docs": "docs/automation-api/20_Prompts.md"
     },
     {
+      "id": "prompts.tests.get",
+      "method": "GET",
+      "path": "/prompts/tests/{id}",
+      "permission": "read",
+      "cli": "prompts test-result",
+      "cliSince": "3.3.0",
+      "mcp": "get_prompt_test",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
       "id": "prompts.activate",
       "method": "POST",
       "path": "/prompts/{kind}/activate",
@@ -859,6 +939,17 @@
       "cli": "prompts rollback",
       "cliSince": "3.2.0",
       "mcp": "rollback_prompt",
+      "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "prompts.tests.start",
+      "method": "POST",
+      "path": "/prompts/{kind}/tests",
+      "permission": "write",
+      "paid": true,
+      "cli": "prompts test",
+      "cliSince": "3.3.0",
+      "mcp": "start_prompt_test",
       "docs": "docs/automation-api/20_Prompts.md"
     },
     {
@@ -880,6 +971,16 @@
       "cliSince": "3.2.0",
       "mcp": "get_prompt_version",
       "docs": "docs/automation-api/20_Prompts.md"
+    },
+    {
+      "id": "sell.campaigns.assistant",
+      "method": "GET",
+      "path": "/sell/campaigns/assistant",
+      "permission": "read",
+      "cli": "sell campaigns assistant",
+      "cliSince": "3.3.0",
+      "mcp": "get_campaign_assistant_status",
+      "docs": "docs/automation-api/24_Sell.md"
     },
     {
       "id": "shares.list",
@@ -930,6 +1031,16 @@
       "mcp": null,
       "docs": "docs/automation-api/15_Shared_Links.md",
       "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
+      "id": "source_leads.copy",
+      "method": "POST",
+      "path": "/source-leads/copy",
+      "permission": "write",
+      "cli": "source-leads copy",
+      "cliSince": "3.3.0",
+      "mcp": "copy_source_leads",
+      "docs": "docs/automation-api/23_Source_Leads.md"
     },
     {
       "id": "tables.list",
@@ -1008,6 +1119,17 @@
       "paid": true,
       "cli": "tasks enrich",
       "mcp": "enrich_lead",
+      "docs": "docs/automation-api/03_Tasks.md"
+    },
+    {
+      "id": "tasks.enrich.client",
+      "method": "POST",
+      "path": "/tasks/enrich/client",
+      "permission": "write",
+      "paid": true,
+      "cli": "tasks enrich-client",
+      "cliSince": "3.3.0",
+      "mcp": "enrich_client_leads",
       "docs": "docs/automation-api/03_Tasks.md"
     },
     {
@@ -1350,6 +1472,20 @@
       "cliSince": "3.2.0",
       "mcp": "get_workflow_run_leads",
       "docs": "docs/automation-api/19_Workbench.md"
+    }
+  ],
+  "notExposed": [
+    {
+      "id": "companies.schedules",
+      "webRoute": "GET|POST|PUT|DELETE /api/territory-workbench/schedule",
+      "plannedPath": "/companies/schedule",
+      "reason": "Decision 16: not exposed. The Trigger.dev task 'pipeline-schedule-task' (src/trigger/pipeline/pipeline-schedule-task.ts) cannot run a schedule: the PipelineSchedule model is commented out of amplify/data/resource.ts on dev-tt-new and dev-tt-new-102026 (no getPipelineSchedule/listPipelineSchedules in AppSync), and the task POSTs /api/territory-workbench/run-pipeline without credentials, which that route refuses (401). Run the pipeline with POST /api/automation/companies/run-pipeline instead."
+    },
+    {
+      "id": "sell.campaigns.assistant.setup",
+      "webRoute": "POST /api/sell/campaign-assistant/setup, POST /api/sell/campaign-assistant/test, GET /api/sell/campaign-assistant/read",
+      "plannedPath": "(none)",
+      "reason": "Web only (campaign platforms design, decision 14): setting up the campaign assistant saves a third-party platform key and needs the Epsimo AI project owner signed in (backend2 accepts only their own user token for tool keys and assistant writes; lgp_ keys cannot get one). The read-only status is GET /api/automation/sell/campaigns/assistant."
     }
   ]
 }

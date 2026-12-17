@@ -1,6 +1,6 @@
 {
   "name": "leadgenius-cli",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "LeadGenius Pro CLI — B2B lead management, enrichment, scoring, and automation",
   "main": "dist/cli/index.js",
   "types": "dist/cli/index.d.ts",

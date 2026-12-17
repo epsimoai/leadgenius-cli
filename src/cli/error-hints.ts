@@ -4,7 +4,8 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // Readable explanations of the refusals that the automation routes share.
 // Codes and their meaning: docs/automation-api/01_Authentication.md ("Who a key
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
-// Workbench, 22 Credits, 03 Tasks, 08 Tables) of the LeadGenius repo.
+// Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
+// 23 Source Leads, 24 Sell, 04 Territory Companies) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -65,6 +66,63 @@ export function errorHint(res: ApiResponse): string | undefined {
         : 'The credit estimate changed. Run the command again to confirm the new estimate.';
     case 'NOT_FOUND_OR_ACCESS_DENIED':
       return "Not found, or it belongs to a client that the key's creator cannot access.";
+    // --- lgp 3.3.0 routes ---
+    case 'ENRICHMENT_RUN_COST_CHANGED':
+    case 'PROMPT_TEST_COST_CHANGED': {
+      const e = d.estimate && typeof d.estimate === 'object' ? d.estimate : {};
+      const credits = e.credits ?? e.maxCredits;
+      return `The scope or cost changed since the estimate${credits !== undefined ? ` (now at most ${credits} credits${e.items !== undefined ? ` for ${e.items} calls` : e.calls !== undefined ? ` for ${e.calls} calls` : ''})` : ''}. Nothing was started. Run the command again to see and confirm the new estimate.`;
+    }
+    case 'RUN_NOTHING_TO_DO':
+      return 'No lead in scope needs these services: their output fields are already filled. Use --overwrite to replace values, or another --services / --only-empty.';
+    case 'ENRICHMENT_RUN_NOT_AVAILABLE':
+    case 'ENRICHMENT_CATALOG_NOT_AVAILABLE':
+    case 'PROMPT_TEST_NOT_AVAILABLE':
+      return 'This needs the AWS batch runtime, which is not enabled for your company on this site. `lgp enrichment-services catalog list` shows the runtime.';
+    case 'BILLING_OWNER_UNKNOWN':
+    case 'BILLING_OWNER_NOT_ELIGIBLE':
+      return 'The company owner has no connected Epsimo AI project to bill. The owner connects one in the LeadGenius app.';
+    case 'BILLING_LOOKUP_FAILED':
+      return "The company owner's credits could not be checked. Nothing was called or charged. Try again in a minute.";
+    case 'CREDENTIAL_MANAGER_REQUIRED':
+    case 'PROMPT_COACH_MANAGER_REQUIRED':
+      return "Only a company owner or admin can do this. A key acts as the person who created it, with that person's current role: use a key created by an owner or admin.";
+    case 'ENRICHMENT_CREDENTIAL_REQUIRED':
+    case 'CREDENTIAL_NOT_FOUND':
+      return 'Name a connection saved in the app with --credential (ids: lgp enrichment-services credentials). Keys are saved in the app only: Settings > Enrichment Workbench > Connections.';
+    case 'CREDENTIAL_PROVIDER_MISMATCH':
+      return 'The connection is for another provider. Pick a connection whose provider matches --preset (lgp enrichment-services credentials).';
+    case 'CREDENTIAL_HOST_MISMATCH':
+      return "A custom API may only call the host of its connection. Fix the host in --config-file, or use the connection saved for that host.";
+    case 'PROVIDER_INVALID':
+    case 'PROVIDER_OPERATION_INVALID':
+      return 'Unknown provider or operation. See lgp enrichment-services provider --help for the list.';
+    case 'OUTPUT_MAPPING_INVALID':
+    case 'OUTPUT_MAPPING_WHOLE_ANSWER_REFUSED':
+    case 'PROVIDER_SERVICE_FIELD_INVALID':
+      return d.field ? `Field to fix: ${d.field}.` : undefined;
+    case 'CATALOG_ENTRY_UNKNOWN':
+      return 'Unknown catalog entry. List the entry ids with: lgp enrichment-services catalog list';
+    case 'IDEMPOTENCY_KEY_REUSED':
+      return 'This --idempotency-key was already used to install another service. Use a new key.';
+    case 'PROMPT_TEST_NO_ICP':
+      return 'The client has no ICP. Add one in the app before testing a prompt on its leads.';
+    case 'PROMPT_TEST_NO_LEADS':
+      return 'The client has no lead the test can use. Pick another client with -c.';
+    case 'PROMPT_TEST_NO_CHANGE':
+      return 'This version is the same as the active prompt: there is nothing to compare.';
+    case 'SDR_SETTINGS_MISSING':
+      return 'The company has no SDR AI settings yet. Set them up in the app first.';
+    case 'PROMPT_TEST_NOT_FOUND':
+      return 'Unknown or expired test, or a test started by another person (only the creator of the key that started it can read it).';
+    case 'CLIENT_FORBIDDEN':
+      return "The key's creator cannot use this client. Pick a client they have access to (lgp clients list).";
+    case 'CLIENT_NOT_FOUND':
+      return "No client with this id in your company, or one the key's creator cannot use. List them with: lgp clients list";
+    case 'DEDUP_UNAVAILABLE':
+      return 'The duplicate check could not read the target leads, so nothing was copied. Try again.';
+    case 'SERVICE_OFF':
+      return 'This enrichment service is turned off. Turn it on in the app, or with lgp enrichment-services provider update <id> --active true for a provider service.';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;

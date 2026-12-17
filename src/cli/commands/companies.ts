@@ -1,7 +1,8 @@
 import { Command } from 'commander';
-import { getClient, formatOutput } from '../index.js';
+import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { resolveClient } from '../client-picker.js';
 import { confirmDestructive } from '../secrets.js';
+import { intFlag } from '../cmd-helpers.js';
 
 export function registerCompaniesCommands(program: Command) {
   const companies = program.command('companies').description('Territory company commands');
@@ -63,6 +64,28 @@ export function registerCompaniesCommands(program: Command) {
       if (options.forceRefresh) body.forceRefresh = true;
       if (options.maxLeads) body.maxLeads = Number(options.maxLeads);
       formatOutput(await c.post('/companies/aggregate', body));
+    });
+
+  // lgp 3.3.0: POST /companies/run-pipeline (docs/automation-api/04_Territory_Companies.md). Free.
+  companies
+    .command('run-pipeline <clientId>')
+    .description("Territory Workbench \"Run pipeline\": group the client's newest leads by company and create or update up to 20 territory companies per call (free)")
+    .option('--batch-size <n>', 'Newest leads to read, 1 to 500 (server default 200)')
+    .addHelpText('after', `
+Pipeline schedules are not available through the API (they cannot run on the
+server today). Run this command on your own schedule instead.`)
+    .action(async (clientId, options) => {
+      const batchSize = intFlag(options.batchSize, '--batch-size', 1, 500);
+      if (batchSize === null) return;
+      const body: Record<string, any> = { client_id: clientId };
+      if (batchSize !== undefined) body.batchSize = batchSize;
+      const res = await getClient().post('/companies/run-pipeline', body);
+      formatOutput(res);
+      const d = res.data ?? {};
+      if (res.success && !jsonOutput()) {
+        console.error(`${d.companiesCreated ?? 0} companies created, ${d.companiesUpdated ?? 0} updated from ${d.totalLeadsProcessed ?? 0} leads.`);
+        if (Array.isArray(d.errors) && d.errors.length) console.error(`${d.errors.length} errors: see the errors field (--format json).`);
+      }
     });
 
   const events = companies.command('events').description('Company events');
