@@ -90,7 +90,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **24 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
+- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -205,6 +205,8 @@ lgp tasks copyright --lead <id>  # trigger AI content
 lgp tasks score --lead <id>      # trigger scoring
 lgp tasks score --lead <id1>,<id2> --overwrite   # re-score fields that have a value
 lgp tasks estimate --services <id1>,<id2> --leads 250   # credits, balance and duration before an enrichment (free)
+lgp tasks enrich-client -c <client> --services <id1>,<id2> [--limit 100] --estimate-only   # 3.3.0: estimate of a client-wide run (free)
+lgp tasks enrich-client -c <client> --services <id1>,<id2> [--limit 100]   # paid: shows the estimate and asks unless --yes
 lgp tasks items <jobId>          # status of each lead x field item (AWS batch jobs)
 lgp tasks updated-fields <jobId> # the fields an enrichment job wrote, per lead
 lgp tasks failures <jobId>       # error codes, counts, hints and affected leads
@@ -232,6 +234,7 @@ lgp companies leads <id>         # leads for a company
 lgp companies content-analysis <id>
 lgp companies aggregate -c <client>
 lgp companies aggregate -c <client> --company-name "Acme" --force-refresh   # deletes and rebuilds; asks for confirmation
+lgp companies run-pipeline <client> [--batch-size 200]   # 3.3.0: Territory Workbench "Run pipeline" (free, up to 20 companies per call)
 lgp companies events list -c <client>
 lgp companies events create --company-id <territoryCompanyId> --type new_lead --title "New lead"
 lgp companies events generate -c <client>
@@ -391,9 +394,11 @@ lgp prompts get <kind> <versionId>
 lgp prompts create <kind> --text-file prompt.txt [--notes "..."] [--based-on <n>]   # saves a draft
 lgp prompts activate <kind> <versionId|default>   # admin key; asks for confirmation
 lgp prompts rollback <kind>                    # admin key; asks for confirmation
+lgp prompts test <kind> <versionId> -c <client> [--leads 5] [--estimate-only] [--wait]   # 3.3.0: A/B test on sample leads (paid)
+lgp prompts test-result <testId> [--wait]
 ```
 
-All prompt calls are free. Reading one version and every change need a key created by a company owner or admin. Activate and rollback change every later run of the company.
+`prompts test` compares a saved version with the active prompt on sample leads of a client: one AI call per sample lead, variant and changed email slot, charged to the company owner's Epsimo AI credits. It shows the estimate and asks unless `--yes`, and refuses without a terminal. No lead is changed. The other prompt calls are free. Reading one version and every change need a key created by a company owner or admin. Activate and rollback change every later run of the company.
 
 ### credits — Company Credit Balance (3.2.0)
 
@@ -402,6 +407,36 @@ lgp credits                      # remaining Epsimo AI credits of the company ow
 ```
 
 Needs only the API key (no Epsimo AI token, unlike `lgp epsimo credits`). The company owner pays for every AI or batch run of the company, whoever starts it.
+
+### source-leads - Copy Lead Search Results (3.3.0)
+
+```bash
+lgp source-leads copy <id1> <id2> --target b2b       # into B2B leads
+lgp source-leads copy <id1>,<id2> --target enrich -c <client>   # into B2B leads and enriched leads
+```
+
+Free, 1 to 200 ids per call. A lead that already exists in the target client is not created again: only its empty fields are filled.
+
+### enrichment-services - Catalog and Provider Services (3.3.0)
+
+```bash
+lgp enrichment-services catalog list               # Epsimo AI catalog entries, credits, and your enrichment runtime
+lgp enrichment-services catalog install <entryId> [--idempotency-key <key>]   # full access key
+lgp enrichment-services credentials                # connections saved in the app (metadata only, never a key)
+lgp enrichment-services provider create --preset hunter --credential <credentialId> [--operation email-finder]
+lgp enrichment-services provider update <id> --active false
+lgp enrichment-services provider delete <id>       # asks for confirmation
+```
+
+A catalog service call costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, billed to the company owner. Provider services use a key your company saved in the app (Settings > Enrichment Workbench > Connections) and cost 0 LeadGenius credits. Provider keys are never sent through `lgp`. Catalog install and the provider commands need a full access key; the provider commands and `credentials` also need a key created by a company owner or admin.
+
+### sell - Campaign Assistant Status (3.3.0)
+
+```bash
+lgp sell campaigns assistant    # platform, assistant, last connection test (read-only, free)
+```
+
+Setting the assistant up stays in the app (Sell > Campaigns).
 
 ### shares — Shared Links
 
@@ -624,11 +659,12 @@ The tool list and error codes are in the MCP guide of the LeadGenius API docs (`
 
 These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Use the web app at https://app.leadgenius.app:
 
-- Territory Workbench
+- Territory Workbench pipeline schedules (run `lgp companies run-pipeline` on your own schedule instead)
 - Enrichment Copilot, the Workbench agent chat and the Prompt Coach chat
-- Saved enrichment credentials (provider keys)
+- Saving and testing provider keys (connections); `lgp enrichment-services credentials` lists their metadata
+- Setting up the Sell > Campaigns campaign assistant; `lgp sell campaigns assistant` reads its status
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`).
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0.
 
 ## Changelog
 

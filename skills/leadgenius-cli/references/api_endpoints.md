@@ -5096,6 +5096,89 @@ Any key of the job's company may read the results, whoever started the job; a jo
 
 ---
 
+## Source leads (lgp 3.3.0)
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| POST | `/source-leads/copy` | read & write | `source-leads copy <ids...> --target b2b\|enrich [-c <client>]` |
+
+- **Body:** `{ "leadIds": ["s-1", "s-2"], "target": "b2b" | "enrich", "clientId"?: "acme" }` (1 to 200 ids). Free.
+- **Answer:** `{ target, counts: { b2b: { created, merged, skipped, failed }, enrich?: { ... } }, results: [{ sourceLeadId, b2b: { outcome, targetId }, enrich? }], errors }`. A duplicate (same email; else LinkedIn profile; else full name and company domain) is not created again; only its empty fields are filled.
+- **Errors:** 400 `VALIDATION_ERROR`, 403 `CLIENT_FORBIDDEN`, 503 `DEDUP_UNAVAILABLE`, 500 `COPY_FAILED`.
+
+---
+
+## Client-wide enrichment (lgp 3.3.0)
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| POST | `/tasks/enrich/client` | read & write | `tasks enrich-client -c <client> --services <ids>` |
+
+- **Body:** `{ clientId, serviceIds (1 to 5), limit? (1 to 500, default 100), overwrite?, onlyEmptyField?, searchJobId?, confirm?, expectedItems?, expectedCredits? }`.
+- **Without `confirm`** (free): `{ clientId, clientName, estimate: { leads, items, credits, ownKeyItems, perService, priceSource }, costText, leadsRead, moreLeads, matchedLeads, capped, owner: { available, sufficient, message }, confirmWith: { confirm: true, expectedItems, expectedCredits } }`.
+- **With `confirm: true`** and the estimate's `items` and `credits`: 202 `{ jobId, runtime: "aws", enqueued, failed, submittedTaskCount, estimate, ... }`. Follow it with `GET /tasks/{jobId}`.
+- **Cost:** catalog credits per call with a result plus 1 LeadGenius credit per enriched lead, charged to the company owner's Epsimo AI credits; own-key provider services 0 LeadGenius credits.
+- **Errors:** 409 `ENRICHMENT_RUN_COST_CHANGED` (`details.estimate` is the current one), `RUN_NOTHING_TO_DO`, `ENRICHMENT_RUN_NOT_AVAILABLE`, `BILLING_OWNER_UNKNOWN`, `BILLING_OWNER_NOT_ELIGIBLE`, `SERVICE_OFF`; 402 `INSUFFICIENT_CREDITS`; 404 `CLIENT_NOT_FOUND`, `SERVICE_NOT_FOUND`; 400 `INVALID_ENRICHMENT_RUN_REQUEST`; 503 `ENRICHMENT_PLAN_FAILED`.
+
+---
+
+## Prompt tests (lgp 3.3.0)
+
+| Method | Path | Key | Creator's role | lgp |
+|--------|------|-----|----------------|-----|
+| POST | `/prompts/{kind}/tests` | read & write | owner or admin | `prompts test <kind> <versionId> -c <client>` |
+| GET | `/prompts/tests/{id}` | read | owner or admin, the same creator | `prompts test-result <testId>` |
+
+- **Body:** `{ versionId, clientId, leadCount? (score: 10, cold email kinds: 5 at most), confirm?, expectedCalls?, expectedCredits? }`.
+- **Without `confirm`** (free): `{ estimate: { testKind, changedKind, leads, slots, calls, creditsPerCall, maxCredits, remaining, checkUnavailable, variants: { a, b } } }`.
+- **With `confirm: true`**, `expectedCalls` = `estimate.calls` and `expectedCredits` = `estimate.maxCredits`: 202 `{ testId, status: "queued", estimate }`.
+- **Result:** `{ testId, status, finished, testKind, changedKind, variants, leads: [{ label, rows: [{ slot, a, b }] }], report, error, note }`.
+- **Errors:** 409 `PROMPT_TEST_COST_CHANGED` (`details.estimate`), `PROMPT_TEST_NO_CHANGE`, `PROMPT_TEST_NO_ICP`, `PROMPT_TEST_NO_LEADS`, `SDR_SETTINGS_MISSING`, `PROMPT_TEST_NOT_AVAILABLE`; 402 `INSUFFICIENT_CREDITS`; 503 `BILLING_LOOKUP_FAILED`; 404 `PROMPT_VERSION_NOT_FOUND`, `CLIENT_NOT_FOUND`, `PROMPT_KIND_NOT_FOUND`, `PROMPT_TEST_NOT_FOUND`; 400 `PROMPT_TEST_SOURCE_REQUIRED`, `PROMPT_TEST_CLIENT_REQUIRED`; 403 `PROMPT_COACH_MANAGER_REQUIRED`.
+
+---
+
+## Enrichment catalog, provider services and connections (lgp 3.3.0)
+
+| Method | Path | Key | Creator's role | lgp |
+|--------|------|-----|----------------|-----|
+| GET | `/enrichment-services/catalog` | read | any member | `enrichment-services catalog list` |
+| POST | `/enrichment-services/catalog` | admin | any member | `enrichment-services catalog install <entryId>` |
+| GET | `/enrichment-credentials` | read | owner or admin | `enrichment-services credentials` |
+| POST | `/enrichment-services/provider` | admin | owner or admin | `enrichment-services provider create` |
+| PUT | `/enrichment-services/provider/{id}` | admin | owner or admin | `enrichment-services provider update <id>` |
+| DELETE | `/enrichment-services/provider/{id}` | admin | owner or admin | `enrichment-services provider delete <id>` |
+
+- **Catalog list:** `{ entries: [{ entryId, name, endpoint, credits, cachedCredits, requiredInputs, defaultOutputFieldMapping, category, needsQuestion, needsQueryTemplate }], runtime }`.
+- **Catalog install:** `{ entryId, name?, question?, queryTemplate? }`, optional `Idempotency-Key` header (8 to 100 of `A-Z a-z 0-9 . _ : -`). Answers `{ service, existing? }`. Errors: 400 `CATALOG_ENTRY_UNKNOWN`, `CATALOG_QUERY_INVALID`, `IDEMPOTENCY_KEY_INVALID`; 403 `BATCH_COMPANY_BLOCKED`, `ENRICHMENT_NOT_ENABLED_FOR_COMPANY`; 409 `ENRICHMENT_CATALOG_NOT_AVAILABLE`, `IDEMPOTENCY_KEY_REUSED`; 502 `ENRICHMENT_CATALOG_CREATE_FAILED`.
+- **Connections:** `{ credentials: [{ id, provider, providerLabel, label, status, createdAt }] }`. Never a key, key hint or host. Keys are saved in the app only.
+- **Provider create:** `{ providerPreset, credentialId, providerOperation?, name?, description?, outputFieldMapping?, providerConfig? (custom), timeout? (1 to 30 s), rateLimitPerMinute? (custom, 1 to 300) }`. 201 `{ service }` with `costPerRequest: 0`. **Update:** any of those fields except `providerPreset`, plus `isActive`. **Delete:** `{ deleted: true, id }`; the connection stays.
+- **Provider errors:** 400 `ENRICHMENT_CREDENTIAL_REQUIRED`, `CREDENTIAL_PROVIDER_MISMATCH`, `CREDENTIAL_HOST_MISMATCH`, `PROVIDER_INVALID`, `PROVIDER_OPERATION_INVALID`, `OUTPUT_MAPPING_INVALID`, `PROVIDER_SERVICE_FIELD_INVALID` (`details.field`); 403 `CREDENTIAL_MANAGER_REQUIRED`; 404 `CREDENTIAL_NOT_FOUND`, `NOT_FOUND`; 422 (the worker's check); 502 `PROVIDER_SERVICE_CREATE_FAILED`, `PROVIDER_SERVICE_UPDATE_FAILED`, `PROVIDER_SERVICE_DELETE_FAILED`.
+
+---
+
+## Territory pipeline (lgp 3.3.0)
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| POST | `/companies/run-pipeline` | read & write | `companies run-pipeline <clientId> [--batch-size <n>]` |
+
+- **Body:** `{ "client_id": "acme", "batchSize"?: 200 }` (1 to 500). Free.
+- **Answer:** `{ companiesCreated, companiesUpdated, totalLeadsProcessed, totalEventsGenerated, processingDurationMs, errors }` (up to 20 companies per call).
+- **Errors:** 400 `CLIENT_ID_REQUIRED`, `INVALID_BATCH_SIZE`; 404 `CLIENT_NOT_FOUND`; 502 `PIPELINE_FAILED`. Pipeline schedules have no API route.
+
+---
+
+## Sell (lgp 3.3.0)
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/campaigns/assistant` | read | `sell campaigns assistant` |
+
+- **Answer:** `{ view, memberState: "ready" | "not_ready" | "unknown", target: { platform, projectId, assistantId, assistantName, custom } | null, summary: { tokenHint, allowWrite, lastTestAt, lastTestOk, mailboxCount, instructionsVersion, checkedBy, checkedByName, checkedAt }, lists, maxLeads }`. Free and read-only; setting the assistant up is web only.
+- **Errors:** 502 `SETTINGS_READ_FAILED`, 503 `TENANT_LOOKUP_FAILED`.
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.
