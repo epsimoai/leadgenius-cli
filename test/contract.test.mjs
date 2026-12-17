@@ -89,6 +89,13 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('the 3.3.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new330 = contract.operations.filter((op) => op.cliSince === '3.3.0');
+  assert.ok(new330.length >= 12, `expected the 3.3.0 operations in the contract, got ${new330.length}`);
+  for (const op of new330) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+});
+
 test('the 3.2.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new320 = contract.operations.filter((op) => op.cliSince === '3.2.0');
@@ -139,6 +146,8 @@ function placeholder(name, home) {
   if (/file|csv|input/i.test(name)) return join(home, 'input.json');
   if (/^--?out$|--out/.test(name)) return join(home, 'out.csv');
   if (name === '--step') return 'icp';
+  if (name === '--target') return 'b2b';
+  if (name === '--preset') return 'hunter';
   if (name === '--fields') return 'email';
   if (/email/i.test(name)) return 'a@example.com';
   return '1';
@@ -183,8 +192,12 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0 routes were actually exercised.
-  for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate']) {
+  // The new 3.2.0 and 3.3.0 routes were actually exercised.
+  for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
+    // 3.3.0
+    'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
+    'GET /enrichment-services/catalog', 'POST /enrichment-services/catalog', 'POST /enrichment-services/provider',
+    'DELETE /enrichment-services/provider/1', 'GET /sell/campaigns/assistant', 'POST /companies/run-pipeline']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }
