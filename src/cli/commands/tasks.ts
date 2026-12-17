@@ -1,8 +1,12 @@
 import { Command } from 'commander';
-import { getClient, formatOutput } from '../index.js';
-import { fail } from '../utils.js';
+import { getClient, formatOutput, jsonOutput } from '../index.js';
+import { BUY_CREDITS_MESSAGE, fail } from '../utils.js';
 import { explainError } from '../error-hints.js';
 import { intFlag, list } from '../cmd-helpers.js';
+import { detailsEstimate, runPaidStart } from '../paid-start.js';
+
+const CLIENT_ENRICH_MAX_SERVICES = 5;
+const CLIENT_ENRICH_MAX_LEADS = 500;
 
 export function registerTasksCommands(program: Command) {
   const tasks = program.command('tasks').description('Background task commands');
@@ -88,6 +92,73 @@ export function registerTasksCommands(program: Command) {
       if (stop) {
         console.error(`A start would stop at once: ${stop}.`);
         explainError({ success: false, code: stop });
+      }
+    });
+
+  // --- lgp 3.3.0: client-wide enrichment (POST /tasks/enrich/client, docs/automation-api/03_Tasks.md) ---
+
+  tasks
+    .command('enrich-client')
+    .description('Enrich the newest leads of one client with 1 to 5 services. Shows the estimate and asks first unless --yes. Uses Epsimo AI credits of the company owner')
+    .requiredOption('-c, --client <id>', 'Client id (lgp clients list)')
+    .requiredOption('--services <ids>', `Comma-separated enrichment service ids of your company, 1 to ${CLIENT_ENRICH_MAX_SERVICES} (catalog or own-key provider services)`)
+    .option('-l, --limit <n>', `Most leads to enrich, 1 to ${CLIENT_ENRICH_MAX_LEADS} (server default 100)`)
+    .option('--overwrite', 'Call every lead in scope and replace filled values (default: only leads whose output field is empty)', false)
+    .option('--only-empty <field>', 'Only leads where this lead field is empty')
+    .option('--search-job <jobId>', 'Only the leads saved by this lead search job')
+    .option('--estimate-only', 'Print the estimate and stop (free)', false)
+    .option('-y, --yes', 'Start without asking (the server still checks the estimate)', false)
+    .addHelpText('after', `
+Cost, like the Enrichment page: a catalog service call costs its catalog credits
+when it returns a result, plus 1 LeadGenius credit per enriched lead, charged to
+the company owner's Epsimo AI credits. Own-key provider services cost 0
+LeadGenius credits (the provider bills your own plan). The estimate is an upper
+bound. AWS batch runtime only. Follow the run with lgp tasks status <jobId>.`)
+    .action(async (options) => {
+      const serviceIds = list(options.services);
+      if (serviceIds.length < 1 || serviceIds.length > CLIENT_ENRICH_MAX_SERVICES) { fail(`--services needs 1 to ${CLIENT_ENRICH_MAX_SERVICES} service ids.`); return; }
+      if (new Set(serviceIds).size !== serviceIds.length) { fail('--services has the same id twice.'); return; }
+      const limit = intFlag(options.limit, '--limit', 1, CLIENT_ENRICH_MAX_LEADS);
+      if (limit === null) return;
+      const scope: Record<string, any> = { clientId: options.client, serviceIds };
+      if (limit !== undefined) scope.limit = limit;
+      if (options.overwrite) scope.overwrite = true;
+      if (options.onlyEmpty) scope.onlyEmptyField = options.onlyEmpty;
+      if (options.searchJob) scope.searchJobId = options.searchJob;
+      const c = getClient();
+
+      const res = await runPaidStart<Record<string, any>>({
+        yes: options.yes,
+        estimateOnly: options.estimateOnly,
+        estimate: () => c.post('/tasks/enrich/client', scope),
+        read: (r) => (r.data?.estimate && typeof r.data.estimate.credits === 'number' && typeof r.data.estimate.items === 'number' ? r.data.estimate : null),
+        readChanged: (r) => {
+          const e = detailsEstimate(r);
+          return e && typeof e.credits === 'number' && typeof e.items === 'number' ? e : null;
+        },
+        changedCode: 'ENRICHMENT_RUN_COST_CHANGED',
+        credits: (e) => e.credits,
+        describe: (e, r) => {
+          const d = r.success ? r.data ?? {} : r.details ?? {};
+          const lines = [`Estimate for ${d.clientName ?? options.client}: ${e.leads ?? '?'} leads, ${e.items} calls, at most ${e.credits} credits` +
+            `${e.ownKeyItems ? ` (${e.ownKeyItems} own-key calls at 0 credits)` : ''}.`];
+          for (const s of Array.isArray(e.perService) ? e.perService : []) {
+            lines.push(`  ${s.name ?? s.serviceId}: ${s.items ?? '?'} calls${s.ownKey ? ', own key (0 credits)' : ` x ${s.creditsPerItem ?? '?'} credits`}`);
+          }
+          if (d.capped || d.moreLeads) lines.push(`Read ${d.leadsRead ?? '?'} leads${d.moreLeads ? ' (the client has more)' : ''}; the run is capped by --limit or the 500-call bound.`);
+          if (d.owner?.message) lines.push(`Note: ${d.owner.message}`);
+          else if (typeof d.owner?.available === 'number') lines.push(`Company owner's credits: ${d.owner.available}.`);
+          return lines;
+        },
+        refuse: (_e, r) => (r.data?.owner?.sufficient === false
+          ? `The company owner's credits do not cover this run${typeof r.data.owner.available === 'number' ? ` (${r.data.owner.available} left)` : ''}. ${BUY_CREDITS_MESSAGE}`
+          : null),
+        question: (e) => `enrich ${e.leads ?? '?'} leads of ${options.client} (${e.items} calls, at most ${e.credits} credits)`,
+        start: (e) => c.post('/tasks/enrich/client', { ...scope, confirm: true, expectedItems: e.items, expectedCredits: e.credits }),
+      });
+      if (res?.success && !jsonOutput()) {
+        if (res.data?.billingNotice) console.error(`Note: ${res.data.billingNotice}`);
+        if (res.data?.jobId) console.error(`Follow it with: lgp tasks status ${res.data.jobId}  (then lgp tasks updated-fields / failures ${res.data.jobId})`);
       }
     });
 

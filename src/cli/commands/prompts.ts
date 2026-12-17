@@ -1,8 +1,9 @@
 import { Command } from 'commander';
 import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { confirmDestructive } from '../secrets.js';
-import { fail, renderTable } from '../utils.js';
-import { intFlag, readTextFile, seg } from '../cmd-helpers.js';
+import { BUY_CREDITS_MESSAGE, fail, renderTable } from '../utils.js';
+import { intFlag, readTextFile, seg, sleep } from '../cmd-helpers.js';
+import { detailsEstimate, runPaidStart } from '../paid-start.js';
 
 // Scoring and cold email prompt versions: /api/automation/prompts/*.
 // Docs: docs/automation-api/20_Prompts.md in the LeadGenius repo. All calls are free.
@@ -18,7 +19,7 @@ A kind with no active version uses the code default.`;
 export function registerPromptsCommands(program: Command) {
   const prompts = program
     .command('prompts')
-    .description('Scoring and cold email prompts: active text, versions, drafts, activation (lgp 3.2.0)')
+    .description('Scoring and cold email prompts: active text, versions, drafts, activation, side-by-side tests')
     .addHelpText('after', KINDS_HELP);
 
   prompts
@@ -90,4 +91,88 @@ export function registerPromptsCommands(program: Command) {
       if (!(await confirmDestructive(`Roll back the ${kind} prompt to its previous version: every later run of the company uses it`, options.yes))) return;
       formatOutput(await getClient().post(`/prompts/${seg(kind)}/rollback`));
     });
+
+  // --- lgp 3.3.0: side-by-side tests (docs/automation-api/20_Prompts.md "Side-by-side Tests") ---
+
+  prompts
+    .command('test <kind> <versionId>')
+    .description('Test a saved version (B) against the active prompt (A) on sample leads of a client. Shows the estimate and asks first unless --yes. Uses Epsimo AI credits of the company owner')
+    .requiredOption('-c, --client <id>', 'The client whose leads are the sample (it needs an ICP)')
+    .option('--leads <n>', `Sample size: at most ${TEST_MAX_LEADS.score} for score, ${TEST_MAX_LEADS.cold_email} for the cold email kinds (default: the maximum)`)
+    .option('--estimate-only', 'Print the estimate and stop (free)', false)
+    .option('--wait', 'After the start, poll the result until the test is finished', false)
+    .option('-y, --yes', 'Start without asking (the server still checks the estimate)', false)
+    .addHelpText('after', `
+Cost: one AI call per sample lead, variant and changed email slot, at the
+assistant's thread price, charged to the company owner's Epsimo AI credits like
+a scoring or copywriting run. No lead is changed. Only owners and admins can run
+tests. Read the result with lgp prompts test-result <testId>.${KINDS_HELP}`)
+    .action(async (kind, versionId, options) => {
+      const max = kind === 'score' ? TEST_MAX_LEADS.score : TEST_MAX_LEADS.cold_email;
+      const leadCount = intFlag(options.leads, '--leads', 1, max);
+      if (leadCount === null) return;
+      const body: Record<string, any> = { versionId, clientId: options.client };
+      if (leadCount !== undefined) body.leadCount = leadCount;
+      const c = getClient();
+      const path = `/prompts/${seg(kind)}/tests`;
+      const valid = (e: any) => (e && typeof e.calls === 'number' && typeof e.maxCredits === 'number' ? e : null);
+
+      const res = await runPaidStart<Record<string, any>>({
+        yes: options.yes,
+        estimateOnly: options.estimateOnly,
+        estimate: () => c.post(path, body),
+        read: (r) => valid(r.data?.estimate),
+        readChanged: (r) => valid(detailsEstimate(r)),
+        changedCode: 'PROMPT_TEST_COST_CHANGED',
+        credits: (e) => e.maxCredits,
+        describe: (e) => {
+          const lines = [`Estimate: ${e.leads ?? '?'} sample leads, ${e.calls} AI calls x ${e.creditsPerCall ?? '?'} credits = at most ${e.maxCredits} credits` +
+            ` (A ${e.variants?.a ?? 'active'} vs B ${e.variants?.b ?? versionId}).`];
+          if (e.checkUnavailable) lines.push("Note: the company owner's credits could not be checked; the start checks them again.");
+          else if (typeof e.remaining === 'number') lines.push(`Company owner's credits: ${e.remaining}.`);
+          return lines;
+        },
+        refuse: (e) => (!e.checkUnavailable && typeof e.remaining === 'number' && e.remaining < e.maxCredits
+          ? `The company owner's credits (${e.remaining}) do not cover this test (${e.maxCredits}). ${BUY_CREDITS_MESSAGE}`
+          : null),
+        question: (e) => `test ${versionId} on ${e.leads ?? '?'} leads of ${options.client} (${e.calls} calls, at most ${e.maxCredits} credits)`,
+        start: (e) => c.post(path, { ...body, confirm: true, expectedCalls: e.calls, expectedCredits: e.maxCredits }),
+      });
+      const testId = res?.success ? res.data?.testId : undefined;
+      if (!testId) return;
+      if (options.wait) { await waitForTest(testId); return; }
+      if (!jsonOutput()) console.error(`Test queued. Read the result with: lgp prompts test-result ${testId} --wait`);
+    });
+
+  prompts
+    .command('test-result <testId>')
+    .description('State and result of a side-by-side test: A and B outputs per sample lead, the report and the credits charged (only the creator who started it)')
+    .option('--wait', `Poll every ${TEST_POLL_SECONDS} seconds until the test is finished`, false)
+    .option('--timeout <seconds>', 'Stop waiting after this many seconds (default 600)', '600')
+    .action(async (testId, options) => {
+      if (!options.wait) { formatOutput(await getClient().get(`/prompts/tests/${seg(testId)}`)); return; }
+      const timeout = intFlag(options.timeout, '--timeout', 1, 86400);
+      if (timeout === null || timeout === undefined) return;
+      await waitForTest(testId, timeout);
+    });
+}
+
+const TEST_MAX_LEADS = { score: 10, cold_email: 5 };
+const TEST_POLL_SECONDS = 5;
+
+/** Poll GET /prompts/tests/{id} until `finished`, then print it. */
+async function waitForTest(testId: string, timeoutSeconds = 600) {
+  const c = getClient();
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let res = await c.get(`/prompts/tests/${seg(testId)}`);
+  while (res.success && res.data?.finished !== true && Date.now() < deadline) {
+    console.error(`Test ${testId}: ${res.data?.status ?? 'running'}...`);
+    await sleep(TEST_POLL_SECONDS * 1000);
+    res = await c.get(`/prompts/tests/${seg(testId)}`);
+  }
+  formatOutput(res);
+  if (res.success && res.data?.finished !== true) {
+    console.error(`Still ${res.data?.status ?? 'running'} after ${timeoutSeconds} seconds. Read it later with: lgp prompts test-result ${testId}`);
+    process.exitCode = 1;
+  }
 }
