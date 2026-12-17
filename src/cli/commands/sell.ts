@@ -1,12 +1,14 @@
 import { Command } from 'commander';
 import { getClient, formatOutput, jsonOutput } from '../index.js';
+import { registerSellCrmSyncCommands } from './crm-sync.js';
 
 // Sell: GET /api/automation/sell/campaigns/assistant (docs/automation-api/24_Sell.md
 // in the LeadGenius repo). Read-only and free. Setting the campaign assistant up
 // (platform key, assistant, connection test) is done in the web app only.
+// lgp 3.4.0: `sell crm-sync ...` (Sell > Sync with CRM), in crm-sync.ts.
 
 export function registerSellCommands(program: Command) {
-  const sell = program.command('sell').description('Sell > Campaigns (read-only through the API)');
+  const sell = program.command('sell').description('Sell: campaign assistant status and Sync with CRM');
   const campaigns = sell.command('campaigns').description('Campaigns of Sell > Campaigns');
 
   campaigns
@@ -35,4 +37,6 @@ never returned; summary.tokenHint is its last 4 characters.`)
       if (s.lastTestAt) console.error(`Last test ${s.lastTestOk ? 'passed' : 'failed'} at ${s.lastTestAt}${s.checkedByName ? ` by ${s.checkedByName}` : ''}${typeof s.mailboxCount === 'number' ? `, ${s.mailboxCount} sending mailboxes` : ''}.`);
       if (d.maxLeads === 1) console.error('The first send of an MCP assistant is limited to 1 lead.');
     });
+
+  registerSellCrmSyncCommands(sell);
 }

@@ -5,6 +5,7 @@ import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { confirmDestructive } from '../secrets.js';
 import { fail } from '../utils.js';
 import { PAID_NOTICE, list, query, readJsonObjectFile, seg, sleep } from '../cmd-helpers.js';
+import { registerRunCrmSyncCommands } from './crm-sync.js';
 
 // Workbench (saved workflows and their runs): /api/automation/workbench/*.
 // Server: src/lib/automation/workbenchRoutes.server.ts in the LeadGenius repo, which wraps
@@ -277,6 +278,9 @@ someone saved it after that read: read it again and retry.`)
       if (jsonOutput()) console.log(JSON.stringify(summary, null, 2));
       else console.error(`Wrote ${summary.data.rows} lead rows to ${options.out}.`);
     });
+
+  // lgp 3.4.0: `workbench runs crm-sync estimate|preview|start` (crm-sync.ts).
+  registerRunCrmSyncCommands(runs);
 }
 
 /** Poll /changes until the run reaches a status in WATCH_STOP. Progress goes to stderr. */

@@ -3,6 +3,7 @@ import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { confirmDestructive } from '../secrets.js';
 import { fail } from '../utils.js';
 import { PAID_NOTICE, intFlag, interactive, list, query, readJsonObjectFile, seg, sleep } from '../cmd-helpers.js';
+import { registerCompanyCrmCommands } from './crm-sync.js';
 
 // Company Workbench (account ABM): /api/automation/company-workbench/*.
 // Docs: docs/automation-api/21_Company_Workbench.md in the LeadGenius repo.
@@ -172,4 +173,7 @@ export function registerCompanyWorkbenchCommands(program: Command) {
         if (res.data?.jobId && !jsonOutput()) console.error(`Follow it with: lgp tasks status ${res.data.jobId}`);
       }
     });
+
+  // lgp 3.4.0: `company-workbench crm ...` (CRM sync settings, preview, company sync), in crm-sync.ts.
+  registerCompanyCrmCommands(cw);
 }

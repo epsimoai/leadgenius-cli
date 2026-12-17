@@ -5179,6 +5179,40 @@ Any key of the job's company may read the results, whoever started the job; a jo
 
 ---
 
+## CRM sync (lgp 3.4.0)
+
+Server: `src/lib/automation/crmSyncRoutes.server.ts`, which runs the web-app handlers as the key's creator. Docs: `docs/automation-api/25_CRM_Sync.md` in the LeadGenius repo. Every start is billed per synced lead or company (one Epsimo AI assistant thread each, charged to the company owner after it runs).
+
+| Method | Path | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/crm-sync/context` | read | `sell crm-sync context` |
+| POST | `/sell/crm-sync/estimate` | read (read-only POST) | `sell crm-sync estimate` |
+| GET | `/sell/crm-sync/preview?clientId=&leadId=` | read | `sell crm-sync preview` |
+| POST | `/sell/crm-sync` | read & write, paid | `sell crm-sync start` |
+| GET | `/sell/crm-sync/runs?cursor=&limit=` | read | `sell crm-sync history` |
+| GET | `/sell/crm-sync/runs/{runId}/status?cursor=` | read | `sell crm-sync status` |
+| POST | `/sell/crm-sync/runs/{runId}/next` | read & write, paid | `sell crm-sync next` |
+| POST | `/sell/crm-sync/runs/{runId}/retry` | read & write, paid | `sell crm-sync retry` |
+| GET | `/workbench/runs/{runId}/crm-sync/estimate?requireValidEmail=&minLeadScore=` | read | `workbench runs crm-sync estimate` |
+| GET | `/workbench/runs/{runId}/crm-sync/preview?leadId=` | read | `workbench runs crm-sync preview` |
+| POST | `/workbench/runs/{runId}/crm-sync` | read & write, paid | `workbench runs crm-sync start` |
+| GET / PUT | `/company-workbench/crm/settings` | read / admin | `company-workbench crm settings get` / `set` |
+| GET / PUT | `/company-workbench/crm/lead-settings` | read / admin | `company-workbench crm lead-settings get` / `set` |
+| GET | `/company-workbench/crm/sync/preview?companyId=` | read | `company-workbench crm preview` |
+| POST | `/company-workbench/crm/sync` | read & write, paid | `company-workbench crm sync` |
+
+- **Sell estimate body:** `{ selection: { clientId, base: "all" | "ids", leadIds?, rules?: { minScore, qualification[], status[], requireUsableEmail, requireColdEmails, crm, createdFrom, createdTo }, excludeIds? }, cost?: true, page?, pageSize? (<= 100), search? }`. **Answer:** `counts { total, matched, eligible, excluded { noUsableEmail, inFlight, notFound, unticked } }`, `parts`, `maxLeads`, `firstLeadId`, `rows`, `page`, `pageCount`, and with `cost: true`: `cost { credits, pricePerLead, remaining, insufficient, checkUnavailable }`, `target`, `secondsPerLead`.
+- **Sell start body:** `{ selection, confirmLeads: counts.eligible, confirmCredits: cost.credits, requestId (8-64 letters, digits, hyphens), excludeInFlight? }`. **Answer:** `runId`, `jobId`, `leads`, `parts`, `enqueued`, `failed`, `excluded`, `credits`, `warnings?`, `billingNotice?`; a repeated `requestId` answers `{ duplicate: true, runId, jobId }`.
+- **Sell retry body:** `{ confirmLeads, confirmCredits, requestId, excludeInFlight? }`; send 0 and 0 to get the numbers in the 409 `details`. **Next part:** no body.
+- **Status answer:** `run`, `rows[] { leadId, part, state, recordId?, reason?, note?, name?, company? }`, `cursor`, `full`, `total`, `partsStarted`, `partCount`, `nextPart`, `done`, and `counts` on the first call (no cursor).
+- **Run sync body:** `{ leadIds? (<= 1,000), filters?: { requireValidEmail, minLeadScore }, confirmLeads }`. **Answer:** `jobId`, `leads`, `leadIds`, `enqueued`, `failed`, `excluded`.
+- **Company sync body:** `{ companyIds? (<= 500), confirmCompanies }`; send 0 to get the count in the 409 `details.companies`. **Answer:** `jobId`, `companies`, `enqueued`, `failed`.
+- **Confirmation refusals:** 409 `LEADS_CONFIRMATION_REQUIRED` / `CREDITS_CONFIRMATION_REQUIRED` (Sell start and retry; `details { leads, credits, remaining, inFlight }`), 409 `LEADS_CONFIRMATION_REQUIRED` (run; `details.leads`), 409 `COMPANIES_CONFIRMATION_REQUIRED` (company; `details.companies`). Nothing is started by them.
+- **Other errors:** 402 `INSUFFICIENT_CREDITS`; 409 `LEADS_IN_FLIGHT`, `CUSTOM_CRM_FIRST_LEAD_ONLY` (`details.maxLeads` = 1), `CRM_TARGET_REQUIRED`, `CRM_STEP_RUNNING`, `REQUEST_IN_PROGRESS`, `PART_IN_PROGRESS`, `NO_MORE_PARTS`, `PART_ALREADY_STARTED`, `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`; 403 `ADMIN_ROLE_REQUIRED`, `PROJECT_NOT_CONNECTED`, `COMPANY_MISMATCH`; 404 `CLIENT_NOT_FOUND`, `LEAD_NOT_FOUND`, `RUN_NOT_FOUND`, `COMPANY_NOT_FOUND`, `NOT_FOUND_OR_ACCESS_DENIED`; 413 `SYNC_TOO_LARGE`; 422 `NO_ITEMS`; 503 `LEADS_INDEX_UNAVAILABLE`, `SELL_QUEUE_UNAVAILABLE`.
+- Web only: setting up the CRM assistant (CRM token, assistant, test) and `crm/assistants` (the project's assistant list).
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.

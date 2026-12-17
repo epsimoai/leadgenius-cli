@@ -5,7 +5,7 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // Codes and their meaning: docs/automation-api/01_Authentication.md ("Who a key
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
 // Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
-// 23 Source Leads, 24 Sell, 04 Territory Companies) of the LeadGenius repo.
+// 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -41,8 +41,8 @@ export function errorHint(res: ApiResponse): string | undefined {
     case 'NO_CREDITS':
     case 'INSUFFICIENT_CREDITS':
     case 'ENRICHMENT_INSUFFICIENT_CREDITS': {
-      const balance = d.balance ?? d.available;
-      return `${balance !== undefined ? `Credits left: ${balance}. ` : ''}${BUY_CREDITS_MESSAGE}`;
+      const balance = d.balance ?? d.available ?? d.remaining;
+      return `${balance !== undefined ? `Credits left: ${balance}${d.credits !== undefined ? ` (about ${d.credits} needed)` : ''}. ` : ''}${BUY_CREDITS_MESSAGE}`;
     }
     case 'RUN_ACTIVE':
       return d.runId
@@ -60,10 +60,12 @@ export function errorHint(res: ApiResponse): string | undefined {
         ? `A client with this name already exists: client_id ${existing.client_id} (${existing.clientName ?? ''}). Use that id with -c, or choose another name.`
         : 'A client with this name already exists in your company. Choose another name.';
     }
-    case 'CREDITS_CONFIRMATION_REQUIRED':
-      return d.estimate !== undefined
-        ? `The credit estimate is now ${d.estimate}${d.companies !== undefined ? ` for ${d.companies} companies` : ''}. Run the command again to confirm the new estimate.`
-        : 'The credit estimate changed. Run the command again to confirm the new estimate.';
+    case 'CREDITS_CONFIRMATION_REQUIRED': {
+      const credits = d.estimate ?? d.credits;
+      return credits !== undefined && typeof credits !== 'object'
+        ? `The credit estimate is now ${credits}${d.companies !== undefined ? ` for ${d.companies} companies` : d.leads !== undefined ? ` for ${d.leads} leads` : ''}. Nothing was started. Run the command again to confirm the new estimate.`
+        : 'The credit estimate changed. Nothing was started. Run the command again to confirm the new estimate.';
+    }
     case 'NOT_FOUND_OR_ACCESS_DENIED':
       return "Not found, or it belongs to a client that the key's creator cannot access.";
     // --- lgp 3.3.0 routes ---
@@ -123,6 +125,45 @@ export function errorHint(res: ApiResponse): string | undefined {
       return 'The duplicate check could not read the target leads, so nothing was copied. Try again.';
     case 'SERVICE_OFF':
       return 'This enrichment service is turned off. Turn it on in the app, or with lgp enrichment-services provider update <id> --active true for a provider service.';
+    // --- lgp 3.4.0: CRM sync (docs/automation-api/25_CRM_Sync.md) ---
+    case 'LEADS_CONFIRMATION_REQUIRED':
+      return `The number of leads changed since the estimate${d.leads !== undefined ? ` (now ${d.leads}${d.credits !== undefined ? `, about ${d.credits} credits` : ''})` : ''}. Nothing was started. Run the command again to see and confirm the new count.`;
+    case 'COMPANIES_CONFIRMATION_REQUIRED':
+      return `The number of companies changed since the estimate${d.companies !== undefined ? ` (now ${d.companies})` : ''}. Nothing was started. Run the command again to see and confirm the new count.`;
+    case 'LEADS_IN_FLIGHT':
+      return d.leads === 0
+        ? 'Every selected lead is already being synced. Wait until that sync ends (lgp sell crm-sync history).'
+        : `${d.inFlight !== undefined ? `${d.inFlight} of the selected leads are` : 'Some selected leads are'} already being synced. Re-run with --exclude-in-flight to leave them out.`;
+    case 'CUSTOM_CRM_FIRST_LEAD_ONLY':
+      return 'Your CRM assistant reaches the CRM through an MCP server that LeadGenius cannot check, so the first sync is limited to 1 lead. ' +
+        'Sync one lead with `lgp sell crm-sync start -c <client> --leads <leadId>`; once it is created, updated or unchanged in your CRM, larger syncs (also of Workbench runs and companies) are allowed.';
+    case 'CRM_TARGET_REQUIRED':
+      return 'No CRM assistant is set up for leads. Set it up in the app: Sell > Sync with CRM, "CRM assistant" (an owner or admin who owns the Epsimo AI project).';
+    case 'PROJECT_REQUIRED':
+    case 'ASSISTANT_REQUIRED':
+      return 'The Company Workbench CRM settings have no Epsimo AI Agents project or assistant. Check them with `lgp company-workbench crm settings get`; the CRM assistant is set up in the app (Sell > Sync with CRM).';
+    case 'PROJECT_NOT_CONNECTED':
+      return 'This Epsimo AI Agents project is not connected to your company. Use one of connectedProjectIds from `lgp company-workbench crm settings get`.';
+    case 'CRM_STEP_RUNNING':
+      return 'The run\'s own CRM step is syncing. Wait until it ends (lgp workbench runs get <runId> --watch), then sync.';
+    case 'REQUEST_IN_PROGRESS':
+      return 'A start with this requestId is still being recorded. Wait a few seconds and run the same command (same --request-id) again: it returns that sync.';
+    case 'SYNC_TOO_LARGE':
+      return 'Too many for one sync: a Sell sync takes up to 20,000 leads (20 parts of 1,000), a Workbench run sync 1,000 leads, a company sync 500 companies. Narrow the selection.';
+    case 'PART_IN_PROGRESS':
+      return 'A part of this sync is still running. Wait for it with `lgp sell crm-sync status <runId> --wait`, then try again.';
+    case 'NO_MORE_PARTS':
+      return 'Every part of this sync has started. Follow it with `lgp sell crm-sync status <runId> --wait`.';
+    case 'PART_ALREADY_STARTED':
+      return 'This part is already being started (by another call). Follow it with `lgp sell crm-sync status <runId> --wait`.';
+    case 'LEADS_INDEX_UNAVAILABLE':
+      return 'The lead index of this client is being updated. Nothing was started. Try again in a few minutes.';
+    case 'SELL_QUEUE_UNAVAILABLE':
+    case 'SELL_STORE_UNAVAILABLE':
+      return 'The sync could not be recorded or queued. Nothing was charged. Try again in a minute.';
+    case 'LEAD_CRM_NOT_ENABLED_FOR_COMPANY':
+    case 'SDR_NOT_ENABLED_FOR_COMPANY':
+      return 'Assistant runs on the AWS runtime are not enabled for your company, so CRM syncs cannot run on this site.';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;
