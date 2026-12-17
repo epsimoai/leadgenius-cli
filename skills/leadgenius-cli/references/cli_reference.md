@@ -3400,7 +3400,7 @@ The answer has `target` (`platform`: `woodpecker`, `smartlead` or `lemlist`, the
 
 ---
 
-## CRM sync (lgp 3.4.0)
+## CRM sync (lgp 3.4.0, estimates 3.5.0)
 
 Send leads and companies to the company's CRM through its CRM assistant in Epsimo AI Agents. Server docs: `docs/automation-api/25_CRM_Sync.md` in the LeadGenius repo. Each synced lead or company runs one Epsimo AI assistant thread, billed to the company owner at the assistant's thread price (0.5 credit per lead with the Epsimo LLM AI model in the December 2026 test). Nothing is charged when a sync starts; each thread is charged after it runs. Estimates, previews, history, status and settings reads are free. Setting the CRM assistant up (CRM token, assistant, connection test) is web only (Sell > Sync with CRM, "CRM assistant").
 
@@ -3413,14 +3413,45 @@ Send leads and companies to the company's CRM through its CRM assistant in Epsim
 | `sell crm-sync history` | `GET /sell/crm-sync/runs` | read | any member |
 | `sell crm-sync status <runId>` | `GET /sell/crm-sync/runs/{runId}/status` | read | any member |
 | `sell crm-sync next <runId>` | `POST /sell/crm-sync/runs/{runId}/next` | read & write, paid | any member |
+| `sell crm-sync retry-estimate <runId>` (3.5.0) | `GET /sell/crm-sync/runs/{runId}/retry/estimate` | read | any member |
 | `sell crm-sync retry <runId>` | `POST /sell/crm-sync/runs/{runId}/retry` | read & write, paid | any member |
 | `workbench runs crm-sync estimate <runId>` | `GET /workbench/runs/{runId}/crm-sync/estimate` | read | any member |
+| `workbench runs crm-sync estimate-leads <runId>` (3.5.0) | `POST /workbench/runs/{runId}/crm-sync/estimate` | read | any member |
 | `workbench runs crm-sync preview <runId>` | `GET /workbench/runs/{runId}/crm-sync/preview` | read | any member |
 | `workbench runs crm-sync start <runId>` | `POST /workbench/runs/{runId}/crm-sync` | read & write, paid | any member |
 | `company-workbench crm settings get` / `set` | `GET` / `PUT /company-workbench/crm/settings` | read / admin (full access) | set: owner or admin |
 | `company-workbench crm lead-settings get` / `set` | `GET` / `PUT /company-workbench/crm/lead-settings` | read / admin (full access) | set: owner or admin |
 | `company-workbench crm preview` | `GET /company-workbench/crm/sync/preview` | read | any member |
+| `company-workbench crm estimate` (3.5.0) | `POST /company-workbench/crm/sync/estimate` | read | any member |
 | `company-workbench crm sync` | `POST /company-workbench/crm/sync` | read & write, paid | owner or admin |
+
+### The 3.5.0 estimates: what they print
+
+`sell crm-sync retry-estimate`, `workbench runs crm-sync estimate-leads` and `company-workbench crm estimate` start, lock and bill nothing. They print the server's answer on stdout and, on stderr (not with `--format json`), in words:
+
+- the count the start would confirm (leads or companies) and what was left out;
+- `Cost: about <credits> credits (<price> per lead|company)`, one Epsimo AI assistant thread each;
+- `Company owner's credits left: <balance> (enough for this sync | not enough for this sync | the balance could not be checked)`: `remaining`, `insufficient` and `checkUnavailable`;
+- `First-lead limit of a custom (MCP) CRM: applies | does not apply` (`firstLeadOnly`);
+- one `Blocked (<CODE>): <explanation>` line per blocker, or `Nothing blocks the start: <the start command>`.
+
+| Blocker | Meaning | What to do |
+|---------|---------|------------|
+| `LEADS_IN_FLIGHT` | Some leads of the retry are already being synced | `--exclude-in-flight` |
+| `CRM_STEP_RUNNING` | The run's own CRM step is syncing | Wait (`lgp workbench runs get <runId> --watch`) |
+| `ADMIN_ROLE_REQUIRED` | The key's creator is a member; the company sync needs an owner or admin | A key created by an owner or admin |
+| `PROJECT_NOT_CONNECTED` | The project of the company CRM settings is not connected to the company | `lgp company-workbench crm settings get` (`connectedProjectIds`) |
+| `PROJECTS_UNVERIFIED` | The project connection could not be checked | Try again later |
+| `CUSTOM_CRM_FIRST_LEAD_ONLY` | MCP-server CRM assistant: the first sync takes 1 lead | `lgp sell crm-sync start -c <client> --leads <one id>` first |
+| `INSUFFICIENT_CREDITS` | The owner's balance does not cover the credits | The owner adds credits in Epsimo AI Agents |
+
+```bash
+lgp sell crm-sync retry-estimate <runId> [--exclude-in-flight]
+lgp workbench runs crm-sync estimate-leads <runId> [--leads <ids>] [--require-email true|false] [--min-score <n>|none]
+lgp company-workbench crm estimate [--companies <id1>,<id2>]
+```
+
+`estimate-leads` without `--leads` counts all the run's leads that pass the filters, with the credits. Without filter flags it sends no `filters` and the server uses the saved lead CRM filters; with a filter flag `lgp` first reads `GET .../crm-sync/estimate` with the flags to get the full filters, because a `filters` body replaces the saved filters as a whole. `--leads` takes at most 1,000 ids and `--companies` at most 500; duplicates are removed. Errors are those of the start before its confirmation (for example 404 `RUN_NOT_FOUND`, 409 `PART_IN_PROGRESS`, `CRM_TARGET_REQUIRED`, `ASSISTANT_REQUIRED`, 422 `NO_ITEMS`, 413/422 `SYNC_TOO_LARGE`).
 
 ### Selection flags (`sell crm-sync estimate` and `start`)
 
@@ -3476,7 +3507,7 @@ lgp sell crm-sync retry <runId> [--exclude-in-flight] [--request-id <id>] [--est
 
 `next` reads the status, shows the next part (its leads and the credits at the price confirmed at the start), stops when the current part is still running or every part has started, and asks before `POST .../next` (no body). Errors: 409 `PART_IN_PROGRESS`, `NO_MORE_PARTS`, `PART_ALREADY_STARTED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`.
 
-`retry` syncs the failed and needs-check leads of a finished sync again. It has no estimate route: `lgp` sends a retry confirmed with 0 leads and 0 credits, which the server refuses with the real numbers (409 `LEADS_CONFIRMATION_REQUIRED`), and starts nothing. So `--estimate-only` needs a read & write key. Then it asks and confirms those numbers with the same `requestId`. Errors: 409 `PART_IN_PROGRESS`, `LEADS_IN_FLIGHT`, 422 `NO_ITEMS`, and those of `start`.
+`retry` syncs the failed and needs-check leads of a finished sync again. From 3.5.0 it reads the retry estimate (`GET .../retry/estimate`, the route of `retry-estimate`; 3.4.0 sent a retry confirmed with 0 leads and 0 credits), so `--estimate-only` works with a read key. It prints the leads, credits, price, balance, first-lead limit and blockers, stops before asking when a blocker is listed, then asks and confirms `leads` and `credits` with the `requestId`. Errors: 409 `PART_IN_PROGRESS`, `LEADS_IN_FLIGHT`, 422 `NO_ITEMS`, and those of `start`.
 
 ### `workbench runs crm-sync estimate`, `preview` and `start`
 
@@ -3486,7 +3517,7 @@ lgp workbench runs crm-sync preview <runId> --lead <leadId>
 lgp workbench runs crm-sync start <runId> [--leads <ids>] [--require-email true|false] [--min-score <n>|none] [--estimate-only] [--yes]
 ```
 
-Absent filters use the saved lead CRM filters. The estimate answers `leads`, `total`, `filters`, `firstLeadId`, `target`, `maxLeadsPerSync` (1,000) and `crmStepRunning`. `start` reads it (and the balance), stops when no target is set up, when the run's own CRM step is syncing, when no lead passes or when more than 1,000 do, asks, then sends `{ leadIds?, filters, confirmLeads }` with the filters of the estimate. With `--leads`, the count comes from a start confirmed with 0 leads (409 with `details.leads`, nothing started). On 409 `LEADS_CONFIRMATION_REQUIRED` it asks again; with `--yes` it resends once when the count is not higher. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `leads`, `leadIds`, `enqueued`, `failed`, `excluded`. Errors: 404 `NOT_FOUND_OR_ACCESS_DENIED`, 409 `CRM_TARGET_REQUIRED`, `CRM_STEP_RUNNING`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 402 `INSUFFICIENT_CREDITS`; 413 `SYNC_TOO_LARGE`; 422 `NO_ITEMS`.
+Absent filters use the saved lead CRM filters. The estimate answers `leads`, `total`, `filters`, `firstLeadId`, `target`, `maxLeadsPerSync` (1,000) and `crmStepRunning`. `start` reads it (and the balance), stops when no target is set up, when the run's own CRM step is syncing, when no lead passes or when more than 1,000 do, asks, then sends `{ leadIds?, filters, confirmLeads }` with the filters of the estimate. With `--leads`, the count comes from the estimate for those ids (`POST .../crm-sync/estimate` with the filters of the GET estimate, from 3.5.0), which also gives the credits, the owner's balance, the first-lead limit and the blockers; `start` stops before asking when a blocker is listed. On 409 `LEADS_CONFIRMATION_REQUIRED` it asks again; with `--yes` it resends once when the count is not higher. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `leads`, `leadIds`, `enqueued`, `failed`, `excluded`. Errors: 404 `NOT_FOUND_OR_ACCESS_DENIED`, 409 `CRM_TARGET_REQUIRED`, `CRM_STEP_RUNNING`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 402 `INSUFFICIENT_CREDITS`; 413 `SYNC_TOO_LARGE`; 422 `NO_ITEMS`.
 
 ### `company-workbench crm settings` and `lead-settings`
 
@@ -3508,4 +3539,4 @@ lgp company-workbench crm preview --company <id>
 lgp company-workbench crm sync [--companies <id1>,<id2>] [--estimate-only] [--yes]
 ```
 
-`sync` sends the scored companies (the given ones, at most 500, else those of the saved tiers). It reads the settings and the balance, then the count from a sync confirmed with 0 companies (409 `COMPANIES_CONFIRMATION_REQUIRED` with `details.companies`, nothing started), asks, and sends `{ companyIds?, confirmCompanies }`. Owner or admin creator; read & write key. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `companies`, `enqueued`, `failed`. Errors: 409 `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`, `COMPANIES_CONFIRMATION_REQUIRED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 400 `NO_ITEMS`; 404 `COMPANY_NOT_FOUND`; 402 `INSUFFICIENT_CREDITS`; 403 `ADMIN_ROLE_REQUIRED`, `SDR_NOT_ENABLED_FOR_COMPANY`; 413 `SYNC_TOO_LARGE`.
+`sync` sends the scored companies (the given ones, at most 500, else those of the saved tiers). It reads the company estimate (`POST .../crm/sync/estimate`, from 3.5.0; 3.4.0 sent a sync confirmed with 0 companies): the count, the credits, the owner's balance, the first-lead limit and the blockers. It stops before asking when a blocker is listed (for example `ADMIN_ROLE_REQUIRED` for a member key creator), asks, and sends `{ companyIds?, confirmCompanies }`. Owner or admin creator; read & write key. The answer has `jobId` (follow with `lgp tasks status <jobId>`), `companies`, `enqueued`, `failed`. Errors: 409 `PROJECT_REQUIRED`, `ASSISTANT_REQUIRED`, `COMPANIES_CONFIRMATION_REQUIRED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`; 400 `NO_ITEMS`; 404 `COMPANY_NOT_FOUND`; 402 `INSUFFICIENT_CREDITS`; 403 `ADMIN_ROLE_REQUIRED`, `SDR_NOT_ENABLED_FOR_COMPANY`; 413 `SYNC_TOO_LARGE`.

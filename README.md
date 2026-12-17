@@ -90,7 +90,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), and CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
+- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), and the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -430,7 +430,7 @@ lgp enrichment-services provider delete <id>       # asks for confirmation
 
 A catalog service call costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, billed to the company owner. Provider services use a key your company saved in the app (Settings > Enrichment Workbench > Connections) and cost 0 LeadGenius credits. Provider keys are never sent through `lgp`. Catalog install and the provider commands need a full access key; the provider commands and `credentials` also need a key created by a company owner or admin.
 
-### sell - Campaign Assistant Status (3.3.0) and Sync with CRM (3.4.0)
+### sell - Campaign Assistant Status (3.3.0) and Sync with CRM (3.4.0, retry estimate 3.5.0)
 
 ```bash
 lgp sell campaigns assistant    # platform, assistant, last connection test (read-only, free)
@@ -449,21 +449,23 @@ lgp sell crm-sync start -c <client> --leads <id1>,<id2> --yes   # only these lea
 lgp sell crm-sync history [--limit 20]
 lgp sell crm-sync status <runId> [--wait]              # per-lead states and counts; --wait polls until it ends
 lgp sell crm-sync next <runId>                         # paid: next part of a sync of more than 1,000 leads
+lgp sell crm-sync retry-estimate <runId> [--exclude-in-flight]   # leads, credits and blockers of a retry (free, read key; 3.5.0)
 lgp sell crm-sync retry <runId>                        # paid: the failed and needs-check leads again
 ```
 
 The selection flags are those of the app: `--leads`, `--exclude`, `--min-score`, `--qualification`, `--status`, `--crm never|synced|failed|changed`, `--created-from`, `--created-to`, `--require-cold-emails`. Leads without a usable email are left out unless `--no-require-email`.
 
-`start` reads the free estimate and sends its numbers back as `confirmLeads` and `confirmCredits`, with a new `requestId` (or `--request-id <id>`; a repeat with the same id returns the same sync instead of a second one). When the count or the cost changed in between, the server answers 409 `LEADS_CONFIRMATION_REQUIRED` or `CREDITS_CONFIRMATION_REQUIRED` with the new numbers: on a terminal `lgp` asks again; with `--yes` it resends only when the cost is not higher. `lgp` stops before asking when no CRM assistant is set up, when no lead matches, when some leads are already being synced (add `--exclude-in-flight`, else 409 `LEADS_IN_FLIGHT`) and when the owner's credits do not cover the estimate (402 `INSUFFICIENT_CREDITS`). `retry` has no estimate route: its estimate is the server's answer to a retry confirmed with 0 leads and 0 credits, which starts nothing.
+`start` reads the free estimate and sends its numbers back as `confirmLeads` and `confirmCredits`, with a new `requestId` (or `--request-id <id>`; a repeat with the same id returns the same sync instead of a second one). When the count or the cost changed in between, the server answers 409 `LEADS_CONFIRMATION_REQUIRED` or `CREDITS_CONFIRMATION_REQUIRED` with the new numbers: on a terminal `lgp` asks again; with `--yes` it resends only when the cost is not higher. `lgp` stops before asking when no CRM assistant is set up, when no lead matches, when some leads are already being synced (add `--exclude-in-flight`, else 409 `LEADS_IN_FLIGHT`) and when the owner's credits do not cover the estimate (402 `INSUFFICIENT_CREDITS`). `retry` reads its numbers from the retry estimate (`GET .../retry/estimate`, from 3.5.0; 3.4.0 sent a retry confirmed with 0 leads and 0 credits and read the 409).
 
 When the CRM assistant reaches your CRM through an MCP server, the first sync is limited to 1 lead (409 `CUSTOM_CRM_FIRST_LEAD_ONLY`). Sync one lead first (`--leads <one id>`); once it is created, updated or unchanged in your CRM, larger syncs are allowed, also for Workbench runs and companies.
 
 Each synced lead runs one Epsimo AI assistant thread, billed to the company owner at the assistant's thread price (0.5 credit per lead with the Epsimo LLM AI model in the December 2026 test). Nothing is charged when the sync starts: each thread is charged after it runs. Estimates, previews, history and status are free. Setting the CRM assistant up stays in the app (Sell > Sync with CRM, "CRM assistant").
 
-### CRM sync of Workbench runs and Company Workbench companies (3.4.0)
+### CRM sync of Workbench runs and Company Workbench companies (3.4.0, estimates 3.5.0)
 
 ```bash
 lgp workbench runs crm-sync estimate <runId> [--require-email true|false] [--min-score 50|none]   # free
+lgp workbench runs crm-sync estimate-leads <runId> [--leads <ids>] [filters]   # leads, credits and blockers for these ids (free, read key; 3.5.0)
 lgp workbench runs crm-sync preview <runId> --lead <leadId>          # free
 lgp workbench runs crm-sync start <runId> [--leads <ids>] [filters]  # paid: shows the count, asks (--yes to skip)
 lgp company-workbench crm settings get                               # company target: project, assistant, tiers, template
@@ -471,10 +473,13 @@ lgp company-workbench crm settings set --file crm.json               # admin key
 lgp company-workbench crm lead-settings get                          # lead target of runs and Sell, filters, template
 lgp company-workbench crm lead-settings set --file lead-crm.json     # admin key, owner or admin; asks
 lgp company-workbench crm preview --company <id>                     # free
+lgp company-workbench crm estimate [--companies <ids>]               # companies, credits and blockers (free, read key, any member; 3.5.0)
 lgp company-workbench crm sync [--companies <ids>]                   # paid; owner or admin; asks (--yes to skip)
 ```
 
-A run sync confirms the count of the run estimate (`confirmLeads`, 409 `LEADS_CONFIRMATION_REQUIRED` when it changed) and refuses while the run's own CRM step is syncing (409 `CRM_STEP_RUNNING`). A company sync confirms the server's count (`confirmCompanies`, 409 `COMPANIES_CONFIRMATION_REQUIRED`); `lgp` reads that count from a sync confirmed with 0 companies, which starts nothing. Both sync at most 1,000 leads or 500 companies, one Epsimo AI assistant thread each, billed to the company owner. Follow them with `lgp tasks status <jobId>`. `lead-settings set` keeps the CRM assistant setup and the custom (MCP) CRM target saved by the app.
+A run sync confirms the count of the run estimate (`confirmLeads`, 409 `LEADS_CONFIRMATION_REQUIRED` when it changed) and refuses while the run's own CRM step is syncing (409 `CRM_STEP_RUNNING`). A company sync confirms the server's count (`confirmCompanies`, 409 `COMPANIES_CONFIRMATION_REQUIRED`); `lgp` reads that count from the company estimate (from 3.5.0; 3.4.0 sent a sync confirmed with 0 companies). With `--leads`, a run sync reads its count from the estimate for those ids. Both sync at most 1,000 leads or 500 companies, one Epsimo AI assistant thread each, billed to the company owner. Follow them with `lgp tasks status <jobId>`. `lead-settings set` keeps the CRM assistant setup and the custom (MCP) CRM target saved by the app.
+
+The three estimates of 3.5.0 (`sell crm-sync retry-estimate`, `workbench runs crm-sync estimate-leads`, `company-workbench crm estimate`) start, lock and bill nothing, and a read-only key may call them. Each prints the count the start would confirm, the credits, the price per thread, the company owner's balance (and whether it covers the sync), the custom (MCP) CRM first-lead limit (`firstLeadOnly`), and each blocker in words: `LEADS_IN_FLIGHT`, `CRM_STEP_RUNNING`, `ADMIN_ROLE_REQUIRED`, `PROJECT_NOT_CONNECTED` / `PROJECTS_UNVERIFIED`, `CUSTOM_CRM_FIRST_LEAD_ONLY`, `INSUFFICIENT_CREDITS`. A blocker is a refusal the confirmed start would still give. `--format json` prints the server's answer. `sell crm-sync retry`, `workbench runs crm-sync start --leads` and `company-workbench crm sync` read the same estimates (also with `--estimate-only`), and stop before asking when a blocker is listed.
 
 ### shares — Shared Links
 
@@ -703,7 +708,7 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - Setting up the Sell > Campaigns campaign assistant; `lgp sell campaigns assistant` reads its status
 - Setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants; `lgp sell crm-sync context` and `lgp company-workbench crm lead-settings get` read the saved target
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0.
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0.
 
 ## Changelog
 
