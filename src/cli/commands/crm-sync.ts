@@ -51,6 +51,8 @@ const ROW_STATES = ['pending', 'queued', 'syncing', 'created', 'updated', 'uncha
 const DONE_STATES = new Set(['created', 'updated', 'unchanged', 'skipped', 'check', 'failed']);
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Comma-separated ids, without duplicates. */
+const idList = (value: string | undefined) => [...new Set(list(value))];
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
 
 // ---------------------------------------------------------------------------
@@ -74,7 +76,7 @@ function addSelectionOptions(cmd: Command): Command {
 
 /** The `selection` body of the Sell estimate and start, or null (after an error) when a flag is invalid. */
 export function buildSelection(o: Record<string, any>): Record<string, any> | null {
-  const leadIds = list(o.leads);
+  const leadIds = idList(o.leads);
   if (o.leads !== undefined && leadIds.length === 0) { fail('--leads needs at least one lead id.'); return null; }
   if (leadIds.length > MAX_IDS) { fail(`--leads has ${leadIds.length} ids; a selection takes at most ${MAX_IDS}. Use the rules (--min-score, --status, ...) for more leads.`); return null; }
   const minScore = intFlag(o.minScore, '--min-score', 0, 100);
@@ -97,7 +99,7 @@ export function buildSelection(o: Record<string, any>): Record<string, any> | nu
   if (o.createdTo) rules.createdTo = o.createdTo;
   const selection: Record<string, any> = { clientId: o.client, base: leadIds.length ? 'ids' : 'all', rules };
   if (leadIds.length) selection.leadIds = leadIds;
-  const exclude = list(o.exclude);
+  const exclude = idList(o.exclude);
   if (exclude.length) selection.excludeIds = exclude;
   return selection;
 }
@@ -636,7 +638,7 @@ ${CRM_BILLING_HELP}`)
     .action(async (runId, options) => {
       const q = runFilterQuery(options);
       if (q === null) return;
-      const leadIds = list(options.leads);
+      const leadIds = idList(options.leads);
       if (options.leads !== undefined && leadIds.length === 0) { fail('--leads needs at least one lead id.'); return; }
       if (leadIds.length > MAX_IDS) { fail(`--leads has ${leadIds.length} ids; a sync takes at most ${MAX_IDS}.`); return; }
       const c = getClient();
@@ -785,7 +787,7 @@ The count comes from the server's answer to a sync confirmed with 0 companies (4
 COMPANIES_CONFIRMATION_REQUIRED with the real count): nothing is started by it.
 ${CRM_BILLING_HELP}`)
     .action(async (options) => {
-      const companyIds = list(options.companies);
+      const companyIds = idList(options.companies);
       if (options.companies !== undefined && companyIds.length === 0) { fail('--companies needs at least one id.'); return; }
       if (companyIds.length > MAX_COMPANIES) { fail(`--companies has ${companyIds.length} ids; a sync takes at most ${MAX_COMPANIES}.`); return; }
       const c = getClient();
