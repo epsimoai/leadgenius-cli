@@ -3627,3 +3627,25 @@ Records an action done outside LeadGenius; sends nothing. `--outcome` is require
 ### `sell engagement bulk`
 
 `lgp sell engagement bulk -c <client> --leads <ids> (--stage <s> | -s <status> | --note <text> | --next-action <date>|none) [--request-id <id>] [--yes]`: one change on up to 200 leads of the client. `--status opted_out` asks first and sends `confirmCount`. stderr counts done, unchanged, already done, refused and failed; when some failed, exit 1 and run the same command with the printed `--request-id`.
+
+## Sell LinkedIn status and queue (lgp 3.7.0)
+
+Free; nothing is sent. Only the LinkedIn of the person who created the API key. Server: `docs/automation-api/28_Sell_LinkedIn.md` of the LeadGenius repo.
+
+### `sell linkedin status`
+
+`GET /sell/linkedin/status`. stderr shows the account and its health, Premium or Free, today's invitations, messages and profile lookups and this week's invitations against the caps, a pause with its reason, and the waiting actions (queued and being sent). Without a Unipile key or a LinkedIn account it says where to set them up in the app. `--format json` prints the answer (`linkedin`, `queue`).
+
+### `sell linkedin queue list`
+
+```bash
+lgp sell linkedin queue list [-s all|pending|queued|sending|sent|skipped|failed|cancelled|expired] [--lead <leadId>] [-l 1..100] [--cursor <c>]
+```
+
+`GET /sell/linkedin/queue`. The last 30 days, newest first; `--limit` is the number of index rows read per page (default 50). With `--status` or `--lead` a page can hold fewer rows, even none: stderr prints `Next page: --cursor <c>` while there is one. Each action has `id`, `leadId`, `leadName`, `kind`, `status`, `canCancel`, `notBefore`, `textPreview` (160 characters at most, only while it waits), `reason`, `sentAt`. Invalid `--status` or `--limit` exits 1 before any request.
+
+### `sell linkedin queue cancel <id>`
+
+`POST /sell/linkedin/queue/{id}/cancel` (read & write key). Cancels one of your own queued actions; stderr says what will not be sent, or that an ended action was not changed. Errors: 404 `ACTION_NOT_FOUND` (not your own action), 409 `ACTION_SENDING`, 409 `ACTION_CHANGED`, 403 `VIEWER_READ_ONLY`, 403 `INSUFFICIENT_PERMISSIONS`. Queueing again is done in the app.
+
+Web only: queueing invitations and messages (single, bulk, Reply on LinkedIn), connecting and setting up LinkedIn, pause and resume, Load LinkedIn history.
