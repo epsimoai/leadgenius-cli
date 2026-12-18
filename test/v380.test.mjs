@@ -260,8 +260,8 @@ test('3.8.0 adds no command: no send, setup, switch or pause route is called, an
   assert.match(help.stdout, /Nothing reaches a prospect/);
 });
 
-test('package version is 3.8.0', async () => {
+test('package version is 3.8.0 or later (3.9.0 keeps the 3.8.0 commands)', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^3\.8\.0\s*$/);
+  assert.match(r.stdout, /^3\.([89]|\d{2,})\.\d+\s*$/);
 });

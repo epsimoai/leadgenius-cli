@@ -179,3 +179,20 @@ test('the root help names LeadGenius', async () => {
   const r = await run(['--help'], home);
   assert.match(r.stdout, /LeadGenius Automation CLI/);
 });
+
+test('the 3.9.0 Responses Epsimo AI commands say "Epsimo AI" and name the company owner\'s credits', async () => {
+  for (const cmd of ['price', 'classify', 'classify-status', 'draft', 'draft-get']) {
+    const r = await run(['sell', 'responses', cmd, '--help'], home);
+    assert.equal(r.code, 0, `${cmd}: ${r.stderr}`);
+    const text = r.stdout.replace(/\s+/g, ' ');
+    assert.match(text, /Epsimo AI/, cmd);
+    assert.deepEqual(findOldNames(text, cmd), [], cmd);
+  }
+  for (const cmd of ['classify', 'draft']) {
+    const text = (await run(['sell', 'responses', cmd, '--help'], home)).stdout.replace(/\s+/g, ' ');
+    assert.match(text, /company owner/, cmd);
+    assert.match(text, /Epsimo AI Responses/, cmd);
+  }
+  // The source of the new commands has no emoji in its messages.
+  assert.doesNotMatch(read('src/cli/commands/sell-responses-ai.ts'), /\p{Extended_Pictographic}/u);
+});
