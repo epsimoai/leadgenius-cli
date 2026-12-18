@@ -1949,19 +1949,19 @@
     },
     {
       "id": "sell.linkedin.send",
-      "webRoute": "POST /api/sell/engagement/linkedin/plan, POST /api/sell/engagement/linkedin/actions (single, bulk and Reply on LinkedIn from Responses)",
+      "webRoute": "POST /api/sell/engagement/linkedin/plan, POST /api/sell/engagement/linkedin/actions (single, bulk and Reply on LinkedIn from Responses; through the active provider, Unipile or gtm-api)",
       "plannedPath": "(none)",
       "reason": "Web only (LinkedIn v2 design, decision 20): planning and queueing LinkedIn invitations and messages, including Reply on LinkedIn, need the one confirmation of the person in the app (the plan, the previews and the typed count). A leaked key must not be able to message prospects. Read the queue with GET /api/automation/sell/linkedin/queue and cancel an own queued action with POST /api/automation/sell/linkedin/queue/{id}/cancel."
     },
     {
       "id": "sell.linkedin.setup",
-      "webRoute": "POST /api/unipile/linkedin/setup, POST /api/unipile-hosted-auth (purpose sell_linkedin), POST /api/unipile-settings/webhook-secret",
+      "webRoute": "POST /api/unipile/linkedin/setup, POST /api/unipile-hosted-auth (purpose sell_linkedin), POST /api/unipile-settings/webhook-secret, POST|DELETE /api/linkedin/gtm-api/key, GET /api/linkedin/gtm-api/accounts, POST /api/linkedin/gtm-api/setup, POST /api/linkedin/gtm-api/check, POST /api/linkedin/gtm-api/unbind",
       "plannedPath": "(none)",
-      "reason": "Web only (LinkedIn v2 design, decisions 2, 3 and 20): connecting LinkedIn goes through Unipile hosted auth in the person's browser, and the setup uses their own Unipile key and creates the webhooks with a new secret (hash stored, never shown). Keys and secrets stay web only. The result is readable with GET /api/automation/sell/linkedin/status."
+      "reason": "Web only (LinkedIn v2 design, decisions 2, 3 and 20; gtm-api design, decisions 5 to 9 and 18): Settings > LinkedIn automation. Unipile: hosted auth in the person's browser, then the setup with their own Unipile key and 3 webhooks with a new secret. gtm-api: the person pastes their own gtm-api key (server-only field), binds the LinkedIn account they connected in the gtm-api app, and the setup creates one signed webhook. Keys, secrets and URL tokens stay web only (hash stored, never shown). The result, with the provider, is readable with GET /api/automation/sell/linkedin/status."
     },
     {
       "id": "sell.linkedin.pause",
-      "webRoute": "POST /api/unipile/linkedin/pause",
+      "webRoute": "POST /api/unipile/linkedin/pause, POST /api/linkedin/pause",
       "plannedPath": "(none)",
       "reason": "Web only (LinkedIn v2 design, decision 20: status, own queue and cancel only): pausing or resuming LinkedIn sending is a button of the Settings card and the Sell banner. The pause state and its reason are in GET /api/automation/sell/linkedin/status."
     },
@@ -1969,7 +1969,13 @@
       "id": "sell.linkedin.history",
       "webRoute": "POST /api/sell/engagement/leads/[id]/linkedin-history",
       "plannedPath": "(none)",
-      "reason": "Web only (LinkedIn v2 design, decisions 18 and 20): Load LinkedIn history reads the person's own LinkedIn chats with their own Unipile key from the lead drawer. The imported lines are lead activities, readable with GET /api/automation/sell/engagement/leads/{id}/activities."
+      "reason": "Web only (LinkedIn v2 design, decisions 18 and 20; gtm-api design section 9): Load LinkedIn history reads the person's own LinkedIn chats with their own key of the active provider (Unipile or gtm-api) from the lead drawer. The imported lines are lead activities, readable with GET /api/automation/sell/engagement/leads/{id}/activities."
+    },
+    {
+      "id": "sell.linkedin.switch",
+      "webRoute": "GET|POST /api/linkedin/switch",
+      "plannedPath": "(none)",
+      "reason": "Web only (gtm-api design, decisions 16 and 18): switching between Unipile and gtm-api cancels the queued actions, removes the old webhooks and changes where LinkedIn sends go, behind a typed confirmation in the danger zone of Settings > LinkedIn automation. A leaked key must not cancel a queue or move it to another provider. The active provider is in GET /api/automation/sell/linkedin/status (provider)."
     }
   ]
 }
