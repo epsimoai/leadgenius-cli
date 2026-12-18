@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LeadGenius Pro Automation",
+  "name": "LeadGenius Automation",
   "version": "2.0.0",
-  "description": "Browser interface for LeadGenius Pro Automation API",
+  "description": "Browser interface for the LeadGenius Automation API",
   "permissions": ["storage", "identity"],
   "host_permissions": [
     "https://app.leadgenius.app/*",
