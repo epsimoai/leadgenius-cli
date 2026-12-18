@@ -338,8 +338,8 @@ test('`webhooks list --webhook-id` reads one inbound webhook', async () => {
   assert.deepEqual(qs(last(r)), { webhookId: 'wh-1' });
 });
 
-test('package version is 3.6.0', async () => {
+test('package version is 3.6.0 or later (3.7.0 keeps the 3.6.0 commands)', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^3\.6\.0\s*$/);
+  assert.match(r.stdout, /^3\.([6-9]|\d{2,})\.\d+\s*$/);
 });
