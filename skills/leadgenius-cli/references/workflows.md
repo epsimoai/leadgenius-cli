@@ -2279,6 +2279,39 @@ lgp sell engagement set <leadId> --status nurture
 | 404 `CLIENT_NOT_FOUND`, `LEAD_NOT_FOUND`, `CONVERSATION_NOT_FOUND` | Not in the company, or a client the key's creator cannot access |
 | 503 `LEADS_INDEX_UNAVAILABLE` | The client's lead index is being updated: try again in a few minutes |
 
+## 18b. Label Replies and Draft Answers with Epsimo AI (lgp 3.9.0)
+
+### When to Use
+
+The user wants the unlabelled replies of a client labelled by Epsimo AI, or a suggested answer to one reply. Both are paid with the company owner's Epsimo AI credits; platform labels stay free.
+
+### Steps
+
+```bash
+lgp sell responses price -c <client>                         # free: how many replies, threads and credits
+lgp sell responses classify -c <client> --yes                # after the user's yes to that price; waits and applies the labels
+lgp sell responses classify-status <batchIds> --wait         # when it was started with --no-wait, or to check again
+lgp sell responses draft <conversationId> --estimate-only    # free: the price, or "included" in the conversation's thread
+lgp sell responses draft <conversationId> -i "propose Tuesday" --yes   # after the user's yes; prints the text
+lgp sell responses draft-get <conversationId>                # the latest suggested reply
+```
+
+1. Show the price and wait for a yes before `classify` or a paid `draft`. A draft included in the conversation's thread (requests 2 to 20) needs no confirmation.
+2. Tell the user which contacts were opted out by an `unsubscribe` label; only an owner or admin can undo it, in the app.
+3. Show the suggested reply as text for the user to copy into the platform. Never send it.
+
+### Common Failure Points and Recovery
+
+| Failure | Recovery |
+|---------|----------|
+| 409 `CREDITS_CONFIRMATION_REQUIRED` | The price changed before the start: lgp shows the new price; ask the user again |
+| 402 `INSUFFICIENT_CREDITS` | The company owner adds credits in Epsimo AI Agents |
+| "Epsimo AI could not answer right now. Try again in a moment." | The turn failed. For a draft, ask again later (same thread, no new charge). For a classification batch, use Try again in the app (Sell > Responses) |
+| 409 `NOTHING_TO_CLASSIFY` | The conversations are labelled, opted out or have no reply text |
+| 409 `CONVERSATION_OPTED_OUT` | The contact opted out: no reply should be sent |
+| 409 `TURN_IN_PROGRESS` | Epsimo AI is still writing the last suggestion: wait, then `draft-get` |
+| 403 `VIEWER_READ_ONLY` | The key's creator is a viewer: viewers cannot run Epsimo AI |
+
 ## 19. Check Your LinkedIn Sending and Cancel a Queued Action (lgp 3.7.0; provider from 3.8.0)
 
 ### When to Use

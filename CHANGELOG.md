@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.9.0
+
+Commands for the Responses Epsimo AI routes of LeadGenius branch `feat/automation-responses-ai` (site; based on `fix/responses-ai-failure`; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch with `npm run sync-contract`, 192 operations) with `cliSince: "3.9.0"`, and was checked against its route handler. `price` and the two reads are free; `classify` and `draft` use the company owner's Epsimo AI credits after a confirmed price. Nothing is sent to a prospect.
+
+### Added
+
+- `lgp sell responses price`: `POST /sell/responses/price` (read key, free). With `-c <client>`: the price of classifying the unlabelled conversations of the inbox (or `--ids`), with the replies left out and the owner's balance. With `--conversation <id>`: the price of its next suggested reply, or "included".
+- `lgp sell responses classify`: the price, the question (as the CRM syncs: `--yes` skips it, `--estimate-only` stops after the price, no terminal and no `--yes` refuses), then `POST /sell/responses/classify` with `confirmCredits`. A 409 `CREDITS_CONFIRMATION_REQUIRED` shows the new price and asks again (`--yes` resends only when it is not higher). It stops before the start when nothing is eligible or the owner's credits do not cover it. Then it waits for the labels (`--no-wait` to skip; reading applies them) and prints the labelled count and the opt-outs. `--request-id` reuses the same batches.
+- `lgp sell responses classify-status <batchIds>`: `GET /sell/responses/classify?batch=` (4 ids per read, `--wait`). A failed batch prints "Epsimo AI could not answer right now. Try again in a moment." and points to Try again in the app (it reuses the thread already charged).
+- `lgp sell responses draft <conversationId>`: the price, then `POST /sell/responses/{id}/draft` (`-i` instructions); no question when the request is included in the conversation's thread. It prints the suggested reply as text (stdout) and says nothing was sent. While it is pending it reads `GET .../draft`. A failure says to ask again (the same thread, no new charge).
+- `lgp sell responses draft-get <conversationId>`: `GET /sell/responses/{id}/draft`, the latest suggested reply as text, or its state.
+
+### Changed
+
+- `lgp sell responses --help` lists the Epsimo AI commands (paid) next to the free ones.
+- `contract/automation-contract.json` synced from `feat/automation-responses-ai`: 5 new operations (`sell.responses.price`, `.classify`, `.classify.status`, `.draft`, `.draft.get`) and `sell.responses.classify.retry` in `notExposed` (Try again of a failed batch stays in the app).
+
+### Tests
+
+- `test/v390.test.mjs` (mock server): the price of the inbox's unlabelled conversations and of a draft, flag checks before any request, `--estimate-only`, the refusal without `--yes` and without a terminal, the start with `confirmCredits`, the 409 on a changed price (lower: resent; higher: not resent), nothing eligible, not enough credits, waiting and the labels summary, a failed batch, several batch reads, the draft text on stdout, an included draft without a question, a pending draft read until ready, a failed draft, `draft-get` (text, failure, `--format json`), no sending route, and the version in the three files.
+- `test/contract.test.mjs`: the 5 operations of 3.9.0 (price read and free, classify and draft write and paid, two reads), the `notExposed` retry entry, and the new routes are sent by the commands.
+- `test/brand.test.mjs`: the help of the new commands says "Epsimo AI" (and "Epsimo AI Responses" and the company owner for the paid ones), with no old name and no emoji in their source.
+- `test/v380.test.mjs` accepts 3.8.0 or a later version.
+
+### Docs
+
+- README, skill (version 3.9.0; Safety rule 2 lists `classify` and `draft` as paid commands that ask) and references (`api_endpoints.md`, `cli_reference.md`, `use_cases.md` step 7 of use case 5, `workflows.md` section 18b).
+
+### Release order
+
+Publish after the LeadGenius PRs are live on app.leadgenius.app: the worker PR `fix/responses-ai-failure-worker` (dev-tt-new), then the site PRs `fix/responses-ai-failure` and `feat/automation-responses-ai` (dev-tt-new-102026). Against the current site the 5 new commands answer 404 (the routes do not exist yet).
+
 ## 3.8.0
 
 The Sell LinkedIn commands of 3.7.0 show the provider, for LeadGenius branch `feat/linkedin-gtm-contract` (PR 7 of the gtm-api LinkedIn providers design, decision 18; site PR thierryteisseire/epsimoai-b2b#398, not deployed when this was written). The route contract (`contract/automation-contract.json`, synced from that branch with `npm run sync-contract`, still 187 operations) adds no operation: `sell.linkedin.status` gains `provider`, `webhooks.state` and, for gtm-api, a `gtm` block; `sell.linkedin.queue.list` rows gain `provider`; `sell.linkedin.queue.cancel` is unchanged. Choosing or switching the provider stays web only (new `sell.linkedin.switch` in `notExposed`). There is no new command and nothing sends.

@@ -5245,7 +5245,7 @@ Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handle
 | POST | `/sell/engagement/bulk` | read & write | `sell engagement bulk` |
 
 - **Responses list answer:** `conversations[]` (id, status, intent, source, lead name and company, subject, preview, assignee, last inbound time, campaign), `nextCursor`, `counts` per status on the first page (`{ value, capped }`), `filters`. `clientId=__none__`: conversations without a client (company-wide access only).
-- **Conversation answer:** `conversation` (with `note`), `lead` (or null), `reply`, `messages` (10 at most, text up to 4,000 characters), `timeline` (50), `platformUrl`, `optOut { optedOut, reason, canUndo }`, `readOnly`, `ai { classify, draft }` (`coming_next`). Texts are outside-authored.
+- **Conversation answer:** `conversation` (with `note`), `lead` (or null), `reply`, `messages` (10 at most, text up to 4,000 characters), `timeline` (50), `platformUrl`, `optOut { optedOut, reason, canUndo }`, `readOnly`, `ai { classify, draft, assistantName, model, creditsPerThread, repliesPerThread, runsIncluded, draftText, hasThread }` (`available` from the 3.9.0 server). Texts are outside-authored.
 - **Conversation PATCH body:** `{ status?, snoozeUntil?, assigneeSub? | null, note? | null, unread? }`. Errors: 400 `SNOOZE_IN_PAST`, `SNOOZE_TOO_FAR`, `SNOOZE_DATE_REQUIRED`, `NOTE_TOO_LONG`; 404 `CONVERSATION_NOT_FOUND`.
 - **Radar answer:** `accounts[]` (id, name, domain, heat, level `hot`/`warm`/`cold`, contacts, engaged contacts, last signal, top signals, 14-day trend, breakdown, campaign), the KPIs and `rules`. **Account answer:** contacts (25 at most), timeline with points (60), breakdown, trend; 404 `ACCOUNT_NOT_FOUND`.
 - **Sources answer:** `endpoints[]` (platform, client, v1/v2, health, last event, request counts, masked path); never a secret. 403 `SOURCES_ADMIN_ONLY` for a member creator.
@@ -5256,7 +5256,26 @@ Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handle
 - **Activity POST body:** `{ type: connection_sent | dm_sent | email_sent | call | whatsapp_sent | linkedin_accepted | note_added, step? (email, 1-10), outcome? (call), meetingBooked?, via? (manual, mailto, gmail, outlook), subject?, bodyText?, note?, followupAt?, appendToNotes?, requestId? }`. 201, or 200 `duplicate: true`. 409 `CONTACT_SUPPRESSED` for outbound types on an opted-out lead.
 - **Notes PUT body:** `{ notes, expectedUpdatedAt, baseNotes? }`. 409 `NOTES_CONFLICT` with `currentNotes` and `updatedAt` in `details`; 413 `NOTES_TOO_LONG`.
 - **Bulk body:** `{ clientId, leadIds (<= 200), action: stage | status | note | nextAction, stage?, status?, note?, nextActionDate?, requestId, confirmCount? }`. Opting out more than one lead needs `confirmCount` = the number of leads (409 `OPT_OUT_CONFIRMATION_REQUIRED`). **Answer:** 200 with `counts { done, unchanged, already, refused, failed }`, `results[]`, `complete` (false when some failed; retry with the same `requestId`). 413 `BULK_TOO_LARGE`.
-- Web only: source endpoints and secrets, the opt-out and activity Undo, radar rules, opening a mailbox, LinkedIn or WhatsApp, Chat with lead.
+- Web only: source endpoints and secrets, the opt-out and activity Undo, radar rules, opening a mailbox, LinkedIn or WhatsApp, Chat with lead, Try again on a failed Epsimo AI classification batch.
+
+### Epsimo AI classify and suggested replies (lgp 3.9.0)
+
+Paid with the company owner's Epsimo AI credits (0.5 credit per "Epsimo AI Responses" thread at the current price): one thread per 25 replies for a classification, one per conversation for suggested replies (the first request opens it, requests 2 to 20 are included). The price first, then the start with `confirmCredits` equal to `quote.credits`; a changed price answers 409 `CREDITS_CONFIRMATION_REQUIRED` with the new quote in `details.quote` and nothing runs. Nothing is sent to a prospect.
+
+| Method | Path (under `/api/automation`) | Key | lgp |
+|--------|------|-----|-----|
+| POST | `/sell/responses/price` | read (free) | `sell responses price` |
+| POST | `/sell/responses/classify` | read & write (paid) | `sell responses classify` |
+| GET | `/sell/responses/classify?batch=id1,id2` | read | `sell responses classify-status` |
+| POST | `/sell/responses/{id}/draft` | read & write (paid) | `sell responses draft` |
+| GET | `/sell/responses/{id}/draft` | read | `sell responses draft-get` |
+
+- **Price body:** `{ clientId, conversationIds (1-100), mode? }` (classification: `kind: classify`, `eligible`, `skipped { notFound, optedOut, labelled, teamLabel, noText }`, `quote { credits, threads, replies, repliesPerThread, creditsPerThread, model, assistantName, remaining, checkUnavailable, insufficient, paidBy }` or null) or `{ conversationId }` (next suggested reply: `kind: draft`, `quote` with `reason: new_thread | next_block`, or null with `included: true`, or `pending: true`). Viewers 403.
+- **Classify body:** `{ clientId, conversationIds, mode?: batch | single, requestId (8-48), confirmCredits }`. **Answer:** 202 `{ pending, batches [{ id, count }], replies, charged, skipped }`. Errors: 409 `NOTHING_TO_CLASSIFY`, 402 `INSUFFICIENT_CREDITS`, 409 `PROJECT_NOT_CONNECTED`, 400 `TOO_MANY_CONVERSATIONS`, 404 `CONVERSATION_NOT_FOUND` (single).
+- **Classify status:** 1-4 batch ids. `done`, `batches [{ id, state: pending | done | failed, count, applied { updated, optedOut, skipped, dropped }, code, message, canRetry }]`. The first read after the answer applies the labels; an `unsubscribe` opts the contact out. A failed turn is reported at once (`message`: "Epsimo AI could not answer right now. Try again in a moment.").
+- **Draft body:** `{ requestId, confirmCredits?, instructions? (1,000) }`. **Answer:** 200 `{ draft { subject, body }, charged, revision, thread { userMessages, runsIncluded, nextCharged }, failed: null }`, 202 `pending: true` (read it with GET), or 503 with the worker code (`EPSIMO_UNAVAILABLE`, ...) and `details.charged`: ask again, same thread, no new charge. Errors: 409 `CONVERSATION_OPTED_OUT`, `NO_REPLY_TEXT`, `TURN_IN_PROGRESS`; 400 `INSTRUCTIONS_TOO_LONG`.
+- **Draft GET:** `draft`, `pending`, `stalled`, `failed { code, message } | null`, `thread`, `price`.
+- MCP: `price_responses_ai`, `classify_responses`, `get_responses_classification`, `draft_response_reply`, `get_response_draft`.
 - `GET /webhook-events?webhookId=` (3.6.0 server): one inbound webhook, read through the webhook index; `clientId` is its older name. `lgp webhooks list --webhook-id <id>`.
 
 ---
