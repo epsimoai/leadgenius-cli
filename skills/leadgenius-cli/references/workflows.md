@@ -2279,32 +2279,37 @@ lgp sell engagement set <leadId> --status nurture
 | 404 `CLIENT_NOT_FOUND`, `LEAD_NOT_FOUND`, `CONVERSATION_NOT_FOUND` | Not in the company, or a client the key's creator cannot access |
 | 503 `LEADS_INDEX_UNAVAILABLE` | The client's lead index is being updated: try again in a few minutes |
 
-## 19. Check Your LinkedIn Sending and Cancel a Queued Action (lgp 3.7.0)
+## 19. Check Your LinkedIn Sending and Cancel a Queued Action (lgp 3.7.0; provider from 3.8.0)
 
 ### When to Use
 
-The user asks whether their LinkedIn is connected and sending, how much of today's caps is used, what is waiting or failed in their LinkedIn queue, or wants to stop an invitation or message before it goes out.
+The user asks whether their LinkedIn is connected and sending, which provider it goes through (Unipile or gtm-api), how much of today's caps or of gtm-api's daily budget is left, what is waiting or failed in their LinkedIn queue, or wants to stop an invitation or message before it goes out.
 
 ### Steps
 
 ```bash
-lgp sell linkedin status                              # health, Premium or Free, caps used, pause, waiting actions
-lgp sell linkedin queue list --status pending         # what is still waiting
+lgp sell linkedin status                              # provider, webhooks, health, Premium or Free, caps used, gtm-api budget, pause, waiting actions
+lgp sell linkedin queue list --status pending         # what is still waiting, with its provider
 lgp sell linkedin queue list --status failed          # what failed, with the reason
 lgp sell linkedin queue cancel <actionId>             # after the user said yes for that action
+lgp --format json sell linkedin status                # raw answer: provider, webhooks.state, gtm.today
 ```
 
 1. Read only the user's own status and queue; the CLI has no access to a teammate's.
-2. Before `cancel`, show the action (lead, kind, planned time) and wait for a yes. Cancelling cannot be redone from the CLI.
-3. Never offer to send, invite or reply on LinkedIn from the CLI. Queueing, setup, pause and resume, and history import are in the app (Sell > Engagement, Sell > Responses, Settings > Unipile).
+2. Before `cancel`, show the action (lead, kind, provider, planned time) and wait for a yes. Cancelling cannot be redone from the CLI.
+3. Never offer to send, invite or reply on LinkedIn from the CLI. Queueing, choosing or switching the provider, setup, pause and resume, and history import are in the app (Sell > Engagement, Sell > Responses, Settings > LinkedIn automation).
+4. With gtm-api, answer "how many can still go out today" with `gtm.today.<kind>.effective`: the lower of our limit (`ours`) and gtm-api's remaining budget (`theirs`).
 
 ### Common Failure Points and Recovery
 
 | Failure | Recovery |
 |---------|----------|
-| `health: none` / no key or no account | Connect LinkedIn in the app: Settings > Unipile > LinkedIn for Sell |
-| `health: attention` / `needsReconnect` | Reconnect the account in Settings > Unipile |
-| `pause.paused` with `canResume` | Resume it in the app (Sell banner or Settings > Unipile) |
+| `provider: null` / no key or no account | Set up LinkedIn in the app: Settings > LinkedIn automation (choose Unipile or gtm-api) |
+| `health: attention` / `needsReconnect` | Unipile: reconnect the account in Settings > LinkedIn automation. gtm-api (`gtm.relogin`): log in again in the gtm-api app, then Check now in Settings > LinkedIn automation |
+| `gtm.importing: true` | gtm-api is still importing the account; sending starts when it is done |
+| `gtm.today.<kind>.effective` is 0 | Today's limit or gtm-api's budget is used up; the queue waits for the next day |
+| `reason: "Provider changed"` | The user switched provider; plan the actions again in the app |
+| `pause.paused` with `canResume` | Resume it in the app (Sell banner or Settings > LinkedIn automation) |
 | 404 `ACTION_NOT_FOUND` | Not one of the user's own actions: list the queue again |
 | 409 `ACTION_SENDING` | It is being sent right now and cannot be cancelled |
 | 403 `VIEWER_READ_ONLY`, `INSUFFICIENT_PERMISSIONS` | Cancel needs a write key created by a member, admin or owner |

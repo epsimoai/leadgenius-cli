@@ -220,8 +220,8 @@ test('the 3.7.0 commands never call a sending, setup, pause or history route, an
   assert.doesNotMatch(top.stdout, /\b(send|invite|setup|history)\b\s{2,}/);
 });
 
-test('package version is 3.7.0', async () => {
+test('package version is 3.7.0 or later (3.8.0 keeps the 3.7.0 commands)', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^3\.7\.0\s*$/);
+  assert.match(r.stdout, /^3\.([7-9]|\d{2,})\.\d+\s*$/);
 });

@@ -89,6 +89,21 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('3.8.0 adds no operation: the 3 Sell LinkedIn operations stay, and choosing or switching the provider is web only', () => {
+  // gtm-api design, decision 18: status gains provider and the gtm-api budget, queue rows gain provider; no new operation.
+  assert.equal(contract.operations.filter((op) => op.cliSince === '3.8.0').length, 0, 'no operation with cliSince 3.8.0');
+  const linkedinOps = contract.operations.filter((op) => op.id.startsWith('sell.linkedin.')).map((op) => op.id).sort();
+  assert.deepEqual(linkedinOps, ['sell.linkedin.queue.cancel', 'sell.linkedin.queue.list', 'sell.linkedin.status']);
+  const paths = new Set(commands.map((c) => c.path));
+  for (const cli of ['sell linkedin status', 'sell linkedin queue list', 'sell linkedin queue cancel']) assert.ok(paths.has(cli), `lgp ${cli}`);
+  for (const c of commands) assert.doesNotMatch(c.path, /^sell linkedin (switch|send|invite|setup|pause|provider)/, c.path);
+  const notExposed = new Map((contract.notExposed ?? []).map((e) => [e.id, e]));
+  for (const id of ['sell.linkedin.send', 'sell.linkedin.setup', 'sell.linkedin.pause', 'sell.linkedin.history', 'sell.linkedin.switch']) assert.ok(notExposed.has(id), id);
+  assert.equal(notExposed.get('sell.linkedin.switch').webRoute, 'GET|POST /api/linkedin/switch');
+  assert.match(notExposed.get('sell.linkedin.setup').webRoute, /\/api\/linkedin\/gtm-api\/setup/);
+  assert.match(notExposed.get('sell.linkedin.setup').webRoute, /\/api\/unipile\/linkedin\/setup/);
+});
+
 test('the 3.7.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new370 = contract.operations.filter((op) => op.cliSince === '3.7.0');
