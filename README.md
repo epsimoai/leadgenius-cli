@@ -90,7 +90,7 @@ Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chat
 
 ## Features
 
-- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0), and Sell Responses, Signal radar, the opt-out list and the Engagement workbench (lgp 3.6.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
+- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0), Sell Responses, Signal radar, the opt-out list and the Engagement workbench (lgp 3.6.0), and your own Sell LinkedIn status and queue (lgp 3.7.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -515,6 +515,16 @@ lgp sell engagement bulk -c <client> --leads <id1>,<id2> --status nurture   # at
 
 Stages: `to_contact`, `connection_sent`, `connected`, `dm_sent`, `email_1_sent`, `email_2_sent`, `called`, `answered`, `meeting_booked`. Statuses: `active`, `nurture`, `not_interested`, `opted_out`. A logged action moves the stage; `answered` and `meeting_booked` never go back on their own. `log` sends nothing: it records a call, an email sent from your mailbox, a LinkedIn invitation or message, or a WhatsApp message. On an opted-out lead, outbound types answer 409 `CONTACT_SUPPRESSED`. Any member may opt a lead out; taking it out of `opted_out` needs a key created by an owner or admin (403 `OPT_OUT_UNDO_ADMIN_ONLY`). `set`, `log` and `bulk` send a `requestId` (new each time, or `--request-id`): repeating the same id writes nothing twice. `notes` reads the lead first and sends its `updatedAt` and current notes, so a change someone else made in between answers 409 `NOTES_CONFLICT` with their text instead of being overwritten.
 
+### sell - LinkedIn Status and Queue (3.7.0)
+
+```bash
+lgp sell linkedin status                                 # your LinkedIn: health, Premium or Free, caps used today and this week, pause, waiting actions
+lgp sell linkedin queue list [--status pending|sent|failed|...] [--lead <leadId>] [--limit 20] [--cursor <c>]
+lgp sell linkedin queue cancel <actionId>                # cancel one of your own queued actions before it is sent
+```
+
+All free, and only the LinkedIn of the person who created the API key: a teammate's actions never show and cannot be cancelled (404 `ACTION_NOT_FOUND`). Nothing here sends. Queueing LinkedIn invitations and messages (single, bulk, Reply on LinkedIn), connecting and setting up LinkedIn, pausing or resuming sending, and Load LinkedIn history stay in the app. `queue list` covers the last 30 days, newest first; with `--status` or `--lead` a page can hold fewer rows than `--limit`, so go on with `--cursor` while one is given. Each action shows the text preview of the app's queue panel (160 characters at most, only while it waits); no Unipile key, secret, account or provider id is returned. `queue cancel` needs a key with write access and a creator who is not a viewer; an action being sent answers 409 `ACTION_SENDING`.
+
 ### shares — Shared Links
 
 ```bash
@@ -744,9 +754,10 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - Setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants; `lgp sell crm-sync context` and `lgp company-workbench crm lead-settings get` read the saved target
 - Sell > Responses sources: creating an inbound endpoint, its URL secret, the v1/v2 switch and the signing secret; `lgp sell signals sources` lists the endpoints without secrets
 - The Undo of an opt-out and of a logged action, and the Signal radar weights and thresholds
-- Opening a mailbox, LinkedIn or WhatsApp from the Engagement workbench, and Chat with lead (Epsimo AI Engagement). LeadGenius sends no email or message itself: record what you sent with `lgp sell engagement log`
+- Opening a mailbox, LinkedIn or WhatsApp from the Engagement workbench, and Chat with lead (Epsimo AI Engagement). LeadGenius sends no email itself: record what you sent elsewhere with `lgp sell engagement log`
+- Sending on LinkedIn through Unipile: planning and queueing invitations and messages (single, bulk, Reply on LinkedIn), connecting and setting up LinkedIn, pausing or resuming sending, and Load LinkedIn history. `lgp sell linkedin status` and `lgp sell linkedin queue list` read your own status and queue, and `lgp sell linkedin queue cancel` cancels one of your queued actions
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0.
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0, and the Sell LinkedIn status, queue and cancel from lgp 3.7.0.
 
 ## Changelog
 

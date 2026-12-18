@@ -6,7 +6,7 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
 // Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
 // 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync; 3.6.0: 26 Sell Responses,
-// 27 Sell Engagement) of the LeadGenius repo.
+// 27 Sell Engagement; 3.7.0: 28 Sell LinkedIn) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -182,6 +182,15 @@ export function errorHint(res: ApiResponse): string | undefined {
       return 'Only a company owner or admin can list the inbound sources. Use a key created by an owner or admin.';
     case 'CONVERSATION_NOT_FOUND':
       return 'No such conversation in your company, or one of a client the key\'s creator cannot use. List them with: lgp sell responses list -c <client>';
+    // --- lgp 3.7.0: Sell LinkedIn (docs/automation-api/28_Sell_LinkedIn.md) ---
+    case 'ACTION_NOT_FOUND':
+      return 'No such action in your own LinkedIn queue: the CLI reads and cancels only the actions of the person who created the API key. List them with: lgp sell linkedin queue list --status queued';
+    case 'ACTION_SENDING':
+      return 'This LinkedIn action is being sent right now and can no longer be cancelled. Check it with: lgp sell linkedin queue list';
+    case 'ACTION_CHANGED':
+      return 'The action changed while cancelling (the queue moved it). Read the queue again with: lgp sell linkedin queue list';
+    case 'LINKEDIN_QUEUE_NOT_FOUND':
+      return 'The CLI reads only the LinkedIn queue of the person who created the API key; there is no option for a teammate\'s queue.';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;

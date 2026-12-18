@@ -89,6 +89,23 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('the 3.7.0 commands of the contract are all present', () => {
+  const paths = new Set(commands.map((c) => c.path));
+  const new370 = contract.operations.filter((op) => op.cliSince === '3.7.0');
+  assert.equal(new370.length, 3, `expected the 3 Sell LinkedIn operations in the contract, got ${new370.length}`);
+  for (const op of new370) {
+    assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+    assert.equal(op.permission, op.method === 'GET' ? 'read' : 'write', `${op.method} ${op.path}`);
+    assert.ok(!op.paid, `${op.method} ${op.path} is free`);
+  }
+  for (const cli of ['sell linkedin status', 'sell linkedin queue list', 'sell linkedin queue cancel']) {
+    assert.ok(new370.some((op) => op.cli === cli), `contract entry for lgp ${cli}`);
+  }
+  // Sending, setup, pause and history import stay web only (LinkedIn v2 decision 20).
+  const notExposed = new Set((contract.notExposed ?? []).map((e) => e.id));
+  for (const id of ['sell.linkedin.send', 'sell.linkedin.setup', 'sell.linkedin.pause', 'sell.linkedin.history']) assert.ok(notExposed.has(id), id);
+});
+
 test('the 3.6.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new360 = contract.operations.filter((op) => op.cliSince === '3.6.0');
@@ -223,7 +240,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0 and 3.6.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0 and 3.7.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -240,7 +257,9 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     // 3.6.0 (the commands that run with placeholder arguments; set, log, notes and bulk need a valid choice and are covered by v360.test.mjs)
     'GET /sell/responses/context', 'GET /sell/responses', 'GET /sell/responses/1', 'GET /sell/signals/radar', 'GET /sell/signals/accounts/1',
     'GET /sell/signals/sources', 'GET /sell/suppressions', 'POST /sell/suppressions', 'GET /sell/engagement', 'GET /sell/engagement/changes',
-    'GET /sell/engagement/leads/1', 'GET /sell/engagement/leads/1/activities']) {
+    'GET /sell/engagement/leads/1', 'GET /sell/engagement/leads/1/activities',
+    // 3.7.0
+    'GET /sell/linkedin/status', 'GET /sell/linkedin/queue', 'POST /sell/linkedin/queue/1/cancel']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

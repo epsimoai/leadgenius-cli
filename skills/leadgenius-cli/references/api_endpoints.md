@@ -5261,6 +5261,25 @@ Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handle
 
 ---
 
+## Sell LinkedIn status and queue (lgp 3.7.0)
+
+Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handlers of `src/lib/linkedin/linkedinSend.server.ts` as the key's creator. Docs: `docs/automation-api/28_Sell_LinkedIn.md` in the LeadGenius repo. All free; nothing is sent. Only the creator's own LinkedIn: a teammate's actions never show, cancelling one answers 404 `ACTION_NOT_FOUND`, and naming another user (`ownerSub`, `userSub` or `owner` in the query) answers 404 `LINKEDIN_QUEUE_NOT_FOUND`. Viewers read only (403 `VIEWER_READ_ONLY` on cancel). Reads go by id or through the `ownerSub` index; no Unipile call.
+
+| Method | Path (under `/api/automation`) | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/linkedin/status` | read | `sell linkedin status` |
+| GET | `/sell/linkedin/queue?status=&leadId=&limit=&cursor=` | read | `sell linkedin queue list` |
+| POST | `/sell/linkedin/queue/{id}/cancel` | read & write | `sell linkedin queue cancel` |
+
+- **Status answer:** `linkedin { keySaved, connected, setupDone, account { name, health, healthLabel, statusAt }, premium (true Premium, false Free, null unknown), salesNavigator, webhooks { ok, count, setupAt }, usage { invitesToday, invitesThisWeek, messagesToday, lookupsToday }, limits { invitesPerDay, invitesPerWeek, messagesPerDay, lookupsPerDay, notesPer30Days, noteMax, halved }, pause { paused, invitesPaused, reason, reasonLabel, until, invitesPausedUntil, canResume, needsReconnect }, timeZone, ignoredMessages, health (none, ok, attention, paused), canSendWithUnipile }` and `queue { pending, queued, sending, more }` (own actions of the last 8 days). No Unipile key, DSN, secret, hash, account, webhook or provider id. Without a key or an account: 200 with `connected: false`, `health: "none"`.
+- **Queue query:** `status` = `all` (default), `pending` (queued or sending), `queued`, `sending`, `sent`, `skipped`, `failed`, `cancelled`, `expired`; `leadId`; `limit` 1 to 100 (default 50, rows read from the index per page); `cursor` = `nextCursor`. The last 30 days, newest first. With a filter a page can hold fewer rows than `limit`, even none: continue while `nextCursor` is set.
+- **Queue answer:** `status`, `days` (30), `count`, `actions[] { id, leadId, leadName, kind (invite, message), kindLabel (Invitation, Message, Reply), status, statusLabel, pending, canCancel, notBefore, textPreview (160 characters at most, only while the action waits), reason, noteDropped, sentAt, endedAt, createdAt }`, `nextCursor`. No account, chat, plan or provider id.
+- **Cancel answer:** 200 `{ action }` with `status: "cancelled"` (text cleared, row deleted 30 days later), or 200 `{ unchanged: true, action }` for an ended action. 409 `ACTION_SENDING` while it is sent, 409 `ACTION_CHANGED` when it moved meanwhile; 404 `ACTION_NOT_FOUND` for anything but the creator's own action.
+- Web only (`notExposed`: `sell.linkedin.send`, `sell.linkedin.setup`, `sell.linkedin.pause`, `sell.linkedin.history`): plan and queue (single, bulk, Reply on LinkedIn), hosted auth, setup, webhooks and Regenerate, pause and resume, Load LinkedIn history.
+- MCP tools: `get_linkedin_status`, `list_linkedin_queue`, `cancel_linkedin_action`.
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.
