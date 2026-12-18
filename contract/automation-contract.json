@@ -1270,6 +1270,27 @@
       "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
+      "id": "sell.responses.classify.status",
+      "method": "GET",
+      "path": "/sell/responses/classify",
+      "permission": "read",
+      "cli": "sell responses classify-status",
+      "cliSince": "3.9.0",
+      "mcp": "get_responses_classification",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.classify",
+      "method": "POST",
+      "path": "/sell/responses/classify",
+      "permission": "write",
+      "paid": true,
+      "cli": "sell responses classify",
+      "cliSince": "3.9.0",
+      "mcp": "classify_responses",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
       "id": "sell.responses.context",
       "method": "GET",
       "path": "/sell/responses/context",
@@ -1279,6 +1300,16 @@
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.price",
+      "method": "POST",
+      "path": "/sell/responses/price",
+      "permission": "read",
+      "cli": "sell responses price",
+      "cliSince": "3.9.0",
+      "mcp": "price_responses_ai",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.get",
@@ -1298,6 +1329,27 @@
       "cli": "sell responses update",
       "cliSince": "3.6.0",
       "mcp": "update_response",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.draft.get",
+      "method": "GET",
+      "path": "/sell/responses/{id}/draft",
+      "permission": "read",
+      "cli": "sell responses draft-get",
+      "cliSince": "3.9.0",
+      "mcp": "get_response_draft",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.draft",
+      "method": "POST",
+      "path": "/sell/responses/{id}/draft",
+      "permission": "write",
+      "paid": true,
+      "cli": "sell responses draft",
+      "cliSince": "3.9.0",
+      "mcp": "draft_response_reply",
       "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
@@ -1946,6 +1998,12 @@
       "webRoute": "GET|PUT /api/sell/signal-radar/rules",
       "plannedPath": "/sell/signals/rules",
       "reason": "Web only (Responses design section 4: radar weights and thresholds are owner/admin settings of the app). The rules in force come back in GET /api/automation/sell/signals/radar."
+    },
+    {
+      "id": "sell.responses.classify.retry",
+      "webRoute": "POST /api/sell/responses/classify/retry",
+      "plannedPath": "/sell/responses/classify/retry",
+      "reason": "Web only for now: the Try again button of a failed Epsimo AI classification batch in the app (it resends the batch on the thread already charged). Through the API, GET /api/automation/sell/responses/classify?batch= reports the failure and its message; classify again from the app, or with POST /api/automation/sell/responses/classify after a new price. A failed draft is retried with POST /api/automation/sell/responses/{id}/draft (same thread, no new charge)."
     },
     {
       "id": "sell.linkedin.send",
