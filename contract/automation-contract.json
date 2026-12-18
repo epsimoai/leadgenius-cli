@@ -1230,6 +1230,36 @@
       "docs": "docs/automation-api/27_Sell_Engagement.md"
     },
     {
+      "id": "sell.linkedin.queue.list",
+      "method": "GET",
+      "path": "/sell/linkedin/queue",
+      "permission": "read",
+      "cli": "sell linkedin queue list",
+      "cliSince": "3.7.0",
+      "mcp": "list_linkedin_queue",
+      "docs": "docs/automation-api/28_Sell_LinkedIn.md"
+    },
+    {
+      "id": "sell.linkedin.queue.cancel",
+      "method": "POST",
+      "path": "/sell/linkedin/queue/{id}/cancel",
+      "permission": "write",
+      "cli": "sell linkedin queue cancel",
+      "cliSince": "3.7.0",
+      "mcp": "cancel_linkedin_action",
+      "docs": "docs/automation-api/28_Sell_LinkedIn.md"
+    },
+    {
+      "id": "sell.linkedin.status",
+      "method": "GET",
+      "path": "/sell/linkedin/status",
+      "permission": "read",
+      "cli": "sell linkedin status",
+      "cliSince": "3.7.0",
+      "mcp": "get_linkedin_status",
+      "docs": "docs/automation-api/28_Sell_LinkedIn.md"
+    },
+    {
       "id": "sell.responses.list",
       "method": "GET",
       "path": "/sell/responses",
@@ -1916,6 +1946,30 @@
       "webRoute": "GET|PUT /api/sell/signal-radar/rules",
       "plannedPath": "/sell/signals/rules",
       "reason": "Web only (Responses design section 4: radar weights and thresholds are owner/admin settings of the app). The rules in force come back in GET /api/automation/sell/signals/radar."
+    },
+    {
+      "id": "sell.linkedin.send",
+      "webRoute": "POST /api/sell/engagement/linkedin/plan, POST /api/sell/engagement/linkedin/actions (single, bulk and Reply on LinkedIn from Responses)",
+      "plannedPath": "(none)",
+      "reason": "Web only (LinkedIn v2 design, decision 20): planning and queueing LinkedIn invitations and messages, including Reply on LinkedIn, need the one confirmation of the person in the app (the plan, the previews and the typed count). A leaked key must not be able to message prospects. Read the queue with GET /api/automation/sell/linkedin/queue and cancel an own queued action with POST /api/automation/sell/linkedin/queue/{id}/cancel."
+    },
+    {
+      "id": "sell.linkedin.setup",
+      "webRoute": "POST /api/unipile/linkedin/setup, POST /api/unipile-hosted-auth (purpose sell_linkedin), POST /api/unipile-settings/webhook-secret",
+      "plannedPath": "(none)",
+      "reason": "Web only (LinkedIn v2 design, decisions 2, 3 and 20): connecting LinkedIn goes through Unipile hosted auth in the person's browser, and the setup uses their own Unipile key and creates the webhooks with a new secret (hash stored, never shown). Keys and secrets stay web only. The result is readable with GET /api/automation/sell/linkedin/status."
+    },
+    {
+      "id": "sell.linkedin.pause",
+      "webRoute": "POST /api/unipile/linkedin/pause",
+      "plannedPath": "(none)",
+      "reason": "Web only (LinkedIn v2 design, decision 20: status, own queue and cancel only): pausing or resuming LinkedIn sending is a button of the Settings card and the Sell banner. The pause state and its reason are in GET /api/automation/sell/linkedin/status."
+    },
+    {
+      "id": "sell.linkedin.history",
+      "webRoute": "POST /api/sell/engagement/leads/[id]/linkedin-history",
+      "plannedPath": "(none)",
+      "reason": "Web only (LinkedIn v2 design, decisions 18 and 20): Load LinkedIn history reads the person's own LinkedIn chats with their own Unipile key from the lead drawer. The imported lines are lead activities, readable with GET /api/automation/sell/engagement/leads/{id}/activities."
     }
   ]
 }
