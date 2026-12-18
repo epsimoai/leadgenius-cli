@@ -12,6 +12,7 @@ import { registerSellLinkedinCommands } from './sell-linkedin.js';
 // lgp 3.6.0: `sell responses|radar|signals|suppressions ...` (sell-responses.ts) and
 // `sell engagement ...` (sell-engagement.ts).
 // lgp 3.7.0: `sell linkedin status|queue list|queue cancel` (sell-linkedin.ts): own LinkedIn status and queue.
+// lgp 3.8.0: the same commands show the provider (Unipile or gtm-api) and gtm-api's daily budget.
 
 export function registerSellCommands(program: Command) {
   const sell = program.command('sell').description('Sell: campaign assistant status, Sync with CRM, Responses, Signal radar, opt-out list, Engagement workbench and your LinkedIn queue');
