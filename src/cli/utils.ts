@@ -29,7 +29,7 @@ export const NOT_AVAILABLE_MESSAGE = 'This command is not available through the 
  */
 export const BUY_CREDITS_URL = 'https://chat2.epsimoagents.com';
 export const BUY_CREDITS_MESSAGE =
-  `Credits cannot be bought through LeadGenius or lgp. The company owner adds credits in Epsimo AI Agents: ${BUY_CREDITS_URL}`;
+  `Credits cannot be bought through LeadGenius or lgp. The company owner adds credits in Epsimo AI Agents: ${BUY_CREDITS_URL} (LeadGenius, ContentGenius and Epsimo AI Agents use the same credits).`;
 
 export function notAvailable(detail?: string): void {
   console.error(NOT_AVAILABLE_MESSAGE);

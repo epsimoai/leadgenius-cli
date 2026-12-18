@@ -1,4 +1,4 @@
-# LeadGenius Pro — CLI Reference (`lgp`)
+# LeadGenius — CLI Reference (`lgp`)
 
 The `lgp` CLI is a thin HTTP client wrapping the Automation API. All business logic stays server-side; the CLI is a convenient wrapper for constructing and sending requests.
 

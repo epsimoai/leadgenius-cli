@@ -19,7 +19,7 @@ function savedBaseUrl(): string | undefined {
 
 program
   .name('lgp')
-  .description('LeadGenius Pro Automation CLI')
+  .description('LeadGenius Automation CLI')
   .version(packageVersion());
 
 program

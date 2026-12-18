@@ -1,6 +1,6 @@
 # LeadGenius CLI
 
-The official command-line interface for [LeadGenius Pro](https://app.leadgenius.app) — B2B lead management, enrichment, AI scoring, and automation.
+The official command-line interface for [LeadGenius](https://app.leadgenius.app) — B2B lead management, enrichment, AI scoring, and automation.
 
 This repository holds the `leadgenius-cli` agent skill (in [`skills/leadgenius-cli/`](skills/leadgenius-cli/SKILL.md)) and the source of the `leadgenius-cli` npm package that provides the `lgp` command. It is maintained by Epsimo AI.
 
@@ -80,7 +80,15 @@ Run `npx skills add epsimoai/leadgenius-cli` and pick your agent, or copy the `s
 | `LGP_URL` | Optional | Defaults to `https://app.leadgenius.app`; set it only to target another API base URL |
 | `LGP_ADMIN_KEY` | Optional | LeadGenius administrator key, needed only for `cognito`, `admin` and `users provision`. The CLI sends it only on those commands |
 
-Create a LeadGenius account at https://app.leadgenius.app. Keep keys out of chats, prompts and commits.
+To get started:
+
+1. Create your free Epsimo AI account at https://apps.epsimoai.com/?signup=1. It is one account for LeadGenius, ContentGenius and Epsimo AI Agents.
+2. Sign in to LeadGenius at https://app.leadgenius.app with that account and open Settings > API keys (https://app.leadgenius.app/settings-api-keys). Only an owner or admin of the company can create keys. Give the key a name and choose its access: Read only, Read and write, or Full access. The key is shown once, so store it right away.
+3. Set the key in `LGP_API_KEY` (or run `lgp config set api-key`) and check it with `lgp auth test`.
+
+Credits are bought by the company owner in Epsimo AI Agents, and LeadGenius, ContentGenius and Epsimo AI Agents use the same credits. LeadGenius and `lgp` cannot buy credits.
+
+Keep keys out of chats, prompts and commits.
 
 ### Sample prompt
 
@@ -291,7 +299,7 @@ lgp epsimo threads               # thread usage
 
 In TUI mode, the Epsimo AI menu signs you in through a Cognito → Epsimo AI token exchange.
 
-Credits cannot be bought through LeadGenius or `lgp`: the server refuses purchases (403 `CREDIT_PURCHASE_DISABLED`). The company owner adds credits in Epsimo AI Agents at https://chat2.epsimoagents.com. `lgp epsimo purchase` was removed in 3.1.0.
+Credits cannot be bought through LeadGenius or `lgp`: the server refuses purchases (403 `CREDIT_PURCHASE_DISABLED`). The company owner adds credits in Epsimo AI Agents at https://chat2.epsimoagents.com; LeadGenius, ContentGenius and Epsimo AI Agents use the same credits. `lgp epsimo purchase` was removed in 3.1.0.
 
 ### tables — Generic CRUD
 
@@ -610,7 +618,7 @@ lgp
 ```
 
 ```
-🚀 LeadGenius Pro — Interactive Mode
+🚀 LeadGenius — Interactive Mode
 
 ✓ Connected as e42814d8-... (company: company-...)
 
