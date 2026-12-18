@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.7.0
+
+Commands for the Sell LinkedIn routes of LeadGenius branch `feat/linkedin-v2-automation` (PR 8 of the LinkedIn v2 (Unipile) design, decision 20; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 187 operations) with `cliSince: "3.7.0"`, and was checked against its route handler. All three are free, act only on the LinkedIn of the person who created the API key, and send nothing to LinkedIn.
+
+### Added
+
+- `lgp sell linkedin status` (`GET /sell/linkedin/status`): the account health, Premium or Free, today's invitations, messages and profile lookups and this week's invitations against the caps, the pause and its reason, and the counts of your own waiting actions. No Unipile key, secret or account id is returned.
+- `lgp sell linkedin queue list` (`GET /sell/linkedin/queue`) with `--status all|pending|queued|sending|sent|skipped|failed|cancelled|expired`, `--lead`, `--limit` (1 to 100) and `--cursor`: your own actions of the last 30 days, newest first, one page of the server's `ownerSub` index, with the text preview of the app's queue panel (160 characters at most).
+- `lgp sell linkedin queue cancel <id>` (`POST /sell/linkedin/queue/{id}/cancel`): cancels one of your own queued actions before it is sent (read & write key; not a viewer).
+- Hints for `ACTION_NOT_FOUND`, `ACTION_SENDING`, `ACTION_CHANGED` and `LINKEDIN_QUEUE_NOT_FOUND`.
+- `test/v370.test.mjs`: the new commands against a mock server (queries, the cancel path, refusals before any request, the hints, no sending, setup, pause or history route). `test/contract.test.mjs` checks the 3 operations of 3.7.0 (`read` for GET, `write` for cancel, free), that the commands send their routes, and that LinkedIn sending, setup, pause and history import are recorded as not exposed.
+
+### Changed
+
+- `test/v360.test.mjs` accepts 3.6.0 or a later version.
+
+### Docs
+
+- README, skill (version 3.7.0) and references (`api_endpoints.md`, `cli_reference.md`, `workflows.md` section 19) describe the new commands, their answers, the own-queue rule and the web-only LinkedIn features: queueing invitations and messages (single, bulk, Reply on LinkedIn), connecting and setting up LinkedIn, pause and resume, Load LinkedIn history.
+
+### Release order
+
+The site routes must be live on app.leadgenius.app before 3.7.0 is published: against the current site the new commands answer 404 `ROUTE_NOT_FOUND`.
+
 ## 3.6.0
 
 Commands for the Sell Responses, Signal radar, opt-out list and Engagement workbench routes of LeadGenius branch `feat/automation-sell-responses-engagement` (PR 10 of the Responses / Signal radar and Engagement workbench designs; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 184 operations) with `cliSince: "3.6.0"`, and was checked against its route handler. All of them are free: nothing calls Epsimo AI and nothing is sent to a contact.
