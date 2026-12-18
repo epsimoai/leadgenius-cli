@@ -3628,13 +3628,13 @@ Records an action done outside LeadGenius; sends nothing. `--outcome` is require
 
 `lgp sell engagement bulk -c <client> --leads <ids> (--stage <s> | -s <status> | --note <text> | --next-action <date>|none) [--request-id <id>] [--yes]`: one change on up to 200 leads of the client. `--status opted_out` asks first and sends `confirmCount`. stderr counts done, unchanged, already done, refused and failed; when some failed, exit 1 and run the same command with the printed `--request-id`.
 
-## Sell LinkedIn status and queue (lgp 3.7.0)
+## Sell LinkedIn status and queue (lgp 3.7.0; provider from 3.8.0)
 
-Free; nothing is sent. Only the LinkedIn of the person who created the API key. Server: `docs/automation-api/28_Sell_LinkedIn.md` of the LeadGenius repo.
+Free; nothing is sent. Only the LinkedIn of the person who created the API key, through the provider they chose in the app (Settings > LinkedIn automation): Unipile or gtm-api. Server: `docs/automation-api/28_Sell_LinkedIn.md` of the LeadGenius repo. `--format json` (before or after the command) prints the server's answer unchanged and nothing on stderr.
 
 ### `sell linkedin status`
 
-`GET /sell/linkedin/status`. stderr shows the account and its health, Premium or Free, today's invitations, messages and profile lookups and this week's invitations against the caps, a pause with its reason, and the waiting actions (queued and being sent). Without a Unipile key or a LinkedIn account it says where to set them up in the app. `--format json` prints the answer (`linkedin`, `queue`).
+`GET /sell/linkedin/status`. stderr shows the provider and the webhook state (`Provider: gtm-api, webhooks on.`; from 3.8.0), the account and its health, Premium or Free, today's invitations, messages and profile lookups and this week's invitations against the caps, a pause with its reason, and the waiting actions (queued and being sent). With gtm-api it adds the gtm-api account and browser status (and smart limits on or off), what is left today per kind (`Left today with gtm-api's daily budget: 3 invitations (ours 13, gtm-api 3), ...`; the lower of the two applies), and a line when gtm-api is still importing the account or asks to log in again. Without a key, an account or a provider it says where to set them up in the app. `--format json` prints the answer (`linkedin` with `provider`, `webhooks.state` and, for gtm-api, `gtm`; `queue`).
 
 ### `sell linkedin queue list`
 
@@ -3642,10 +3642,10 @@ Free; nothing is sent. Only the LinkedIn of the person who created the API key. 
 lgp sell linkedin queue list [-s all|pending|queued|sending|sent|skipped|failed|cancelled|expired] [--lead <leadId>] [-l 1..100] [--cursor <c>]
 ```
 
-`GET /sell/linkedin/queue`. The last 30 days, newest first; `--limit` is the number of index rows read per page (default 50). With `--status` or `--lead` a page can hold fewer rows, even none: stderr prints `Next page: --cursor <c>` while there is one. Each action has `id`, `leadId`, `leadName`, `kind`, `status`, `canCancel`, `notBefore`, `textPreview` (160 characters at most, only while it waits), `reason`, `sentAt`. Invalid `--status` or `--limit` exits 1 before any request.
+`GET /sell/linkedin/queue`. The last 30 days, newest first; `--limit` is the number of index rows read per page (default 50). With `--status` or `--lead` a page can hold fewer rows, even none: stderr prints `Next page: --cursor <c>` while there is one. Each action has `id`, `leadId`, `leadName`, `kind`, `status`, `canCancel`, `notBefore`, `textPreview` (160 characters at most, only while it waits), `reason`, `sentAt` and, from the 3.8.0 server, `provider`. When the rows carry a provider, the table shows Id, Status, Lead Name, Kind Label, Provider, Planned At, Can Cancel and Reason, and stderr counts them per provider (`2 actions (1 gtm-api, 1 Unipile), 1 can be cancelled.`, or `through gtm-api` when all are the same). Invalid `--status` or `--limit` exits 1 before any request.
 
 ### `sell linkedin queue cancel <id>`
 
-`POST /sell/linkedin/queue/{id}/cancel` (read & write key). Cancels one of your own queued actions; stderr says what will not be sent, or that an ended action was not changed. Errors: 404 `ACTION_NOT_FOUND` (not your own action), 409 `ACTION_SENDING`, 409 `ACTION_CHANGED`, 403 `VIEWER_READ_ONLY`, 403 `INSUFFICIENT_PERMISSIONS`. Queueing again is done in the app.
+`POST /sell/linkedin/queue/{id}/cancel` (read & write key). Cancels one of your own queued actions; stderr says what will not be sent (with its provider, for example `Cancelled: Invitation to Claire Martin (gtm-api) will not be sent.`), or that an ended action was not changed. Errors: 404 `ACTION_NOT_FOUND` (not your own action), 409 `ACTION_SENDING`, 409 `ACTION_CHANGED`, 403 `VIEWER_READ_ONLY`, 403 `INSUFFICIENT_PERMISSIONS`. Queueing again is done in the app.
 
-Web only: queueing invitations and messages (single, bulk, Reply on LinkedIn), connecting and setting up LinkedIn, pause and resume, Load LinkedIn history.
+Web only: queueing invitations and messages (single, bulk, Reply on LinkedIn), choosing or switching the provider, connecting and setting up LinkedIn (Unipile hosted auth, the gtm-api key and account binding), pause and resume, Load LinkedIn history.
