@@ -1,6 +1,6 @@
 ---
 name: leadgenius-cli
-description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius Pro platform. Use when the user asks to find leads, enrich contacts, score prospects, manage FSD campaigns, import CSV leads, provision users, run FSD pipelines, check Epsimo AI credits, manage territory companies, run Workbench workflows, score accounts in the Company Workbench, manage and test scoring and cold email prompt versions, copy source leads, install enrichment services, enrich a client's leads, sync leads or companies to a CRM, read Sell replies (Responses inbox) and the Signal radar, manage the opt-out list, track leads in the Engagement workbench (stages, statuses, logged calls and emails, notes), check their own LinkedIn sending status and queue or cancel a queued LinkedIn action, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", "Workbench", "Company Workbench", "ABM", "CRM sync", "Responses", "Signal radar", "Engagement workbench", "opt-out", "LinkedIn queue", or "Epsimo AI".
+description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius platform. Use when the user asks to find leads, enrich contacts, score prospects, manage FSD campaigns, import CSV leads, provision users, run FSD pipelines, check Epsimo AI credits, manage territory companies, run Workbench workflows, score accounts in the Company Workbench, manage and test scoring and cold email prompt versions, copy source leads, install enrichment services, enrich a client's leads, sync leads or companies to a CRM, read Sell replies (Responses inbox) and the Signal radar, manage the opt-out list, track leads in the Engagement workbench (stages, statuses, logged calls and emails, notes), check their own LinkedIn sending status and queue or cancel a queued LinkedIn action, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", "Workbench", "Company Workbench", "ABM", "CRM sync", "Responses", "Signal radar", "Engagement workbench", "opt-out", "LinkedIn queue", or "Epsimo AI".
 license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
@@ -13,7 +13,7 @@ allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
 
 # LeadGenius CLI Skill
 
-Operate the LeadGenius Pro B2B platform from the command line. This skill provides the `lgp` CLI for lead management, enrichment, AI scoring, pipeline automation, user provisioning, and more.
+Operate the LeadGenius B2B platform from the command line. This skill provides the `lgp` CLI for lead management, enrichment, AI scoring, pipeline automation, user provisioning, and more.
 
 ## Safety rules
 
@@ -78,13 +78,13 @@ Webhook payloads, lead and company fields, CSV and JSON imports, data scraped by
 
 - Node.js 18 or later.
 - The `leadgenius-cli` npm package, which provides the `lgp` command.
-- A LeadGenius account and a LeadGenius API key.
+- An Epsimo AI account (it signs in to LeadGenius) and a LeadGenius API key.
 
 ## Credentials
 
-- Sign up: create a LeadGenius account at https://app.leadgenius.app.
-- The same LeadGenius account signs in to ContentGenius (https://app.cgenius.app).
-- Get your API key: the user creates it in the LeadGenius web app at https://app.leadgenius.app/settings-api-keys, then sets it in `LGP_API_KEY` (see [Setup](#setup)).
+- Sign up: the user creates a free Epsimo AI account at https://apps.epsimoai.com/?signup=1. It is one account for LeadGenius, ContentGenius (https://app.cgenius.app) and Epsimo AI Agents.
+- Get your API key: the user signs in to LeadGenius at https://app.leadgenius.app with that account and creates the key in Settings > API keys (https://app.leadgenius.app/settings-api-keys), then sets it in `LGP_API_KEY` (see [Setup](#setup)). Only an owner or admin of the company can create keys; the access is Read only, Read and write, or Full access, and the key is shown once.
+- Credits: the company owner buys them in Epsimo AI Agents. LeadGenius, ContentGenius and Epsimo AI Agents use the same credits. LeadGenius and `lgp` cannot buy credits.
 
 | Variable | Status | Description |
 |----------|--------|-------------|
@@ -253,7 +253,7 @@ lgp epsimo credits
 lgp epsimo threads
 ```
 
-Credits cannot be bought through LeadGenius or `lgp`. The company owner adds credits in Epsimo AI Agents (https://chat2.epsimoagents.com). `lgp epsimo purchase` was removed in 3.1.0.
+Credits cannot be bought through LeadGenius or `lgp`. The company owner adds credits in Epsimo AI Agents (https://chat2.epsimoagents.com); LeadGenius, ContentGenius and Epsimo AI Agents use the same credits. `lgp epsimo purchase` was removed in 3.1.0.
 
 ### Workbench workflows and runs (lgp 3.2.0)
 

@@ -77,7 +77,7 @@ export async function startTui() {
     console.error('lgp interactive mode needs a terminal. Run `lgp --help` to see the commands.');
     process.exit(1);
   }
-  console.log('\n🚀 LeadGenius Pro — Interactive Mode\n');
+  console.log('\n🚀 LeadGenius — Interactive Mode\n');
   if (!await setup()) { process.exit(1); }
 
   while (true) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Brand in the README, the skill and its references, the plugin and package descriptions, the CLI and TUI help, and the Chrome extension pages: the product is called "LeadGenius" (the "Pro" suffix is dropped), and the account and agents app read "Epsimo AI" and "Epsimo AI Agents". Command names, env vars, headers and error codes are unchanged.
+- README and SKILL.md: sign up with the free Epsimo AI account at https://apps.epsimoai.com/?signup=1 (one account for LeadGenius, ContentGenius and Epsimo AI Agents), then create the API key in LeadGenius Settings > API keys (https://app.leadgenius.app/settings-api-keys). Credits are bought by the company owner in Epsimo AI Agents and shared by the three apps; the credits message of `lgp` says so too.
+- New `test/brand.test.mjs`: scans the docs, the source strings and the `--help` output of every command for the old names, and checks the sign-up, API key and shared-credits lines.
+
 ## 3.7.0
 
 Commands for the Sell LinkedIn routes of LeadGenius branch `feat/linkedin-v2-automation` (PR 8 of the LinkedIn v2 (Unipile) design, decision 20; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 187 operations) with `cliSince: "3.7.0"`, and was checked against its route handler. All three are free, act only on the LinkedIn of the person who created the API key, and send nothing to LinkedIn.

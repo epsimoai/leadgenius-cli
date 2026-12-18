@@ -1,6 +1,6 @@
 # API Endpoints Reference
 
-Complete request/response schemas for every LeadGenius Pro Automation API endpoint.
+Complete request/response schemas for every LeadGenius Automation API endpoint.
 
 **Base URL:** `https://app.leadgenius.app`
 **Authentication:** `X-API-Key` header on every request. The curl examples read it from `$LGP_API_KEY`, which the user sets.
@@ -5850,7 +5850,7 @@ Disabled on the server. Every call gets 403:
 ```json
 {
   "success": false,
-  "error": "Credits cannot be bought through LeadGenius. The company owner can add credits in Epsimo Agents.",
+  "error": "Credits cannot be bought through LeadGenius. The company owner can add credits in Epsimo AI Agents.",
   "code": "CREDIT_PURCHASE_DISABLED",
   "requestId": "req-abc"
 }
