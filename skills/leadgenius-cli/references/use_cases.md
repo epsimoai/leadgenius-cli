@@ -1145,6 +1145,21 @@ lgp leads get LEAD_ID
 
 Leads with high engagement scores and recent activity (replies, clicks) are the strongest candidates for sales follow-up.
 
+**Step 7 - Label the replies and draft answers with Epsimo AI (lgp 3.9.0, paid; when the user asks)**
+
+The Responses inbox gets platform labels for free. For the unlabelled replies, Epsimo AI can label them (interested, meeting request, question, not now, out of office, unsubscribe...) and write suggested replies. It uses the company owner's Epsimo AI credits: one "Epsimo AI Responses" thread per 25 replies, and one thread per conversation for suggested replies (requests 2 to 20 included). **Stop here and ask:** show the price and wait for the user's yes.
+
+**CLI:**
+
+```bash
+lgp sell responses price -c CLIENT_ID                       # free: replies to classify and the credits
+lgp sell responses classify -c CLIENT_ID --yes              # after the user's yes; waits and applies the labels
+lgp sell responses draft CONVERSATION_ID --estimate-only    # free: the price of the first suggested reply
+lgp sell responses draft CONVERSATION_ID --yes              # after the user's yes; prints the text, sends nothing
+```
+
+**Expected outcome:** the conversations carry an Epsimo AI label and summary; replies asking not to be contacted again are opted out (an owner or admin can undo it in the app). A suggested reply is printed as text for the user to copy into the platform: LeadGenius sends nothing.
+
 ### Expected Outcomes
 
 After completing the multi-channel outreach workflow:

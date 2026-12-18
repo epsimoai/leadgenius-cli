@@ -89,6 +89,36 @@ test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
 });
 
+test('3.9.0 adds the Responses Epsimo AI operations: price (read, free), classify and draft (write, paid) and their two reads', () => {
+  const new390 = contract.operations.filter((op) => op.cliSince === '3.9.0');
+  const byId = new Map(new390.map((op) => [op.id, op]));
+  assert.deepEqual([...byId.keys()].sort(), ['sell.responses.classify', 'sell.responses.classify.status', 'sell.responses.draft', 'sell.responses.draft.get', 'sell.responses.price']);
+  const paths = new Set(commands.map((c) => c.path));
+  for (const op of new390) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+  assert.deepEqual(
+    [byId.get('sell.responses.price')].map((op) => [op.method, op.path, op.permission, !!op.paid, op.cli]),
+    [['POST', '/sell/responses/price', 'read', false, 'sell responses price']],
+  );
+  for (const id of ['sell.responses.classify', 'sell.responses.draft']) {
+    const op = byId.get(id);
+    assert.equal(op.method, 'POST', id);
+    assert.equal(op.permission, 'write', id);
+    assert.equal(op.paid, true, id);
+  }
+  for (const id of ['sell.responses.classify.status', 'sell.responses.draft.get']) {
+    const op = byId.get(id);
+    assert.equal(op.method, 'GET', id);
+    assert.equal(op.permission, 'read', id);
+    assert.ok(!op.paid, id);
+  }
+  assert.equal(byId.get('sell.responses.classify').cli, 'sell responses classify');
+  assert.equal(byId.get('sell.responses.draft').cli, 'sell responses draft');
+  // Try again of a failed classification batch stays in the app; nothing sends a reply.
+  const notExposed = new Set((contract.notExposed ?? []).map((e) => e.id));
+  assert.ok(notExposed.has('sell.responses.classify.retry'));
+  for (const c of commands) assert.doesNotMatch(c.path, /^sell responses (send|reply)/, c.path);
+});
+
 test('3.8.0 adds no operation: the 3 Sell LinkedIn operations stay, and choosing or switching the provider is web only', () => {
   // gtm-api design, decision 18: status gains provider and the gtm-api budget, queue rows gain provider; no new operation.
   assert.equal(contract.operations.filter((op) => op.cliSince === '3.8.0').length, 0, 'no operation with cliSince 3.8.0');
@@ -178,6 +208,8 @@ const DEFAULT_DATA = {
   // 3.4.0 CRM sync: estimates of the Sell, run, next-part and company syncs.
   counts: { total: 1, matched: 1, eligible: 1, excluded: {} }, cost: { credits: 1, remaining: 10 }, target: { assistantId: 'a1' },
   leads: 1, credits: 1, companies: 1, partCount: 2, partsStarted: 1, nextPart: 2,
+  // 3.9.0 Responses Epsimo AI: a price, one unlabelled conversation, one batch.
+  quote: { credits: 1, threads: 1, replies: 1 }, eligible: 1, conversations: [{ id: '1', intent: null }], batches: [{ id: '1', state: 'done' }],
 };
 
 before(async () => {
@@ -255,7 +287,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0 and 3.7.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0 and 3.9.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -274,7 +306,10 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'GET /sell/signals/sources', 'GET /sell/suppressions', 'POST /sell/suppressions', 'GET /sell/engagement', 'GET /sell/engagement/changes',
     'GET /sell/engagement/leads/1', 'GET /sell/engagement/leads/1/activities',
     // 3.7.0
-    'GET /sell/linkedin/status', 'GET /sell/linkedin/queue', 'POST /sell/linkedin/queue/1/cancel']) {
+    'GET /sell/linkedin/status', 'GET /sell/linkedin/queue', 'POST /sell/linkedin/queue/1/cancel',
+    // 3.9.0
+    'POST /sell/responses/price', 'POST /sell/responses/classify', 'GET /sell/responses/classify', 'POST /sell/responses/1/draft',
+    'GET /sell/responses/1/draft']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

@@ -3583,6 +3583,43 @@ lgp sell suppressions add <email> [-c <client>]
 
 `--email` checks one email (`suppressed` true or false). `add` puts an email on the company's opt-out list (reason `api`): every outbound action, campaign send and estimate leaves it out. Taking an email off the list is done in the app by an owner or admin.
 
+## Sell Responses with Epsimo AI (lgp 3.9.0)
+
+Paid with the company owner's Epsimo AI credits: one "Epsimo AI Responses" thread per 25 replies (classification), one thread per conversation (suggested replies; requests 2 to 20 included). Server: `docs/automation-api/26_Sell_Responses.md` of the LeadGenius repo. Nothing is sent to a prospect.
+
+### `sell responses price`
+
+```bash
+lgp sell responses price -c <client> [--ids a,b] [--mode batch|single]
+lgp sell responses price --conversation <conversationId>
+```
+
+`POST /sell/responses/price` (read key, free). With `-c` and no `--ids`, the unlabelled conversations of the client's inbox (newest first, up to 100). stderr: the replies to classify, those left out (labelled, opted out, without reply text), the credits, the threads, the model and the company owner's balance. With `--conversation`: the price of the next suggested reply, or "included".
+
+### `sell responses classify`
+
+```bash
+lgp sell responses classify -c <client> [--ids a,b] [--mode batch|single] [--estimate-only] [-y] [--no-wait] [--interval 5] [--request-id <id>]
+```
+
+The price first (`--estimate-only` stops there), then the question (refused without a terminal unless `--yes`), then `POST /sell/responses/classify` with `confirmCredits`. A 409 `CREDITS_CONFIRMATION_REQUIRED` shows the new price and asks again; with `--yes` it is resent only when it is not higher. Stops before the start when nothing is eligible or the owner's credits do not cover it. Then it reads `GET /sell/responses/classify?batch=` until every batch is done or failed (reading applies the labels) and prints the labelled count and the opt-outs. `--no-wait` prints the `classify-status` command instead. The same `--request-id` reuses its batches (no second charge).
+
+### `sell responses classify-status <batchIds>`
+
+`GET /sell/responses/classify?batch=` (4 ids per read). `--wait` reads again until done. A failed batch prints the Epsimo AI message ("Epsimo AI could not answer right now. Try again in a moment.") and exits 1; Try again is in the app (it reuses the thread already charged).
+
+### `sell responses draft <conversationId>`
+
+```bash
+lgp sell responses draft <conversationId> [-i <instructions>] [--estimate-only] [-y] [--no-wait] [--interval 3] [--request-id <id>]
+```
+
+The price first (`POST /sell/responses/price` with `conversationId`). Included requests start without a question; a paid one (the first, or a new block of 20) asks unless `--yes`. Then `POST /sell/responses/{id}/draft` (the server waits up to 20 seconds) and, while it is pending, `GET /sell/responses/{id}/draft`. The suggested reply goes to stdout (`Subject:` line, then the body); stderr says nothing was sent and how many requests are left in the thread. A failure prints the message and `Ask again: lgp sell responses draft <id> (the same thread, no new charge).`
+
+### `sell responses draft-get <conversationId>`
+
+`GET /sell/responses/{id}/draft`: the latest suggested reply as text, or that it is pending or failed.
+
 ## Sell Engagement workbench (lgp 3.6.0)
 
 Free. Server: `docs/automation-api/27_Sell_Engagement.md`. Stages: `to_contact`, `connection_sent`, `connected`, `dm_sent`, `email_1_sent`, `email_2_sent`, `called`, `answered`, `meeting_booked`. Statuses: `active`, `nurture`, `not_interested`, `opted_out`.

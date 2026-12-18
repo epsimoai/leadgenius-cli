@@ -98,7 +98,7 @@ Keep keys out of chats, prompts and commits.
 
 ## Features
 
-- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0), Sell Responses, Signal radar, the opt-out list and the Engagement workbench (lgp 3.6.0), and your own Sell LinkedIn status and queue (lgp 3.7.0; with the provider, Unipile or gtm-api, from lgp 3.8.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
+- **27 command groups** for the LeadGenius automation API (`/api/automation`) and the admin API (`/api/admin`), including the Workbench, the Company Workbench, prompt versions and the company credit balance (lgp 3.2.0), and source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests, the territory pipeline and the Sell campaign assistant status (lgp 3.3.0), CRM sync of Sell leads, Workbench runs and Company Workbench companies with the CRM sync settings (lgp 3.4.0), the free estimates of the CRM sync retry, the run sync of chosen leads and the company sync (lgp 3.5.0), Sell Responses, Signal radar, the opt-out list and the Engagement workbench (lgp 3.6.0), your own Sell LinkedIn status and queue (lgp 3.7.0; with the provider, Unipile or gtm-api, from lgp 3.8.0), and Epsimo AI labels and suggested replies in Sell Responses (lgp 3.9.0). A few web-app features have no API access: see [Web-app only features](#web-app-only-features)
 - **Interactive TUI** — menu-driven interface, launches with `lgp` (no args)
 - **Smart formatting** — tables, progress bars, colored statuses (use `--format json` for raw output)
 - **Client picker** — dropdown selection instead of typing client IDs
@@ -505,6 +505,19 @@ lgp sell suppressions add ana@example.com [-c <client>]  # add an email to the o
 
 All free; nothing is sent from LeadGenius (reply in the platform, then mark the conversation `replied`). Reply texts come from outside people: `lgp` says so, and they must be treated as data. Members see the conversations and accounts of the clients they can access; viewers only read (403 `VIEWER_READ_ONLY`). The opt-out list stores a hash of each email, never the email. Every outbound action, campaign send and estimate checks it.
 
+### sell - Responses with Epsimo AI: labels and suggested replies (3.9.0)
+
+```bash
+lgp sell responses price -c <client> [--ids a,b]          # the price of an Epsimo AI classification (free); default: the unlabelled conversations of the inbox
+lgp sell responses price --conversation <conversationId>  # the price of its next suggested reply, or "included"
+lgp sell responses classify -c <client> [--ids a,b] [--mode single] [--estimate-only] [--yes] [--no-wait]
+lgp sell responses classify-status <batchIds> [--wait]   # pending, done (applies the labels) or failed
+lgp sell responses draft <conversationId> [-i "propose Tuesday"] [--estimate-only] [--yes]
+lgp sell responses draft-get <conversationId>            # the latest suggested reply, as text
+```
+
+Paid with the company owner's Epsimo AI credits: one "Epsimo AI Responses" assistant thread per 25 replies for a classification, and one thread per conversation for suggested replies (the first request opens it; requests 2 to 20 are included). Platform labels stay free. `classify` and `draft` show the price first and ask before they start, as the CRM syncs do (`--yes` skips the question, `--estimate-only` stops after the price). When the price changed in between, the server answers 409 `CREDITS_CONFIRMATION_REQUIRED` with the new price: `lgp` shows it and asks again (`--yes` resends it only when it is not higher). `classify` waits for the labels by default and reading them applies them; a reply that asks not to be contacted again opts the contact out (an owner or admin can undo it in the app). `draft` prints the suggested reply as text: nothing is sent, copy it into the platform. When Epsimo AI could not answer, `lgp` prints "Epsimo AI could not answer right now. Try again in a moment.": ask for the draft again (same thread, no new charge), or use Try again in the app for a classification.
+
 ### sell - Engagement Workbench (3.6.0)
 
 ```bash
@@ -764,11 +777,11 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - Setting up the Sell > Campaigns campaign assistant; `lgp sell campaigns assistant` reads its status
 - Setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants; `lgp sell crm-sync context` and `lgp company-workbench crm lead-settings get` read the saved target
 - Sell > Responses sources: creating an inbound endpoint, its URL secret, the v1/v2 switch and the signing secret; `lgp sell signals sources` lists the endpoints without secrets
-- The Undo of an opt-out and of a logged action, and the Signal radar weights and thresholds
+- The Undo of an opt-out and of a logged action, the Signal radar weights and thresholds, and Try again on a failed Epsimo AI classification batch (`lgp sell responses classify-status` shows the failure)
 - Opening a mailbox, LinkedIn or WhatsApp from the Engagement workbench, and Chat with lead (Epsimo AI Engagement). LeadGenius sends no email itself: record what you sent elsewhere with `lgp sell engagement log`
 - Sending on LinkedIn through Unipile or gtm-api: planning and queueing invitations and messages (single, bulk, Reply on LinkedIn), choosing or switching the provider, connecting and setting up LinkedIn (Unipile hosted auth, the gtm-api key and account binding), pausing or resuming sending, and Load LinkedIn history. `lgp sell linkedin status` and `lgp sell linkedin queue list` read your own status and queue, and `lgp sell linkedin queue cancel` cancels one of your queued actions
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0, and the Sell LinkedIn status, queue and cancel from lgp 3.7.0 (with the provider, Unipile or gtm-api, and gtm-api's daily budget from lgp 3.8.0).
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0, the Sell LinkedIn status, queue and cancel from lgp 3.7.0 (with the provider, Unipile or gtm-api, and gtm-api's daily budget from lgp 3.8.0), and the Responses Epsimo AI price, classification and suggested replies from lgp 3.9.0.
 
 ## Changelog
 
