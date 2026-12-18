@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.8.0
+
+The Sell LinkedIn commands of 3.7.0 show the provider, for LeadGenius branch `feat/linkedin-gtm-contract` (PR 7 of the gtm-api LinkedIn providers design, decision 18; site PR thierryteisseire/epsimoai-b2b#398, not deployed when this was written). The route contract (`contract/automation-contract.json`, synced from that branch with `npm run sync-contract`, still 187 operations) adds no operation: `sell.linkedin.status` gains `provider`, `webhooks.state` and, for gtm-api, a `gtm` block; `sell.linkedin.queue.list` rows gain `provider`; `sell.linkedin.queue.cancel` is unchanged. Choosing or switching the provider stays web only (new `sell.linkedin.switch` in `notExposed`). There is no new command and nothing sends.
+
+### Changed
+
+- `lgp sell linkedin status` prints the provider (`Unipile` or `gtm-api`) and the webhook state (`on` or `off`). With gtm-api it also prints the gtm-api account and browser status (and smart limits on or off) and, per kind (invitations, messages, profile lookups), what is left today: our limit, gtm-api's remaining budget (`unknown` when gtm-api gave none) and the lower of the two, which applies. It says when gtm-api is still importing the account or asks to log in again, and points a missing gtm-api key, a missing account or no provider at all to Settings > LinkedIn automation. Against a server without `provider` it prints no provider line.
+- `lgp sell linkedin queue list` shows a Provider column (with Planned At and Reason) when the rows carry a provider, and its summary counts the rows per provider (`through gtm-api`, or `(1 gtm-api, 1 Unipile)`).
+- `lgp sell linkedin queue cancel` names the provider of the cancelled or unchanged action.
+- The help of the three commands points to Settings > LinkedIn automation (connect, set up, switch, pause and resume) instead of Settings > Unipile; the Unipile key itself is still saved in Settings > Unipile.
+- `--format json`, before or after the command, prints the server's answer unchanged (`provider`, `webhooks.state`, `gtm.today`, the rows' `provider`), with nothing on stderr.
+- `contract/automation-contract.json` synced from `feat/linkedin-gtm-contract`: the `sell.linkedin.setup`, `.pause`, `.send` and `.history` entries name both providers' web routes, and `sell.linkedin.switch` (`GET|POST /api/linkedin/switch`) is new.
+
+### Tests
+
+- `test/v380.test.mjs`: the gtm-api and Unipile status lines, the budget line, importing, log in again, missing key, account or provider, a server without `provider`, the queue Provider column and per-provider counts, the cancel line, `--format json` passthrough for the three commands (before and after the command), no switch, setup or pause route and no new command.
+- `test/contract.test.mjs` checks that 3.8.0 adds no operation, that the three Sell LinkedIn operations are the only ones, and that `sell.linkedin.switch` and the gtm-api setup routes are recorded as not exposed.
+- `test/v370.test.mjs` accepts 3.7.0 or a later version.
+
+### Docs
+
+- README, skill (version 3.8.0) and references (`api_endpoints.md`, `cli_reference.md`, `workflows.md` section 19) describe the provider fields, gtm-api's daily budget, `--format json`, and choosing or switching the provider as web-only.
+
+### Release order
+
+Publish after PR #398 and its stack (PRs 4 to 6) are live on app.leadgenius.app: the help and the hints name Settings > LinkedIn automation, which comes with PR 4. Against the current site the commands still run, without the provider lines (the answers have no `provider`).
+
 ## 3.7.0
 
 Commands for the Sell LinkedIn routes of LeadGenius branch `feat/linkedin-v2-automation` (PR 8 of the LinkedIn v2 (Unipile) design, decision 20; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch, 187 operations) with `cliSince: "3.7.0"`, and was checked against its route handler. All three are free, act only on the LinkedIn of the person who created the API key, and send nothing to LinkedIn.
