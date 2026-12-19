@@ -841,18 +841,22 @@ lgp companies aggregate -c <client> [--company-name <name>] [--max-leads <n>] [-
 
 ### `companies run-pipeline`
 
-The Territory Workbench "Run pipeline" (`POST /api/automation/companies/run-pipeline`, `read & write` key). Reads the client's newest leads, groups them by company and creates or updates up to 20 territory companies of the client per call (lead counts, average score, qualified leads, content analysis, domain, industry, location). Free. Added in 3.3.0.
+The Territory Workbench "Run pipeline" (`POST /api/automation/companies/run-pipeline`, `read & write` key). Reads all of the client's leads (at most the 20,000 most recent per run), groups them by company and creates or updates one territory company of the client per company (lead counts, average score, qualified leads, content analysis, domain, industry, location). Free. Added in 3.3.0; follows the chunked run from 3.11.1.
 
 ```bash
-lgp companies run-pipeline <client-id> [--batch-size <n>]
+lgp companies run-pipeline <client-id> [--batch-size <n>] [--cursor <cursor>] [--no-follow]
 ```
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `<clientId>` | string | Yes | - | The client (sent as `client_id`) |
-| `--batch-size <n>` | integer | No | 200 (server) | Newest leads to read, 1 to 500 |
+| `--batch-size <n>` | integer | No | 200 (server) | Leads read per page, 1 to 500 (a page size, not a total) |
+| `--cursor <cursor>` | string | No | - | Continue an earlier run from the cursor of its last answer |
+| `--no-follow` | flag | No | follow | Make one call only; when the run is not done, print the cursor to continue with |
 
-The answer has `companiesCreated`, `companiesUpdated`, `totalLeadsProcessed`, `processingDurationMs` and `errors`. Errors: 400 `CLIENT_ID_REQUIRED`, `INVALID_BATCH_SIZE`; 404 `CLIENT_NOT_FOUND`; 502 `PIPELINE_FAILED`. Pipeline schedules are not available through the API: run this command on your own schedule.
+A call stops after about 20 seconds. When companies are left the server answers `done: false` and a `cursor`; the command sends `client_id`, the same `batchSize` and the cursor again until `done` is true, and prints `Saving companies: N of M` (stderr) after each unfinished call. An answer without `done` (older servers) is a finished run. It stops with exit 1 after 3 calls in a row that save no new company (`companiesProcessed` does not grow), after a `done: false` answer without a cursor, after 500 calls, or on a failed call; it prints the companies done so far (`40 of 140 companies done (32 created, 8 updated) in 3 calls`) and `To continue this run: lgp companies run-pipeline <client> --cursor <cursor>`.
+
+When the run took one call the answer is printed as the server sent it. When it took several, the printed answer adds up `companiesCreated`, `companiesUpdated`, `totalEventsGenerated`, `processingDurationMs` and `errors`, takes `companiesProcessed`, `companiesTotal` and `totalLeadsProcessed` from the last call, sets `leadLimitReached` when any call did, and adds `calls`. With `--format json` a stopped run prints `{ success: false, error, code, data }` with the counts so far (`code` `PIPELINE_STALLED`, `PIPELINE_NO_CURSOR` or `PIPELINE_TOO_MANY_CALLS`), and a failed call prints the server's error with a `run` field. Errors: 400 `CLIENT_ID_REQUIRED`, `INVALID_BATCH_SIZE`, `INVALID_CURSOR` (start a new run without `--cursor`); 404 `CLIENT_NOT_FOUND`; 502 `PIPELINE_FAILED`. Pipeline schedules are not available through the API: run this command on your own schedule.
 
 ---
 

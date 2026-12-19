@@ -5160,7 +5160,7 @@ Any key of the job's company may read the results, whoever started the job; a jo
 
 | Method | Path | Key | lgp |
 |--------|------|-----|-----|
-| POST | `/companies/run-pipeline` | read & write | `companies run-pipeline <clientId> [--batch-size <n>]` |
+| POST | `/companies/run-pipeline` | read & write | `companies run-pipeline <clientId> [--batch-size <n>] [--cursor <cursor>] [--no-follow]` (body `cursor` continues a run; answers `done`, `cursor`, `companiesProcessed`, `companiesTotal`) |
 
 - **Body:** `{ "client_id": "acme", "batchSize"?: 200 }` (1 to 500). Free.
 - **Answer:** `{ companiesCreated, companiesUpdated, totalLeadsProcessed, totalEventsGenerated, processingDurationMs, errors }` (up to 20 companies per call).

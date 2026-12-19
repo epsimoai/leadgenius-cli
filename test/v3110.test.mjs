@@ -308,14 +308,15 @@ test('`sell linkedin accounts --format json` passes the answer through; no key s
   assert.match(r.stderr + r.stdout, /Unipile refused your API key/);
 });
 
-test('package version is 3.11.0, in package.json, package-lock.json, the plugin and the skill', async () => {
+test('package version is 3.11.0 or later (3.11.1 keeps the 3.11.0 commands)', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^3\.11\.0\s*$/);
-  assert.equal(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8')).version, '3.11.0');
+  assert.match(r.stdout, /^3\.(11\.\d+|1[2-9]\.\d+|[2-9]\d\.\d+|\d{3,}\.\d+)\s*$/);
+  const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8')).version;
+  assert.equal(r.stdout.trim(), version);
   const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf-8'));
-  assert.equal(lock.version, '3.11.0');
-  assert.equal(lock.packages[''].version, '3.11.0');
-  assert.equal(JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf-8')).version, '3.11.0');
-  assert.match(readFileSync(join(ROOT, 'skills', 'leadgenius-cli', 'SKILL.md'), 'utf-8'), /version: "3\.11\.0"/);
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
+  assert.equal(JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf-8')).version, version);
+  assert.match(readFileSync(join(ROOT, 'skills', 'leadgenius-cli', 'SKILL.md'), 'utf-8'), new RegExp(`version: "${version.replace(/\./g, '\\.')}"`));
 });

@@ -244,12 +244,16 @@ lgp companies leads <id>         # leads for a company
 lgp companies content-analysis <id>
 lgp companies aggregate -c <client>
 lgp companies aggregate -c <client> --company-name "Acme" --force-refresh   # deletes and rebuilds; asks for confirmation
-lgp companies run-pipeline <client> [--batch-size 200]   # 3.3.0: Territory Workbench "Run pipeline" (free, up to 20 companies per call)
+lgp companies run-pipeline <client> [--batch-size 200]   # 3.3.0: Territory Workbench "Run pipeline" (free); from 3.11.1 calls again until the run is done
+lgp companies run-pipeline <client> --no-follow          # one call only; prints the cursor when the run is not done
+lgp companies run-pipeline <client> --cursor <cursor>    # continue an earlier run
 lgp companies events list -c <client>
 lgp companies events create --company-id <territoryCompanyId> --type new_lead --title "New lead"
 lgp companies events generate -c <client>
 lgp companies events radar -c <client>
 ```
+
+`run-pipeline` groups all of the client's leads by company and creates or updates one territory company per company (at most the 20,000 most recent leads per run). The server stops a call after about 20 seconds and answers `done: false` with a `cursor` when companies are left. From 3.11.1 the command sends the cursor back until `done` is true, prints `Saving companies: N of M` after each call, and adds up the created and updated counts. It stops with an error after 3 calls in a row that save no new company, or on a failed call, and prints how many companies were done and the `--cursor` to continue with. An answer without `done` (older LeadGenius servers) is a finished run. `--batch-size` is the number of leads read per page, not a total.
 
 ### users — User Management
 
