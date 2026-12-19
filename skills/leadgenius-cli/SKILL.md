@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.11.0"
+  version: "3.11.1"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
@@ -324,9 +324,11 @@ Each lead and catalog service pair that writes data costs that service's price (
 
 ```bash
 lgp source-leads copy <id1> <id2> --target enrich -c <client-id>   # free; duplicates only get empty fields filled
-lgp companies run-pipeline <client-id> --batch-size 200            # free; up to 20 territory companies per call
+lgp companies run-pipeline <client-id> --batch-size 200            # free; every company of the client, calls again until done (3.11.1)
 lgp sell campaigns assistant                                       # read-only status of the Sell > Campaigns assistant
 ```
+
+From 3.11.1 `companies run-pipeline` follows the chunked server: each call stops after about 20 seconds with `done: false` and a `cursor`, and the command calls again with the cursor until `done`, printing `Saving companies: N of M` and summing the counts. It stops with an error (exit 1, companies done so far, the `--cursor` to continue) after 3 calls in a row without progress or on a failed call. `--no-follow` makes one call; `--cursor <cursor>` continues a run. `--batch-size` is the page size (leads per page), not a total.
 
 ### CRM sync: Sell leads, Workbench runs, Company Workbench companies (lgp 3.4.0, estimates 3.5.0)
 

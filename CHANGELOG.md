@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.11.1
+
+The LeadGenius territory pipeline now runs in chunks for large clients (LeadGenius repo: `src/lib/territory/runPipeline.server.ts`, `src/lib/automation/territoryRoutes.server.ts`; docs: `docs/automation-api/04_Territory_Companies.md`, "Run the Company Pipeline"). `POST /companies/run-pipeline` reads all of the client's leads (at most the 20,000 most recent per run), stops a call after about 20 seconds and answers `done: false` with a `cursor` when companies are left; it takes an optional `cursor` to continue, and answers 400 `INVALID_CURSOR` for a bad one. `batchSize` is now the page size, not the total. The same applies to the MCP tool `run_territory_pipeline`.
+
+### Changed
+
+- `lgp companies run-pipeline <clientId>` calls again with the returned `cursor` (and the same `batchSize`) until `done` is true, prints `Saving companies: N of M` after each unfinished call, and adds up `companiesCreated`, `companiesUpdated`, `totalEventsGenerated`, `processingDurationMs` and `errors` (with `calls`). It stops with exit 1 after 3 calls in a row that save no new company, after a `done: false` answer without a cursor, after 500 calls, or on a failed call, and prints the companies done so far and the `--cursor` to continue with. An answer without `done` (older servers) is a finished run, printed as before. A run that took one call prints the server's answer unchanged.
+- `--batch-size` help: leads read per page, 1 to 500. The help no longer says "up to 20 territory companies per call".
+- Docs: README.md, skills/leadgenius-cli/SKILL.md and the references `cli_reference.md` and `api_endpoints.md`.
+
+### Added
+
+- `--no-follow`: one call only; when the run is not done it prints the progress and `To continue this run: lgp companies run-pipeline <client> --cursor <cursor>`.
+- `--cursor <cursor>`: continue an earlier run (after a stop or a `--no-follow` call). `INVALID_CURSOR` says to start a new run without `--cursor`.
+
+### Tests
+
+- `test/v3111.test.mjs` (mock server): four chunks summed with the cursor and `batchSize` sent back and a progress line per unfinished call (text and JSON), `--cursor`, a missing `done` (one call, answer unchanged), the stop after 3 calls without progress (also with `companiesProcessed: null` slow-read answers, JSON), a failed call mid-run (502) with the companies done, `INVALID_CURSOR`, `done: false` without a cursor, `--no-follow` (one call, the continue hint, JSON passthrough), the help text, and the version in the four files.
+- `test/v3110.test.mjs` accepts 3.11.0 or a later version.
+
 ## 3.11.0
 
 LinkedIn identities and Unipile accounts, for LeadGenius maintenance 15dfc27e (Unipile events and accounts; gap analysis PRs 2 and 4). A Unipile message names the other person by their LinkedIn provider id, and the webhook matches a lead by its LinkedIn identity first. Leads imported with the provider id only in their notes had no identity, so their messages were dropped. Server routes: LeadGenius repo, `src/lib/linkedin/linkedinIdentityImport.server.ts` and `src/lib/linkedin/linkedinAccounts.server.ts`; docs: `docs/automation-api/28_Sell_LinkedIn.md`.
