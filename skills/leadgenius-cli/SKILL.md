@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.9.0"
+  version: "3.10.0"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
@@ -454,7 +454,7 @@ Groups marked with † contain destructive or admin commands. Follow Safety rule
 | Group | Description | Key Commands |
 |-------|-------------|-------------|
 | `auth` | Test connection | `auth test` |
-| `leads` † | List, search, import, dedup, transfer, batch update | `list`, `search -q`, `import --file`, `dedup`, `transfer`, `update-batch` |
+| `leads` † | List, search, import, dedup, transfer, update, batch update | `list`, `search -q`, `import --file`, `dedup`, `transfer`, `update <id>`, `update-batch` |
 | `tasks` † | Background jobs, enrichment estimate, client-wide enrichment, job results | `enrich`, `enrich-client`, `score`, `copyright`, `estimate`, `items`, `updated-fields`, `failures` |
 | `fsd` † | Full-Stack Demand pipeline | `run`, `campaigns`, `status` |
 | `companies` | Territory intelligence | `list`, `leads`, `aggregate`, `run-pipeline`, `events` |

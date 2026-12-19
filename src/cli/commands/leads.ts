@@ -47,6 +47,45 @@ export async function updateLeadsField(client: ApiClient, rows: Record<string, s
   return { success: true, data: summary, message: `Updated ${field} on ${updated} leads` };
 }
 
+/** Flags of `lgp leads update` and the lead field each one sets. */
+export const UPDATE_FLAGS: { option: string; field: string }[] = [
+  { option: 'status', field: 'status' },
+  { option: 'phoneValidity', field: 'phoneValidity' },
+  { option: 'lastCallOutcome', field: 'lastCallOutcome' },
+  { option: 'employmentStatus', field: 'employmentStatus' },
+  { option: 'nextActionDate', field: 'nextActionDate' },
+  { option: 'callFeedback', field: 'callFeedbackSummary' },
+  { option: 'personaFit', field: 'personaFitValidation' },
+];
+
+/**
+ * The body of PUT /leads/{id}: the fields of --data (a JSON object), then the
+ * field flags on top. Returns an error message instead when the input is unusable.
+ */
+export function buildLeadUpdate(options: Record<string, any>): { body: Record<string, any> } | { error: string } {
+  let body: Record<string, any> = {};
+  if (options.data !== undefined) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(options.data); } catch (e: any) { return { error: `Invalid JSON in --data. ${e.message}` }; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { error: '--data must be a JSON object of fields, e.g. \'{"notes":"Asked for a demo"}\'.' };
+    }
+    body = { ...(parsed as Record<string, any>) };
+  }
+  for (const { option, field } of UPDATE_FLAGS) {
+    if (options[option] !== undefined) body[field] = options[option];
+  }
+  if (options.adjustedScore !== undefined) {
+    const n = Number(options.adjustedScore);
+    if (String(options.adjustedScore).trim() === '' || !Number.isFinite(n)) return { error: '--adjusted-score must be a number.' };
+    body.adjustedLeadScore = n;
+  }
+  if (Object.keys(body).length === 0) {
+    return { error: 'Nothing to update: give --data <json> or a field flag (see lgp leads update --help).' };
+  }
+  return { body };
+}
+
 /** Activity types accepted by POST /leads/{id}/activities (VALID_ACTIVITY_TYPES on the server). */
 export const ACTIVITY_TYPES = [
   'linkedin_connection_sent', 'linkedin_connection_accepted', 'linkedin_message_sent', 'linkedin_message_received',
@@ -80,6 +119,24 @@ export function registerLeadsCommands(program: Command) {
   leads.command('get <id>').description('Retrieve lead detail').action(async (id) => {
     formatOutput(await getClient().get(`/leads/${encodeURIComponent(id)}`));
   });
+
+  leads
+    .command('update <id>')
+    .description('Update fields on one lead (PUT /leads/{id}). The server drops system and unknown fields; null clears a field')
+    .option('--data <json>', 'JSON object of fields, e.g. \'{"notes":"Asked for a demo"}\'')
+    .option('--status <status>', 'Lead status')
+    .option('--phone-validity <v>', 'Valid, Wrong Number or Disconnected')
+    .option('--last-call-outcome <v>', 'Left VM, No Answer, Gatekeeper Blocked or Callback Requested')
+    .option('--employment-status <v>', 'Employed, Left Company or Unknown')
+    .option('--next-action-date <iso>', 'nextActionDate, ISO 8601 datetime')
+    .option('--call-feedback <text>', 'callFeedbackSummary')
+    .option('--persona-fit <text>', 'personaFitValidation (non-empty)')
+    .option('--adjusted-score <n>', 'adjustedLeadScore (a number)')
+    .action(async (id, options) => {
+      const built = buildLeadUpdate(options);
+      if ('error' in built) { fail(built.error); return; }
+      formatOutput(await getClient().put(`/leads/${encodeURIComponent(id)}`, built.body));
+    });
 
   leads
     .command('import')

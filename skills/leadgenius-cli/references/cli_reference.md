@@ -405,6 +405,44 @@ lgp leads activities <leadId>
 lgp leads activities lead_5c8d1e2f-a3b4-4567-89ef-0123456789ab
 ```
 
+### `leads update`
+
+Update fields on one lead of your company (`PUT /api/automation/leads/{id}`, lgp 3.10.0). The server filters the body through an allowlist: system fields (`id`, `owner`, `company_id`, `client_id`, `createdAt`, `updatedAt`, `lead_id`, `enrich_id`) and unknown fields are dropped. Setting a field to `null` clears it. The calling fields are validated by the server.
+
+**Syntax:**
+
+```bash
+lgp leads update <id> [--data <json>] [--status <s>] [--phone-validity <v>] [--last-call-outcome <v>] [--employment-status <v>]
+    [--next-action-date <iso>] [--call-feedback <text>] [--persona-fit <text>] [--adjusted-score <n>]
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `<id>` | string (positional) | Yes | - | Lead ID |
+| `--data <json>` | JSON object | No | - | Fields to set, e.g. `'{"notes":"Asked for a demo","title":null}'` |
+| `--status <status>` | string | No | - | Lead status |
+| `--phone-validity <v>` | string | No | - | `Valid`, `Wrong Number` or `Disconnected` |
+| `--last-call-outcome <v>` | string | No | - | `Left VM`, `No Answer`, `Gatekeeper Blocked` or `Callback Requested` |
+| `--employment-status <v>` | string | No | - | `Employed`, `Left Company` or `Unknown` |
+| `--next-action-date <iso>` | string | No | - | `nextActionDate`, ISO 8601 datetime |
+| `--call-feedback <text>` | string | No | - | `callFeedbackSummary` |
+| `--persona-fit <text>` | string | No | - | `personaFitValidation` (non-empty) |
+| `--adjusted-score <n>` | number | No | - | `adjustedLeadScore`; a value that is not a number exits 1 before any request |
+
+**Behavior:**
+- Give `--data`, a field flag, or both. A field flag wins over the same field in `--data`.
+- Exits 1 without sending a request when there is nothing to update or `--data` is not a JSON object.
+- Prints the updated lead. Errors: 400 `NO_UPDATABLE_FIELDS` (every field was dropped), 400 `VALIDATION_ERROR` (calling field value), 404 `NOT_FOUND` (unknown lead or another company's lead).
+
+**Example:**
+
+```bash
+lgp leads update lead_5c8d1e2f --phone-validity Valid --last-call-outcome "Callback Requested"
+lgp leads update lead_5c8d1e2f --data '{"notes":"Asked for a demo"}'
+```
+
 ### `leads update-batch`
 
 > **Warning: bulk change.** Run it only when the user explicitly asks for this exact action. First show the exact command, the target and the number of records affected, and wait for a yes. See [Safety rules](../SKILL.md#safety-rules). Show the CSV row count and the field being overwritten.

@@ -188,6 +188,8 @@ lgp leads list                   # list leads (shows client picker)
 lgp leads list -c <client-id>    # list with explicit client
 lgp leads list -c <client-id> -t <nextToken> --include-deleted
 lgp leads get <id>               # get lead detail
+lgp leads update <id> --status new --phone-validity Valid   # PUT /leads/{id} (3.10.0)
+lgp leads update <id> --data '{"notes":"Asked for a demo","title":null}'   # null clears a field
 lgp leads search -q "Jane Doe"   # smart search: email, "First Last", first name, or URL (exact match)
 lgp leads import --file data.csv # import from CSV
 lgp leads import --file data.json

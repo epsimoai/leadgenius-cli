@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.10.0
+
+`lgp leads update <id>`, reported missing in LeadGenius maintenance bug 564c61af (retest with 3.9.0): the CLI reference of the LeadGenius repo (docs/automation-api/11_CLI_Reference.md) documents it, and the route `PUT /api/automation/leads/{id}` exists, but no lgp release had the command.
+
+### Added
+
+- `lgp leads update <id>`: `PUT /leads/{id}` (write key). `--data <json>` (a JSON object; `null` clears a field) and the flags of the LeadGenius CLI reference: `--status`, `--phone-validity`, `--last-call-outcome`, `--employment-status`, `--next-action-date`, `--call-feedback` (`callFeedbackSummary`), `--persona-fit` (`personaFitValidation`), `--adjusted-score` (`adjustedLeadScore`, a number). A flag wins over the same field in `--data`. Nothing to update, invalid JSON, a non-object `--data` or a non-numeric score exits 1 before any request. The server's allowlist, validation and 404 for another company's lead are unchanged.
+
+### Changed
+
+- `contract/automation-contract.json`: `leads.update` now names `cli: "leads update"` with `cliSince: "3.10.0"` (the CLI gap note is gone).
+
+### Tests
+
+- `test/v3100.test.mjs` (mock server): the flags and `--data` in the body, the calling flags mapped to their fields, flags over `--data`, `null` kept, the id encoded in the path, refusals before any request, 404/400 errors exit 1, `--help`, and the version in the four files.
+- `test/v390.test.mjs` accepts 3.9.0 or a later version.
+
 ## 3.9.0
 
 Commands for the Responses Epsimo AI routes of LeadGenius branch `feat/automation-responses-ai` (site; based on `fix/responses-ai-failure`; not merged or deployed when this was written). Every new command matches an operation of the route contract (`contract/automation-contract.json`, synced from that branch with `npm run sync-contract`, 192 operations) with `cliSince: "3.9.0"`, and was checked against its route handler. `price` and the two reads are free; `classify` and `draft` use the company owner's Epsimo AI credits after a confirmed price. Nothing is sent to a prospect.
