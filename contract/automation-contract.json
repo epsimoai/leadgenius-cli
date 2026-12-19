@@ -927,10 +927,10 @@
       "method": "PUT",
       "path": "/leads/{id}",
       "permission": "write",
-      "cli": null,
+      "cli": "leads update",
+      "cliSince": "3.10.0",
       "mcp": "update_lead",
-      "docs": "docs/automation-api/02_Leads.md",
-      "gap": "CLI: no lgp command yet; use curl."
+      "docs": "docs/automation-api/02_Leads.md"
     },
     {
       "id": "leads.delete",
