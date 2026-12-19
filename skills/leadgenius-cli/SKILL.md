@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.10.0"
+  version: "3.10.1"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
@@ -257,7 +257,7 @@ Credits cannot be bought through LeadGenius or `lgp`. The company owner adds cre
 
 ### Workbench workflows and runs (lgp 3.2.0)
 
-Saved workflows of the Workbench page. A run uses the Epsimo AI credits of the company owner, like **Start** in the app; each step bills as it runs (lead search 1 credit per 10 saved leads, catalog enrichment 1 credit per enriched lead, AI steps per Epsimo AI thread).
+Saved workflows of the Workbench page. A run uses the Epsimo AI credits of the company owner, like **Start** in the app; each step bills as it runs (lead search 1 credit per 10 saved leads, catalog enrichment each service's own price for every lead it writes data to (for example 4 credits for Company qualification, with no extra charge per lead), AI steps per Epsimo AI thread).
 
 ```bash
 lgp workbench definitions list -c <client-id>
@@ -318,7 +318,7 @@ lgp tasks enrich-client -c <client-id> --services <serviceId> --limit 100   # pa
 lgp tasks status <jobId>
 ```
 
-A catalog service call costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, charged to the company owner. Own-key provider services cost 0 LeadGenius credits; the provider bills the company's own plan. Provider keys are saved and tested in the app only (Settings > Enrichment Workbench > Connections): never ask the user for a provider key. Catalog install, provider services and client-wide enrichment need the AWS batch runtime on the site.
+Each lead and catalog service pair that writes data costs that service's price (the entry's `credits`, or `cachedCredits` for an answer from the tools.epsimo.org cache; for example 4 for Company qualification, 1 when cached, 2 for Company URL), charged once to the company owner after the fields are written. There is no extra charge per lead. A call that fails, ends with a "no data" warning or finds the field already filled costs nothing. Own-key provider services cost 0 LeadGenius credits; the provider bills the company's own plan. Provider keys are saved and tested in the app only (Settings > Enrichment Workbench > Connections): never ask the user for a provider key. Catalog install, provider services and client-wide enrichment need the AWS batch runtime on the site.
 
 ### Source leads, territory pipeline and Sell status (lgp 3.3.0)
 

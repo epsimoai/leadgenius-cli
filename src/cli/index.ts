@@ -169,11 +169,21 @@ program
   .description('Launch interactive TUI mode')
   .action(() => startTui());
 
+/** The text `lgp <path> --help` prints for this command, extra help text included. */
+function helpText(cmd: Command): string {
+  let text = '';
+  cmd.configureOutput({ writeOut: (s) => { text += s; } });
+  cmd.outputHelp();
+  return text;
+}
+
 // Hidden: the command tree as JSON, read by the contract test (test/contract.test.mjs).
+// With --help-text each entry also has `help` (read by test/v3101.test.mjs).
 program
   .command('__commands', { hidden: true })
   .description('Print every command with its arguments and options as JSON')
-  .action(() => {
+  .option('--help-text', 'Add the help text of each command')
+  .action((options: { helpText?: boolean }) => {
     const out: any[] = [];
     const walk = (cmd: Command, path: string[]) => {
       for (const sub of cmd.commands) {
@@ -184,11 +194,13 @@ program
           hidden: !!(sub as any)._hidden,
           args: sub.registeredArguments.map((a) => ({ name: a.name(), required: a.required, variadic: a.variadic })),
           options: sub.options.map((o) => ({ flags: o.flags, long: o.long, required: o.required, mandatory: o.mandatory, negate: o.negate })),
+          ...(options.helpText ? { help: helpText(sub) } : {}),
         });
         walk(sub, p);
       }
     };
     walk(program, []);
+    if (options.helpText) out.unshift({ path: '', leaf: false, hidden: false, args: [], options: [], help: helpText(program) });
     console.log(JSON.stringify(out, null, 2));
   });
 

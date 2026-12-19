@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.10.1
+
+The enrichment price text now matches what LeadGenius charges (LeadGenius repo, PR #420; worker: `src/lib/batch-runner/enrichmentAwsDispatch.ts`, `enrichmentItemRunner.ts`). There is no extra LeadGenius credit per lead: each lead and catalog service pair that writes data costs that service's price (the catalog `credits`, or `cachedCredits` for an answer from the tools.epsimo.org cache; for example 4 for Company qualification, 1 when cached, 2 for Company URL), charged once after the fields are written. A call that fails, ends with a "no data" warning or finds the field already filled costs nothing. Own-key provider services still cost 0 LeadGenius credits. No command or request changed.
+
+### Fixed
+
+- Help text: `lgp tasks enrich-client --help`, `lgp workbench --help`, the cost line of `lgp workbench runs start` and the note under `lgp enrichment-services catalog list` no longer say "plus 1 LeadGenius credit per enriched lead" or "enrichment 1 credit per enriched lead".
+- Docs: the same text in README.md (Workbench runs, Enrichment services), skills/leadgenius-cli/SKILL.md and the references `cli_reference.md` (`tasks enrich-client`, Workbench credits, `catalog install`), `api_endpoints.md` (Workbench start, client enrichment cost) and `workflows.md` (Workbench run and client enrichment steps).
+
+### Changed
+
+- The hidden `lgp __commands` takes `--help-text`: each entry then also has `help`, the text `lgp <path> --help` prints (the root command first, with path `""`). Used by the new test only.
+
+### Tests
+
+- `test/v3101.test.mjs`: no doc or source file (README, skill, references, `src/`, plugin) and no command's help has "plus 1 LeadGenius credit", "1 credit per lead per service" or "1 credit per enriched lead"; the docs and the `workbench` and `tasks enrich-client` help give the per-service price with no extra charge per lead; the version in the four files.
+- `test/v330.test.mjs`: the `catalog list` note and the `tasks enrich-client --help` cost text assert the new wording.
+- `test/v3100.test.mjs` accepts 3.10.0 or a later version.
+
 ## 3.10.0
 
 `lgp leads update <id>`, reported missing in LeadGenius maintenance bug 564c61af (retest with 3.9.0): the CLI reference of the LeadGenius repo (docs/automation-api/11_CLI_Reference.md) documents it, and the route `PUT /api/automation/leads/{id}` exists, but no lgp release had the command.

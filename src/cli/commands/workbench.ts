@@ -15,8 +15,10 @@ import { registerRunCrmSyncCommands } from './crm-sync.js';
 const WORKBENCH_HELP = `
 Workflows are the saved Workbench definitions of the app. Starting a run uses
 Epsimo AI credits of the company owner, like Start in the app: lead search costs
-1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 credit per
-enriched lead, and AI steps (SDR, copywriting) are billed per Epsimo AI thread.
+1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment each
+service's own price for every lead it writes data to (for example 4 credits for
+Company qualification, with no extra charge per lead), and AI steps (SDR,
+copywriting) are billed per Epsimo AI thread.
 Nothing is charged when the start is accepted; each step bills as it runs.
 Use a read-only key to explore.`;
 
@@ -152,7 +154,7 @@ someone saved it after that read: read it again and retry.`)
           const left = credits.data?.remaining;
           console.error(`Company owner's credits left: ${left ?? 'unknown'}${credits.data?.unavailable ? ' (last known value; Epsimo AI did not answer)' : ''}`);
         }
-        console.error('Cost: each step bills as it runs (lead search 1 credit per 10 saved leads, enrichment 1 credit per enriched lead, AI steps per Epsimo AI thread).');
+        console.error('Cost: each step bills as it runs (lead search 1 credit per 10 saved leads, catalog enrichment each service\'s own price for every lead it writes data to, with no extra charge per lead, AI steps per Epsimo AI thread).');
       }
       if (!(await confirmDestructive(`${PAID_NOTICE}: start a run of workflow ${definitionId}`, options.yes))) return;
       const res = await c.post('/workbench/runs', { definitionId });

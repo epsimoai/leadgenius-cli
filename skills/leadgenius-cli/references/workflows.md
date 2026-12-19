@@ -1976,7 +1976,7 @@ To create a workflow, write its body to a file (`name`, `clientId`, `billingProj
 lgp credits
 ```
 
-**Step 3 - Stop here and ask.** Show the user the workflow name, its steps and the balance. A run is billed to the company owner's Epsimo AI credits: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 credit per enriched lead, AI steps per Epsimo AI thread. After a clear yes:
+**Step 3 - Stop here and ask.** Show the user the workflow name, its steps and the balance. A run is billed to the company owner's Epsimo AI credits: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment each service's own price for every lead it writes data to (for example 4 credits for Company qualification, with no extra charge per lead), AI steps per Epsimo AI thread. After a clear yes:
 
 ```bash
 lgp workbench runs start <definitionId> --yes
@@ -2100,7 +2100,7 @@ lgp tasks enrich-client -c <client-id> --services <serviceId> --limit 100 --esti
 lgp credits
 ```
 
-**Step 4 - Stop here and ask.** Show the leads, calls and credits of the estimate and the balance. A catalog call costs its catalog credits on a result plus 1 LeadGenius credit per enriched lead, charged to the company owner; provider services cost 0 LeadGenius credits. After a clear yes:
+**Step 4 - Stop here and ask.** Show the leads, calls and credits of the estimate and the balance. Each lead and catalog service pair that writes data costs that service's price (the estimate's `creditsPerItem`), charged to the company owner, with no extra charge per lead; a call that fails, returns no data or finds the field already filled costs nothing; provider services cost 0 LeadGenius credits. After a clear yes:
 
 ```bash
 lgp tasks enrich-client -c <client-id> --services <serviceId> --limit 100 --yes
