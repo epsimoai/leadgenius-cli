@@ -119,10 +119,30 @@ test('3.9.0 adds the Responses Epsimo AI operations: price (read, free), classif
   for (const c of commands) assert.doesNotMatch(c.path, /^sell responses (send|reply)/, c.path);
 });
 
+test('3.11.0 adds the LinkedIn identities import (write) and the Unipile accounts list (read), free, without MCP tools', () => {
+  // LeadGenius maintenance 15dfc27e, gap analysis PRs 2 and 4.
+  const new3110 = contract.operations.filter((op) => op.cliSince === '3.11.0');
+  const byId = new Map(new3110.map((op) => [op.id, op]));
+  assert.deepEqual([...byId.keys()].sort(), ['sell.linkedin.accounts', 'sell.linkedin.identities.import']);
+  assert.deepEqual(
+    ['sell.linkedin.identities.import', 'sell.linkedin.accounts'].map((id) => { const op = byId.get(id); return [op.method, op.path, op.permission, !!op.paid, op.cli, op.mcp]; }),
+    [
+      ['POST', '/sell/linkedin/identities', 'write', false, 'sell linkedin identities import', null],
+      ['GET', '/sell/linkedin/accounts', 'read', false, 'sell linkedin accounts', null],
+    ],
+  );
+  const paths = new Set(commands.map((c) => c.path));
+  for (const op of new3110) assert.ok(paths.has(op.cli), `lgp ${op.cli}`);
+  // Choosing the account and setting LinkedIn up stay in the app.
+  const notExposed = new Map((contract.notExposed ?? []).map((e) => [e.id, e]));
+  assert.match(notExposed.get('sell.linkedin.setup').webRoute, /GET \/api\/unipile\/linkedin\/accounts/);
+  for (const c of commands) assert.doesNotMatch(c.path, /^sell linkedin (accounts|identities) (set|use|pick|delete|remove)/, c.path);
+});
+
 test('3.8.0 adds no operation: the 3 Sell LinkedIn operations stay, and choosing or switching the provider is web only', () => {
   // gtm-api design, decision 18: status gains provider and the gtm-api budget, queue rows gain provider; no new operation.
   assert.equal(contract.operations.filter((op) => op.cliSince === '3.8.0').length, 0, 'no operation with cliSince 3.8.0');
-  const linkedinOps = contract.operations.filter((op) => op.id.startsWith('sell.linkedin.')).map((op) => op.id).sort();
+  const linkedinOps = contract.operations.filter((op) => op.id.startsWith('sell.linkedin.') && op.cliSince !== '3.11.0').map((op) => op.id).sort();
   assert.deepEqual(linkedinOps, ['sell.linkedin.queue.cancel', 'sell.linkedin.queue.list', 'sell.linkedin.status']);
   const paths = new Set(commands.map((c) => c.path));
   for (const cli of ['sell linkedin status', 'sell linkedin queue list', 'sell linkedin queue cancel']) assert.ok(paths.has(cli), `lgp ${cli}`);
@@ -309,7 +329,9 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'GET /sell/linkedin/status', 'GET /sell/linkedin/queue', 'POST /sell/linkedin/queue/1/cancel',
     // 3.9.0
     'POST /sell/responses/price', 'POST /sell/responses/classify', 'GET /sell/responses/classify', 'POST /sell/responses/1/draft',
-    'GET /sell/responses/1/draft']) {
+    'GET /sell/responses/1/draft',
+    // 3.11.0 (identities import reads GET /leads here; its POST is covered by v3110.test.mjs)
+    'GET /sell/linkedin/accounts']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

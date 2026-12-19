@@ -3724,3 +3724,26 @@ lgp sell linkedin queue list [-s all|pending|queued|sending|sent|skipped|failed|
 `POST /sell/linkedin/queue/{id}/cancel` (read & write key). Cancels one of your own queued actions; stderr says what will not be sent (with its provider, for example `Cancelled: Invitation to Claire Martin (gtm-api) will not be sent.`), or that an ended action was not changed. Errors: 404 `ACTION_NOT_FOUND` (not your own action), 409 `ACTION_SENDING`, 409 `ACTION_CHANGED`, 403 `VIEWER_READ_ONLY`, 403 `INSUFFICIENT_PERMISSIONS`. Queueing again is done in the app.
 
 Web only: queueing invitations and messages (single, bulk, Reply on LinkedIn), choosing or switching the provider, connecting and setting up LinkedIn (Unipile hosted auth, the gtm-api key and account binding), pause and resume, Load LinkedIn history.
+
+## Sell LinkedIn accounts and identities (lgp 3.11.0)
+
+LeadGenius maintenance 15dfc27e. Server: `docs/automation-api/28_Sell_LinkedIn.md` of the LeadGenius repo (Identities, Unipile accounts).
+
+### `sell linkedin accounts`
+
+`GET /sell/linkedin/accounts` (read key). The Unipile accounts under the key creator's own Unipile key (each user brings their own key; there is no company key). The table shows Name, Type (`LINKEDIN`, `MAIL`, ...), Status (Unipile's word: `OK`, `CREDENTIALS`, `CONNECTING`, `ERROR`, ...), Sell Account (`yes` for the account Sell sends from), Linked By Other User (`yes` when another LeadGenius user linked it), Id (`…` and the last 6 characters of the Unipile account id) and Webhooks (the webhooks on your Unipile that cover the account and were made by the LinkedIn setup or post to a LeadGenius address; `?` when Unipile did not list them). stderr counts the accounts and names the Sell account. Without a saved key it says where to add one. No Unipile key, full account id, LinkedIn provider id or webhook URL is returned. Errors: 409 `UNIPILE_KEY_REJECTED`, 409 `UNIPILE_HOST_NOT_ALLOWED`, 502 `UNIPILE_REQUEST_FAILED`. Choosing the Sell account stays in the app (Settings > LinkedIn automation > Run setup shows a picker when the key has several LinkedIn accounts). `--format json` prints the answer unchanged (`keySaved`, `webhooksChecked`, `accounts[]` with `accountIdLast6` and `leadgeniusWebhooks`).
+
+### `sell linkedin identities import`
+
+```bash
+lgp sell linkedin identities import --client <clientId> --from-notes [--dry-run] [--yes]
+```
+
+Stores the LinkedIn provider ids written in a client's lead notes as lead identities, so inbound LinkedIn messages (Unipile) match those leads. Steps:
+
+1. `GET /leads?client_id=<id>&limit=50&fields=id,notes,status`, every page (`nextToken`) until the last.
+2. Per lead, the first match of `A[CD]oAA[A-Za-z0-9_-]+` in `notes` (for example `Tier A | LinkedIn provider_id: ACoAA... | 1 post(s)`). Leads with status `duplicate` are skipped and counted, and so are leads without an id.
+3. Without `--dry-run`: a bulk change. It asks for confirmation with the count; without a terminal it refuses (exit 1) unless `--yes`. With `--dry-run` it asks nothing and the server writes nothing.
+4. `POST /sell/linkedin/identities` with `{ items: [{ leadId, providerId }] }`, 100 items per request (`dryRun: true` with `--dry-run`).
+
+Output: totals only, never a provider id. stderr prints the leads read, the leads with an id, the two skip counts, then created (or would create), unchanged, conflict, invalid and not found. `--format json` prints `{ clientId, dryRun, leadsRead, withProviderId, skippedDuplicate, skippedNoProviderId, requests, counts }`. An identity is never overwritten: a lead with another provider id counts as `conflict`. A lead you cannot see, of another company or deleted counts as `notFound`. A failed request stops the batches with the totals so far (exit 1); running the command again is safe, because rows already created answer `unchanged`. Needs a write key; a viewer gets 403 `VIEWER_READ_ONLY`.

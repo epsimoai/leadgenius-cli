@@ -1,7 +1,8 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { getClient, formatOutput, jsonOutput } from '../index.js';
 import { fail } from '../utils.js';
 import { intFlag, query, seg } from '../cmd-helpers.js';
+import { confirmDestructive } from '../secrets.js';
 
 // Sell LinkedIn (lgp 3.7.0; LinkedIn v2 design decision 20). Routes under /api/automation
 // (server: src/lib/automation/sellRoutes.server.ts in the LeadGenius repo, which runs the
@@ -19,6 +20,14 @@ import { intFlag, query, seg } from '../cmd-helpers.js';
 // (ours, gtm-api's remaining budget, the lower one) and the account and browser words; each
 // queue row gives its `provider`. The commands print them. Choosing or switching the
 // provider stays in the app (sell.linkedin.switch in notExposed). No new command.
+//
+// lgp 3.11.0 (LeadGenius maintenance 15dfc27e, gap analysis PRs 2 and 4):
+//   POST /sell/linkedin/identities   lgp sell linkedin identities import --client <id> --from-notes
+//   GET  /sell/linkedin/accounts     lgp sell linkedin accounts
+// The import reads the client's leads (GET /leads, fields id,notes,status, every page), takes the
+// first LinkedIn provider id written in each lead's notes, skips leads with status duplicate and
+// sends 100 ids per request. It prints totals only: never a provider id. Without --dry-run it is a
+// bulk change: it asks first unless --yes, and refuses without a terminal and without --yes.
 
 export const QUEUE_STATUSES = ['all', 'pending', 'queued', 'sending', 'sent', 'skipped', 'failed', 'cancelled', 'expired'];
 
@@ -148,10 +157,117 @@ function queueTable(res: any) {
   return { ...res, data: { ...res.data, actions: rows } };
 }
 
+// ---------------------------------------------------------------------------
+// lgp 3.11.0: identities import and Unipile accounts
+// ---------------------------------------------------------------------------
+
+/** A LinkedIn member provider id as written in lead notes (e.g. "LinkedIn provider_id: ACoAA..."). */
+export const NOTES_PROVIDER_ID = /A[CD]oAA[A-Za-z0-9_-]+/;
+
+/** Items per POST /sell/linkedin/identities (the server's limit). */
+export const IDENTITY_BATCH = 100;
+
+/** Rows per GET /leads page (the server's limit). */
+export const LEADS_PAGE = 50;
+
+/** Pages read at most (100,000 leads): a guard against a server that keeps answering a nextToken. */
+const LEADS_PAGES_MAX = 2000;
+
+export const IDENTITY_OUTCOMES = ['created', 'unchanged', 'conflict', 'invalid', 'notFound', 'duplicateItem'] as const;
+
+/** The first provider id in a lead's notes, or null. */
+export function providerIdFromNotes(notes: unknown): string | null {
+  if (typeof notes !== 'string' || !notes) return null;
+  const m = NOTES_PROVIDER_ID.exec(notes);
+  return m ? m[0] : null;
+}
+
+export interface NotesScan {
+  leadsRead: number;
+  skippedDuplicate: number;
+  skippedNoProviderId: number;
+  items: Array<{ leadId: string; providerId: string }>;
+}
+
+/** The import items of a client's leads: leads with status duplicate and leads without an id in notes are counted, not sent. */
+export function scanLeadNotes(leads: any[]): NotesScan {
+  const scan: NotesScan = { leadsRead: 0, skippedDuplicate: 0, skippedNoProviderId: 0, items: [] };
+  const seen = new Set<string>();
+  for (const lead of leads) {
+    if (!lead || typeof lead !== 'object' || typeof lead.id !== 'string' || !lead.id || seen.has(lead.id)) continue;
+    seen.add(lead.id);
+    scan.leadsRead += 1;
+    if (lead.status === 'duplicate') {
+      scan.skippedDuplicate += 1;
+      continue;
+    }
+    const providerId = providerIdFromNotes(lead.notes);
+    if (!providerId) {
+      scan.skippedNoProviderId += 1;
+      continue;
+    }
+    scan.items.push({ leadId: lead.id, providerId });
+  }
+  return scan;
+}
+
+function emptyOutcomes(): Record<string, number> {
+  return Object.fromEntries(IDENTITY_OUTCOMES.map((o) => [o, 0]));
+}
+
+function addOutcomes(total: Record<string, number>, counts: any) {
+  if (!counts || typeof counts !== 'object') return;
+  for (const o of IDENTITY_OUTCOMES) if (typeof counts[o] === 'number') total[o] += counts[o];
+}
+
+/** Every lead of a client (id, notes, status), all pages. Null after printing the error of a failed page. */
+async function readClientLeads(clientId: string): Promise<any[] | null> {
+  const client = getClient();
+  const leads: any[] = [];
+  let nextToken: string | undefined;
+  for (let page = 0; page < LEADS_PAGES_MAX; page += 1) {
+    const res: any = await client.get(`/leads${query({ client_id: clientId, limit: LEADS_PAGE, fields: 'id,notes,status', nextToken })}`);
+    if (!res.success) {
+      formatOutput(res);
+      console.error('Nothing was imported: the leads could not be read.');
+      return null;
+    }
+    const rows = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.items) ? res.data.items : [];
+    leads.push(...rows);
+    nextToken = typeof res.nextToken === 'string' && res.nextToken ? res.nextToken : typeof res.data?.nextToken === 'string' && res.data.nextToken ? res.data.nextToken : undefined;
+    if (!nextToken) return leads;
+  }
+  fail(`Stopped after ${LEADS_PAGES_MAX} pages of leads. Nothing was imported.`);
+  return null;
+}
+
+function totalsLine(label: string, summary: any): string {
+  const c = summary.counts;
+  return (
+    `${label}: ${summary.leadsRead} leads read, ${summary.withProviderId} with a provider id in notes, ` +
+    `${summary.skippedDuplicate} skipped (status duplicate), ${summary.skippedNoProviderId} skipped (no provider id). ` +
+    `${summary.dryRun ? 'Would create' : 'Created'} ${c.created}, unchanged ${c.unchanged}, conflict ${c.conflict}, invalid ${c.invalid}, ` +
+    `not found ${c.notFound}${c.duplicateItem ? `, duplicate items ${c.duplicateItem}` : ''}.`
+  );
+}
+
+/** `lgp sell linkedin accounts` table rows. */
+export function accountRows(accounts: any[]): any[] {
+  return accounts.map((a: any) => ({
+    name: a?.name ?? '',
+    type: a?.type ?? '',
+    status: a?.status ?? '',
+    sellAccount: a?.sellAccount ? 'yes' : '',
+    linkedByOtherUser: a?.linkedByOtherUser ? 'yes' : '',
+    id: a?.accountIdLast6 ? `…${a.accountIdLast6}` : '',
+    webhooks: typeof a?.leadgeniusWebhooks === 'number' ? a.leadgeniusWebhooks : '?',
+  }));
+}
+
 export function registerSellLinkedinCommands(sell: Command) {
   const linkedin = sell
     .command('linkedin')
-    .description('Sell LinkedIn: your own LinkedIn status (Unipile or gtm-api) and queue, and cancel a queued action (free; sending stays in the app)');
+    .description('Sell LinkedIn: your own LinkedIn status (Unipile or gtm-api), queue, Unipile accounts, cancel a queued action, and import known provider ids as lead identities (free; sending stays in the app)');
 
   linkedin
     .command('status')
@@ -221,5 +337,120 @@ The answer names the provider of the action. To queue it again, use the app.`)
       const via = providerLabel(a.provider);
       if (res.data?.unchanged) console.error(`Not changed: the action${via ? ` (${via})` : ''} is already ${a.status ?? 'ended'}.`);
       else console.error(`Cancelled: ${a.kindLabel ?? 'action'}${a.leadName ? ` to ${a.leadName}` : ''}${via ? ` (${via})` : ''} will not be sent.`);
+    });
+
+  linkedin
+    .command('accounts')
+    .description('The Unipile accounts under your own Unipile key: name, type, status, the one Sell uses, linked by another user, the end of the id, LeadGenius webhooks')
+    .addHelpText('after', `
+GET /sell/linkedin/accounts (read key). Only the accounts under the Unipile
+key of the person who created the API key: each user brings their own key.
+No Unipile key, full account id, LinkedIn provider id or webhook URL is
+returned; "id" shows the last 6 characters of the Unipile account id.
+"webhooks" counts the webhooks on your Unipile that cover the account and were
+made by the LinkedIn setup or post to a LeadGenius address ("?" when Unipile
+did not list them). Without a saved key the list is empty.
+
+Choosing the account Sell uses stays in the app: ${LINKEDIN_SETTINGS} >
+Run setup shows a picker when your key has more than one LinkedIn account.
+--format json prints the whole answer.`)
+    .action(async () => {
+      const res = await getClient().get('/sell/linkedin/accounts');
+      if (!res.success || jsonOutput()) {
+        formatOutput(res);
+        return;
+      }
+      const d = res.data ?? {};
+      if (!d.keySaved) {
+        console.error('No Unipile key saved. Add your own key in the app: Settings > Unipile.');
+        return;
+      }
+      const accounts = Array.isArray(d.accounts) ? d.accounts : [];
+      formatOutput({ success: true, data: accountRows(accounts) });
+      const linkedinCount = accounts.filter((a: any) => a?.type === 'LINKEDIN').length;
+      const sellAccount = accounts.find((a: any) => a?.sellAccount);
+      console.error(
+        `${accounts.length} Unipile accounts, ${linkedinCount} LinkedIn. ` +
+          (sellAccount ? `Sell uses "${sellAccount.name ?? 'LinkedIn'}" (…${sellAccount.accountIdLast6 ?? ''}).` : `No Sell account yet: run the setup in the app (${LINKEDIN_SETTINGS}).`) +
+          (d.webhooksChecked === false ? ' The webhooks could not be listed.' : '')
+      );
+    });
+
+  const identities = linkedin.command('identities').description('LinkedIn identities of your leads (the provider id inbound LinkedIn messages are matched with)');
+
+  identities
+    .command('import')
+    .description("Store the LinkedIn provider ids written in a client's lead notes as lead identities, 100 per request (asks first unless --yes or --dry-run)")
+    .requiredOption('--client <clientId>', 'The client whose leads are read')
+    .addOption(new Option('--from-notes', 'Take the first provider id (ACoAA... or ADoAA...) written in each lead\'s notes').makeOptionMandatory())
+    .option('--dry-run', 'Check everything on the server and write nothing', false)
+    .option('-y, --yes', 'Import without asking', false)
+    .addHelpText('after', `
+Reads every lead of the client (GET /leads, fields id, notes and status, all
+pages), takes the first provider id in each lead's notes (for example
+"LinkedIn provider_id: ACoAA..."), skips leads with status duplicate and leads
+without an id, then sends POST /sell/linkedin/identities with 100 ids per
+request. Inbound LinkedIn messages (Unipile) are matched to a lead by this
+identity first.
+
+An identity is never overwritten: a lead that already has another provider id
+counts as a conflict. Leads you cannot see, of another company or deleted
+count as not found. Only totals are printed, never a provider id.
+
+Without --dry-run this writes to LeadGenius (a write key; viewers are refused):
+it asks for confirmation, and without a terminal it refuses unless --yes.`)
+    .action(async (o) => {
+      const clientId = String(o.client ?? '').trim();
+      if (!clientId) return fail('Give the client with --client <clientId>.');
+      if (!o.fromNotes) return fail('Only --from-notes is supported: the provider ids are read from the lead notes.');
+      const leads = await readClientLeads(clientId);
+      if (!leads) return;
+      const scan = scanLeadNotes(leads);
+      const dryRun = o.dryRun === true;
+      const requests = Math.ceil(scan.items.length / IDENTITY_BATCH);
+      const summary: any = {
+        clientId,
+        dryRun,
+        leadsRead: scan.leadsRead,
+        withProviderId: scan.items.length,
+        skippedDuplicate: scan.skippedDuplicate,
+        skippedNoProviderId: scan.skippedNoProviderId,
+        requests: 0,
+        counts: emptyOutcomes(),
+      };
+      console.error(
+        `Client ${clientId}: ${scan.leadsRead} leads read, ${scan.items.length} with a provider id in notes, ` +
+          `${scan.skippedDuplicate} skipped (status duplicate), ${scan.skippedNoProviderId} skipped (no provider id).`
+      );
+      if (scan.items.length === 0) {
+        console.error('Nothing to import.');
+        formatOutput({ success: true, data: summary });
+        return;
+      }
+      if (!dryRun) {
+        const ok = await confirmDestructive(
+          `Store ${scan.items.length} LinkedIn provider ids as lead identities for client ${clientId} (${requests} request${requests === 1 ? '' : 's'} of up to ${IDENTITY_BATCH}; existing identities are never overwritten)`,
+          o.yes === true
+        );
+        if (!ok) return;
+      }
+      const client = getClient();
+      for (let i = 0; i < scan.items.length; i += IDENTITY_BATCH) {
+        const items = scan.items.slice(i, i + IDENTITY_BATCH);
+        const res: any = await client.post('/sell/linkedin/identities', dryRun ? { items, dryRun: true } : { items });
+        if (!res.success) {
+          addOutcomes(summary.counts, res.details?.counts);
+          formatOutput({ success: false, code: res.code, error: res.error, details: summary });
+          console.error(totalsLine(`Stopped after ${summary.requests} of ${requests} requests`, summary));
+          return;
+        }
+        summary.requests += 1;
+        addOutcomes(summary.counts, res.data?.counts);
+      }
+      formatOutput({ success: true, data: summary });
+      console.error(totalsLine(dryRun ? 'Dry run, nothing written' : 'Done', summary));
+      if (summary.counts.conflict > 0) {
+        console.error(`${summary.counts.conflict} leads already have another provider id; they were not changed.`);
+      }
     });
 }

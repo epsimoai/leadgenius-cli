@@ -1230,6 +1230,28 @@
       "docs": "docs/automation-api/27_Sell_Engagement.md"
     },
     {
+      "id": "sell.linkedin.accounts",
+      "method": "GET",
+      "path": "/sell/linkedin/accounts",
+      "permission": "read",
+      "cli": "sell linkedin accounts",
+      "cliSince": "3.11.0",
+      "mcp": null,
+      "docs": "docs/automation-api/28_Sell_LinkedIn.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.linkedin.identities.import",
+      "method": "POST",
+      "path": "/sell/linkedin/identities",
+      "permission": "write",
+      "cli": "sell linkedin identities import",
+      "cliSince": "3.11.0",
+      "mcp": null,
+      "docs": "docs/automation-api/28_Sell_LinkedIn.md",
+      "gap": "MCP: destructive or bulk change, kept off MCP."
+    },
+    {
       "id": "sell.linkedin.queue.list",
       "method": "GET",
       "path": "/sell/linkedin/queue",
@@ -2013,9 +2035,9 @@
     },
     {
       "id": "sell.linkedin.setup",
-      "webRoute": "POST /api/unipile/linkedin/setup, POST /api/unipile-hosted-auth (purpose sell_linkedin), POST /api/unipile-settings/webhook-secret, POST|DELETE /api/linkedin/gtm-api/key, GET /api/linkedin/gtm-api/accounts, POST /api/linkedin/gtm-api/setup, POST /api/linkedin/gtm-api/check, POST /api/linkedin/gtm-api/unbind",
+      "webRoute": "POST /api/unipile/linkedin/setup, GET /api/unipile/linkedin/accounts, POST /api/unipile-hosted-auth (purpose sell_linkedin), POST /api/unipile-settings/webhook-secret, POST|DELETE /api/linkedin/gtm-api/key, GET /api/linkedin/gtm-api/accounts, POST /api/linkedin/gtm-api/setup, POST /api/linkedin/gtm-api/check, POST /api/linkedin/gtm-api/unbind",
       "plannedPath": "(none)",
-      "reason": "Web only (LinkedIn v2 design, decisions 2, 3 and 20; gtm-api design, decisions 5 to 9 and 18): Settings > LinkedIn automation. Unipile: hosted auth in the person's browser, then the setup with their own Unipile key and 3 webhooks with a new secret. gtm-api: the person pastes their own gtm-api key (server-only field), binds the LinkedIn account they connected in the gtm-api app, and the setup creates one signed webhook. Keys, secrets and URL tokens stay web only (hash stored, never shown). The result, with the provider, is readable with GET /api/automation/sell/linkedin/status."
+      "reason": "Web only (LinkedIn v2 design, decisions 2, 3 and 20; gtm-api design, decisions 5 to 9 and 18): Settings > LinkedIn automation. Unipile: hosted auth in the person's browser, then the setup with their own Unipile key and 3 webhooks with a new secret (with several LinkedIn accounts under the key, the person picks one; the list is readable with GET /api/automation/sell/linkedin/accounts). gtm-api: the person pastes their own gtm-api key (server-only field), binds the LinkedIn account they connected in the gtm-api app, and the setup creates one signed webhook. Keys, secrets and URL tokens stay web only (hash stored, never shown). The result, with the provider, is readable with GET /api/automation/sell/linkedin/status."
     },
     {
       "id": "sell.linkedin.pause",
