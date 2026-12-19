@@ -4,6 +4,7 @@ import { registerSellCrmSyncCommands } from './crm-sync.js';
 import { registerSellResponsesCommands } from './sell-responses.js';
 import { registerSellEngagementCommands } from './sell-engagement.js';
 import { registerSellLinkedinCommands } from './sell-linkedin.js';
+import { registerSellAutopilotCommands } from './sell-autopilot.js';
 
 // Sell: GET /api/automation/sell/campaigns/assistant (docs/automation-api/24_Sell.md
 // in the LeadGenius repo). Read-only and free. Setting the campaign assistant up
@@ -14,9 +15,11 @@ import { registerSellLinkedinCommands } from './sell-linkedin.js';
 // lgp 3.7.0: `sell linkedin status|queue list|queue cancel` (sell-linkedin.ts): own LinkedIn status and queue.
 // lgp 3.8.0: the same commands show the provider (Unipile or gtm-api) and gtm-api's daily budget.
 // lgp 3.9.0: sell responses price|classify|classify-status|draft|draft-get (sell-responses-ai.ts): Epsimo AI, paid.
+// lgp 3.12.0: sell autopilot runs list|get|pause|resume, leads list|pause|resume, actions (sell-autopilot.ts):
+// Engagement autopilot, free; starting runs, settings, playbooks, step assistants and approvals stay in the app.
 
 export function registerSellCommands(program: Command) {
-  const sell = program.command('sell').description('Sell: campaign assistant status, Sync with CRM, Responses, Signal radar, opt-out list, Engagement workbench and your LinkedIn queue');
+  const sell = program.command('sell').description('Sell: campaign assistant status, Sync with CRM, Responses, Signal radar, opt-out list, Engagement workbench, Engagement autopilot and your LinkedIn queue');
   const campaigns = sell.command('campaigns').description('Campaigns of Sell > Campaigns');
 
   campaigns
@@ -50,4 +53,5 @@ never returned; summary.tokenHint is its last 4 characters.`)
   registerSellResponsesCommands(sell);
   registerSellEngagementCommands(sell);
   registerSellLinkedinCommands(sell);
+  registerSellAutopilotCommands(sell);
 }

@@ -5300,6 +5300,31 @@ Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handle
 
 ---
 
+## Sell Engagement autopilot (lgp 3.12.0)
+
+Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handlers of `src/lib/autopilot/autopilotRoutes.server.ts` as the key's creator. Docs: `docs/automation-api/29_Sell_Autopilot.md` in the LeadGenius repo. All free; nothing is sent (autopilot design decision 26). A run the creator cannot see (another company, a client they cannot use, or someone else's run for a member who sees only their own leads) answers 404 `RUN_NOT_FOUND`. Viewers read only. Pause and resume: the member who started the run, or an owner or admin (403 `NOT_RUN_OWNER`). No answer holds a draft, a queued, sent or received text, a queue row id, an email address, a phone number or a profile link. Runs are read by id or through the owner and company indexes; no table scan.
+
+| Method | Path (under `/api/automation`) | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/autopilot/runs?scope=mine\|company` | read | `sell autopilot runs list` |
+| GET | `/sell/autopilot/runs/{id}?tz=` | read | `sell autopilot runs get` |
+| GET | `/sell/autopilot/runs/{id}/leads?filter=all\|turn\|replied\|today&page=&tz=` | read | `sell autopilot leads list` |
+| GET | `/sell/autopilot/actions?tz=` | read | `sell autopilot actions` |
+| POST | `/sell/autopilot/runs/{id}/pause` | read & write | `sell autopilot runs pause` |
+| POST | `/sell/autopilot/runs/{id}/resume` | read & write | `sell autopilot runs resume` |
+| POST | `/sell/autopilot/runs/{id}/leads/{leadId}/pause` | read & write | `sell autopilot leads pause` |
+| POST | `/sell/autopilot/runs/{id}/leads/{leadId}/resume` | read & write | `sell autopilot leads resume` |
+
+- **Runs answer:** `scope`, `runs[] { id, name, clientId, mode (simulation, live), state (running, paused, done), pausedReason (user, company, or a reason set by autopilot), playbookName, playbookVersion, linkedinProvider, hasMailbox, leadCount, activeCount, reviewLeft, startedAt, pausedAt, mine }` (200 at most), `enabled`, `pausedAll`, `canStart`, `canManage`, `simulationRequired`. The server reads `scope` other than `company` as `mine`.
+- **Run answer:** `run`, `columns[] { key, kind (step, accepted, reply, next, status), label, stepKind, stepId, letter }`, `counts { all, turn, replied, today }`, `status { linkedin { invites, dms, lookups, caps } | null, emails { sent, cap }, nextAction { at, label, name, autopilotLeadId, column } | null, credits { used, cap } }`, `companyPaused`, `canEdit`, `yourActions[]`, `today[]`, `log[]` (latest 200 events: sent, person, reply, accepted, failed, opt_out, decision; no `text`), `agenda[] { day, at, autopilotLeadId, leadId, name, stepId, label, state, plannedBy (user, auto), editable }` (500 at most), `timeZone`, `generatedAt`. `status.linkedin` is null on another member's run. The server reads an unknown `tz` as UTC.
+- **Leads answer:** `run`, `columns`, `rows[] { id (autopilotLeadId), leadId, name, title, company, country, score, state, stop, cells { <column key>: { state, at, code, plannedBy, editable, hasDraft } }, next { kind, label, at, stepId }, status, yourTurn, replied, actionToday, updatedAt }`, `page`, `pageCount`, `pageSize` (50), `filter`, `counts`, `canEdit`, `timeZone`, `generatedAt`. An unknown `filter` is read as `all`; a page past the end gives the last page.
+- **Actions answer:** `items[] { autopilotLeadId, runId, runName, runMode, leadId, name, company, kind (reply, book_meeting, add_colleague, review, call, approve, find_email, step), label, why, due, stepId, stepKind, channel (linkedin, email, call, null), hasDraft }` (400 leads checked at most), `count`, `canEdit`.
+- **Pause and resume answers:** run pause `{ cancelled, run }`, run resume `{ replanned, run }`, lead pause `{ cancelled, lead { autopilotLeadId, leadId, runId, state } }`, lead resume `{ lead }`; `{ unchanged: true, ... }` when already paused or running. 409 `RUN_DONE`, `RUN_CHANGED`, `AUTOPILOT_PAUSED_ALL`, `LEAD_NOT_ACTIVE`, `LEAD_STOPPED`, `AUTOPILOT_LEAD_CHANGED`; 404 `LEAD_NOT_FOUND`; 422 `RUN_PLAYBOOK_INVALID`; 503 `AUTOPILOT_UNAVAILABLE`, `AUTOPILOT_SAVE_FAILED`.
+- Web only (`notExposed`: `sell.autopilot.runs.start`, `sell.autopilot.settings`, `sell.autopilot.pause_all`, `sell.autopilot.playbooks`, `sell.autopilot.agents`, `sell.autopilot.prompts`, `sell.autopilot.tests`, `sell.autopilot.approvals`, `sell.autopilot.leads.edit`, `sell.autopilot.mailbox`): starting a run (simulation or live) with its preview, exclusions and estimate; the settings of Playbook and autonomy (Turn on autopilot, pacing, caps, automatic reply intents, booking link, daily credit cap); Pause all and Resume all; the playbook builder and the company default playbook; step assistants, the Epsimo AI Autopilot instructions and the task prompts (versions, rollback, reset, Improve with Epsimo AI); Test on one lead; Your actions' Approve, Mark as done and Skip; the lead panel with its message texts, Change date and removing a lead from a run; the mailbox for the Engagement autopilot (Settings > LinkedIn automation).
+- MCP tools: `list_autopilot_runs`, `get_autopilot_run`, `list_autopilot_leads`, `list_autopilot_actions`, `pause_autopilot_run`, `resume_autopilot_run`, `pause_autopilot_lead`, `resume_autopilot_lead`.
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.

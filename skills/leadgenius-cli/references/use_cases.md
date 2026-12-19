@@ -1160,6 +1160,22 @@ lgp sell responses draft CONVERSATION_ID --yes              # after the user's y
 
 **Expected outcome:** the conversations carry an Epsimo AI label and summary; replies asking not to be contacted again are opted out (an owner or admin can undo it in the app). A suggested reply is printed as text for the user to copy into the platform: LeadGenius sends nothing.
 
+**Step 8 - Follow an Engagement autopilot run (lgp 3.12.0, free; when the user runs one)**
+
+With Sell > Engagement autopilot an Epsimo AI assistant works the client's leads through a playbook (profile visit, LinkedIn invitation and message, emails, call) from the user's own LinkedIn account and mailbox. The run is started in the app; the CLI follows it and can pause or resume it. **Stop here and ask** before a pause or a resume: a resume makes autopilot send again.
+
+**CLI:**
+
+```bash
+lgp sell autopilot runs list                               # the user's runs: name, client, mode, state, leads, active, started
+lgp sell autopilot runs get RUN_ID --tz Europe/Paris       # sent today against the caps, next action, Your actions count, agenda
+lgp sell autopilot leads list RUN_ID --filter replied      # the leads that replied
+lgp sell autopilot actions                                 # what waits for the user: reply, book a meeting, call, approve...
+lgp sell autopilot runs pause RUN_ID                       # after the user's yes; queued sends are cancelled
+```
+
+**Expected outcome:** the user sees the run's progress and the leads waiting for them, without any message text (read a lead's messages with `lgp sell engagement timeline LEAD_ID`). Approving a draft, marking an action done or skipping it, starting runs, the playbook, step assistants and the autopilot settings stay in the app.
+
 ### Expected Outcomes
 
 After completing the multi-channel outreach workflow:

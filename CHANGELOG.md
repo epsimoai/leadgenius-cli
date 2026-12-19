@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.12.0
+
+Sell > Engagement autopilot from the command line (LeadGenius PR #456, autopilot design decision 26: read, pause and resume only). An Epsimo AI assistant works the leads of one client through a playbook from the person's own LinkedIn account and mailbox; these commands read the runs, their sheet and Your actions, and pause or resume a run or one lead. They are free and send nothing. Server routes: LeadGenius repo, `src/lib/automation/sellRoutes.server.ts` (running the web handlers of `src/lib/autopilot/autopilotRoutes.server.ts`); docs: `docs/automation-api/29_Sell_Autopilot.md`.
+
+### Added
+
+- `lgp sell autopilot runs list [--scope mine|company]`: `GET /sell/autopilot/runs` (read key) as a table: run id, name, client (its name from `GET /clients`, or the id when that read fails), mode, state (`paused (by a person)`, `paused (Pause all)`), leads, active, started. It also says when autopilot is off for the company, when Pause all is on, and when your next run must be a simulation.
+- `lgp sell autopilot runs get <runId> [--tz <IANA>]`: `GET /sell/autopilot/runs/{id}`: the run (client, mode, state, playbook and version, started), the sheet counters (all, your turn, replied, an action today), the status bar (LinkedIn invitations, messages and profile lookups today against the caps, only on your own runs; emails today against the mailbox cap; the company's autopilot credits today against the daily cap; the next action), the number of Your actions, the reviews left, and the first 10 agenda items (when, lead, step, state, planned by a person or the playbook). Times are in the answer's `timeZone`.
+- `lgp sell autopilot leads list <runId> [--filter all|turn|replied|today] [--page <n>] [--tz <IANA>]`: `GET /sell/autopilot/runs/{id}/leads`, one page of 50 leads: lead id, lead, company, next step and its date, state (the Status column: `Active`, `Stopped: replied`, `Paused`...). No step cell, title, score or message text is printed.
+- `lgp sell autopilot actions [--tz <IANA>]`: `GET /sell/autopilot/actions`, Your actions across your own runs: lead (and company), action (`(draft waiting)` when a draft is written), why, due, run.
+- `lgp sell autopilot runs pause|resume <runId>`: `POST /sell/autopilot/runs/{id}/pause|resume` (read & write key, no body). Prints the queued sends cancelled (pause) or the active leads planned again (resume), and `Not changed` for a run already paused or running.
+- `lgp sell autopilot leads pause|resume <runId> <leadId>`: `POST /sell/autopilot/runs/{id}/leads/{leadId}/pause|resume`, with the lead id of `leads list`.
+- `--format json` prints every answer unchanged. `--scope`, `--filter`, `--page` and `--tz` (an IANA zone known to Intl) are checked before any request; the server would silently fall back to `mine`, `all` and `UTC`.
+- Error hints for `RUN_NOT_FOUND`, `NOT_RUN_OWNER`, `RUN_DONE`, `RUN_CHANGED`, `AUTOPILOT_LEAD_CHANGED`, `AUTOPILOT_PAUSED_ALL`, `LEAD_NOT_ACTIVE`, `LEAD_STOPPED`, `RUN_PLAYBOOK_INVALID`, `AUTOPILOT_UNAVAILABLE` and `AUTOPILOT_SAVE_FAILED`; `LEAD_NOT_FOUND` on a lead pause or resume points to `leads list`.
+
+Web only (contract `notExposed`, `sell.autopilot.*`): starting a run (simulation or live), the settings of Playbook and autonomy, Pause all and Resume all, the playbook builder and the company default playbook, step assistants and the prompts (Epsimo AI Autopilot instructions, task prompts, Improve with Epsimo AI), Test on one lead, Your actions' Approve, Mark as done and Skip, the lead panel, Change date, removing a lead from a run, and the mailbox.
+
+### Changed
+
+- `contract/automation-contract.json` synced from the LeadGenius repo (213 operations): the 8 `sell.autopilot.*` operations with `cliSince: "3.12.0"` and their MCP tools, the 10 `sell.autopilot.*` web-only entries, and 11 Responses Epsimo AI operations (`sell responses ai prompts|prompt-save|prompt-activate|prompt-reset|settings|set|test|usage`, `sell responses action|action-dismiss|action-undo`) that the LeadGenius contract dates `cliSince: "3.11.0"` although no lgp release has them yet.
+- `lgp sell --help` names the Engagement autopilot.
+- Docs: README.md, skills/leadgenius-cli/SKILL.md and the references `cli_reference.md`, `api_endpoints.md`, `use_cases.md` and `workflows.md`.
+
+### Tests
+
+- `test/v3120.test.mjs` (mock server): methods, paths and query of the 8 commands (no query without flags, URL-encoded ids, no body on pause and resume), the runs table with client names and the id fallback, the company switches, the run summary in `Europe/Paris` (status bar counters, Your actions count, 10 of 12 agenda items), another member's paused run, the leads table in `America/New_York` without cells or contact fields, paging, the actions table with the draft flag, unchanged answers, flag checks before any request, the refusals and their hints, JSON passthrough, the help texts and the version in the four files.
+- `test/contract.test.mjs`: the 8 3.12.0 operations (method, path, permission, free, command, MCP tool, arguments), the web-only entries, and the 8 routes sent by the commands. The 11 Responses Epsimo AI operations are listed in `NOT_SHIPPED_YET`; a second test fails as soon as one of them gets its command, leaves the contract or moves past this version.
+- `test/v3111.test.mjs` accepts 3.11.1 or a later version.
+
 ## 3.11.1
 
 The LeadGenius territory pipeline now runs in chunks for large clients (LeadGenius repo: `src/lib/territory/runPipeline.server.ts`, `src/lib/automation/territoryRoutes.server.ts`; docs: `docs/automation-api/04_Territory_Companies.md`, "Run the Company Pipeline"). `POST /companies/run-pipeline` reads all of the client's leads (at most the 20,000 most recent per run), stops a call after about 20 seconds and answers `done: false` with a `cursor` when companies are left; it takes an optional `cursor` to continue, and answers 400 `INVALID_CURSOR` for a bad one. `batchSize` is now the page size, not the total. The same applies to the MCP tool `run_territory_pipeline`.
