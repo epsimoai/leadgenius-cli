@@ -63,7 +63,7 @@ export function registerEnrichmentServicesCommands(program: Command) {
       ]));
       const runtime = res.data?.runtime;
       console.error(`Enrichment runtime: ${runtime ?? '?'}${runtime && runtime !== 'aws' ? ' (catalog services install and run on the aws runtime only)' : ''}.`);
-      console.error('Each call costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, charged to the company owner\'s Epsimo AI credits.');
+      console.error('Each call costs the entry\'s credits (cachedCredits for a cached answer) when it writes data to a lead, charged once to the company owner\'s Epsimo AI credits. There is no extra charge per lead, and a call with no data costs nothing.');
     });
 
   catalog

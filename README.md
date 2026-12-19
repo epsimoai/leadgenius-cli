@@ -378,7 +378,7 @@ lgp workbench runs cancel|approve|reject <runId>   # ask for confirmation (--yes
 lgp workbench runs export <runId> --fields firstName,lastName,email --out run.csv
 ```
 
-A run is billed to the Epsimo AI credits of the company owner, like **Start** in the app. Nothing is charged when the start is accepted; each step bills as it runs: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment 1 credit per enriched lead, and AI steps per Epsimo AI thread. `resume` and `retry` check credits first and continue billed steps. `approve` sends the run's qualified leads to its Woodpecker campaign.
+A run is billed to the Epsimo AI credits of the company owner, like **Start** in the app. Nothing is charged when the start is accepted; each step bills as it runs: lead search 1 LeadGenius credit per 10 saved leads (at least 1), catalog enrichment each service's own price for every lead it writes data to (for example 4 credits for Company qualification, with no extra charge per lead), and AI steps per Epsimo AI thread. `resume` and `retry` check credits first and continue billed steps. `approve` sends the run's qualified leads to its Woodpecker campaign.
 
 ### company-workbench — Account ABM (3.2.0)
 
@@ -438,7 +438,7 @@ lgp enrichment-services provider update <id> --active false
 lgp enrichment-services provider delete <id>       # asks for confirmation
 ```
 
-A catalog service call costs its catalog credits (on a result) plus 1 LeadGenius credit per enriched lead, billed to the company owner. Provider services use a key your company saved in the app (Settings > Enrichment Workbench > Connections) and cost 0 LeadGenius credits. Provider keys are never sent through `lgp`. Catalog install and the provider commands need a full access key; the provider commands and `credentials` also need a key created by a company owner or admin.
+Each lead and catalog service pair that writes data costs that service's price (the entry's `credits`, or `cachedCredits` when the answer comes from the tools.epsimo.org cache; for example 4 for Company qualification, 1 when cached, 2 for Company URL), billed once to the company owner after the fields are written. There is no extra charge per lead. A call that fails, ends with a "no data" warning or finds the field already filled costs nothing. Provider services use a key your company saved in the app (Settings > Enrichment Workbench > Connections) and cost 0 LeadGenius credits. Provider keys are never sent through `lgp`. Catalog install and the provider commands need a full access key; the provider commands and `credentials` also need a key created by a company owner or admin.
 
 ### sell - Campaign Assistant Status (3.3.0) and Sync with CRM (3.4.0, retry estimate 3.5.0)
 

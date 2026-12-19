@@ -109,11 +109,15 @@ export function registerTasksCommands(program: Command) {
     .option('--estimate-only', 'Print the estimate and stop (free)', false)
     .option('-y, --yes', 'Start without asking (the server still checks the estimate)', false)
     .addHelpText('after', `
-Cost, like the Enrichment page: a catalog service call costs its catalog credits
-when it returns a result, plus 1 LeadGenius credit per enriched lead, charged to
-the company owner's Epsimo AI credits. Own-key provider services cost 0
-LeadGenius credits (the provider bills your own plan). The estimate is an upper
-bound. AWS batch runtime only. Follow the run with lgp tasks status <jobId>.`)
+Cost, like the Enrichment page: each lead and catalog service pair that writes
+data costs that service's price (creditsPerItem, or cachedCreditsPerItem for an
+answer from the tools.epsimo.org cache), charged once to the company owner's
+Epsimo AI credits after the fields are written.
+There is no extra charge per lead.
+A call that fails, returns no data or finds the field already filled costs
+nothing. Own-key provider services cost 0 LeadGenius credits (the provider bills
+your own plan). The estimate is an upper bound (every call at its full price).
+AWS batch runtime only. Follow the run with lgp tasks status <jobId>.`)
     .action(async (options) => {
       const serviceIds = list(options.services);
       if (serviceIds.length < 1 || serviceIds.length > CLIENT_ENRICH_MAX_SERVICES) { fail(`--services needs 1 to ${CLIENT_ENRICH_MAX_SERVICES} service ids.`); return; }

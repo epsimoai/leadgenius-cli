@@ -138,7 +138,9 @@ test('`enrichment-services catalog list` shows the entries and the runtime', asy
   assert.match(r.stdout, /qualify/);
   assert.match(r.stdout, /--question/);
   assert.match(r.stderr, /Enrichment runtime: trigger \(catalog services install and run on the aws runtime only\)/);
-  assert.match(r.stderr, /1 LeadGenius credit per enriched lead/);
+  assert.match(r.stderr, /Each call costs the entry's credits \(cachedCredits for a cached answer\) when it writes data to a lead/);
+  assert.match(r.stderr, /There is no extra charge per lead/);
+  assert.doesNotMatch(r.stderr, /plus 1 LeadGenius credit/);
 });
 
 test('`enrichment-services catalog install` posts the entry and sends --idempotency-key as the header', async () => {
@@ -454,7 +456,10 @@ test('`--help` of the 3.3.0 commands names the credit rules, Epsimo AI, and no P
     assert.doesNotMatch(r.stdout, /EpsimoAI/);
   }
   let r = await run(['tasks', 'enrich-client', '--help']);
-  assert.match(r.stdout, /1 LeadGenius credit per enriched lead/);
+  assert.match(r.stdout, /each lead and catalog service pair that writes\s+data costs that service's price/);
+  assert.match(r.stdout, /There is no extra charge per lead\./);
+  assert.match(r.stdout, /already filled costs\s+nothing/);
+  assert.doesNotMatch(r.stdout, /plus 1 LeadGenius credit/);
   assert.match(r.stdout, /Epsimo AI credits/);
   r = await run(['prompts', 'test', '--help']);
   assert.match(r.stdout, /one AI call per sample lead/);
