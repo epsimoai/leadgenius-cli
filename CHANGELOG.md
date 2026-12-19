@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.11.0
+
+LinkedIn identities and Unipile accounts, for LeadGenius maintenance 15dfc27e (Unipile events and accounts; gap analysis PRs 2 and 4). A Unipile message names the other person by their LinkedIn provider id, and the webhook matches a lead by its LinkedIn identity first. Leads imported with the provider id only in their notes had no identity, so their messages were dropped. Server routes: LeadGenius repo, `src/lib/linkedin/linkedinIdentityImport.server.ts` and `src/lib/linkedin/linkedinAccounts.server.ts`; docs: `docs/automation-api/28_Sell_LinkedIn.md`.
+
+### Added
+
+- `lgp sell linkedin identities import --client <clientId> --from-notes [--dry-run] [--yes]`: reads every lead of the client (`GET /leads`, fields `id,notes,status`, all pages), takes the first provider id (`A[CD]oAA[A-Za-z0-9_-]+`) in each lead's notes, skips leads with status `duplicate` and leads without an id, and sends `POST /sell/linkedin/identities` (write key) with 100 items per request. It prints totals only (leads read, with an id, both skip counts, created, unchanged, conflict, invalid, not found), never a provider id. An existing identity is never overwritten (`conflict`). Without `--dry-run` it is a bulk change: it asks first with the count, and without a terminal it refuses unless `--yes`. A failed request stops the batches with the totals so far (exit 1); running it again is safe.
+- `lgp sell linkedin accounts`: `GET /sell/linkedin/accounts` (read key), the Unipile accounts under the key creator's own Unipile key as a table: name, type, status, Sell account, linked by another user, `…` and the last 6 characters of the account id, LeadGenius webhooks. No key, full account id, provider id or webhook URL is returned. `--format json` passes the answer through. Choosing the Sell account stays in the app (Run setup shows a picker when the key has several LinkedIn accounts).
+
+### Changed
+
+- `contract/automation-contract.json` synced from the LeadGenius repo: `sell.linkedin.identities.import` and `sell.linkedin.accounts` with `cliSince: "3.11.0"` and no MCP tool, and `GET /api/unipile/linkedin/accounts` (the picker) added to the web routes of `sell.linkedin.setup`.
+- Docs: README.md, skills/leadgenius-cli/SKILL.md (a new section; `sell linkedin identities import` added to the Bulk changes row of the safety table) and `references/cli_reference.md`.
+
+### Tests
+
+- `test/v3110.test.mjs` (mock server): paging of `GET /leads` until the last `nextToken` (an empty page included), the first id of the notes, duplicates and leads without an id skipped, batches of 100 (100, 100, 1), `--dry-run` sends `dryRun: true` and asks nothing, refusal without a terminal and without `--yes` (no write), a failed lead page or request, `--client` and `--from-notes` required, totals without provider ids, the accounts table and JSON passthrough, and the version in the four files.
+- `test/contract.test.mjs`: the two 3.11.0 operations; the 3.8.0 test leaves them out of its list of 3 LinkedIn operations; `GET /sell/linkedin/accounts` is sent by a command.
+- `test/v3101.test.mjs` accepts 3.10.1 or a later version.
+
 ## 3.10.1
 
 The enrichment price text now matches what LeadGenius charges (LeadGenius repo, PR #420; worker: `src/lib/batch-runner/enrichmentAwsDispatch.ts`, `enrichmentItemRunner.ts`). There is no extra LeadGenius credit per lead: each lead and catalog service pair that writes data costs that service's price (the catalog `credits`, or `cachedCredits` for an answer from the tools.epsimo.org cache; for example 4 for Company qualification, 1 when cached, 2 for Company URL), charged once after the fields are written. A call that fails, ends with a "no data" warning or finds the field already filled costs nothing. Own-key provider services still cost 0 LeadGenius credits. No command or request changed.
