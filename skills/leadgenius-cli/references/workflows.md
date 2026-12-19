@@ -2346,3 +2346,41 @@ lgp --format json sell linkedin status                # raw answer: provider, we
 | 404 `ACTION_NOT_FOUND` | Not one of the user's own actions: list the queue again |
 | 409 `ACTION_SENDING` | It is being sent right now and cannot be cancelled |
 | 403 `VIEWER_READ_ONLY`, `INSUFFICIENT_PERMISSIONS` | Cancel needs a write key created by a member, admin or owner |
+
+## 20. Follow an Engagement Autopilot Run, and Pause or Resume It (lgp 3.12.0)
+
+### When to Use
+
+The user runs Sell > Engagement autopilot and asks how a run is doing (sent today, against the caps, next action), which leads replied or wait for them, what is on the agenda, or wants to stop a run or one lead for a while and start it again later.
+
+### Steps
+
+```bash
+lgp sell autopilot runs list                                 # the user's runs; --scope company for every run they can see
+lgp sell autopilot runs get <runId> --tz Europe/Paris        # status bar, counters, Your actions count, next agenda items
+lgp sell autopilot leads list <runId> --filter turn          # the leads waiting for the user; --filter replied, today
+lgp sell autopilot actions --tz Europe/Paris                 # Your actions across their runs: lead, action, why, due
+lgp sell autopilot runs pause <runId>                        # after the user said yes: cancels the queued sends
+lgp sell autopilot runs resume <runId>                       # after the user said yes: sending starts again
+lgp sell autopilot leads pause <runId> <leadId>              # one lead, lead id from leads list
+```
+
+1. Read first: `runs list`, then `runs get` for the run the user means. Give times in the user's time zone with `--tz`.
+2. Before a pause or a resume, show the run (name, state, active leads, queued sends) and wait for a yes. A resume makes autopilot send again from the user's own LinkedIn and mailbox.
+3. To show what was sent or received for a lead, use `lgp sell engagement timeline <leadId>`: the autopilot answers hold no message text.
+4. Never offer to start a run, approve, mark as done or skip an action, change a date, remove a lead, edit a playbook, a step assistant or the autopilot settings from the CLI: these are in the app (Sell > Engagement autopilot).
+
+### Common Failure Points and Recovery
+
+| Failure | Recovery |
+|---------|----------|
+| No runs | Start a run in the app (Sell > Engagement autopilot); the first run of each user is a simulation |
+| `enabled: false` | An owner or admin turns autopilot on in the app (Playbook and autonomy) |
+| 404 `RUN_NOT_FOUND` | Not a run the key's creator can see: list them with `runs list --scope company` |
+| 403 `NOT_RUN_OWNER` | Only the member who started the run, or an owner or admin, can pause or resume it |
+| 403 `VIEWER_READ_ONLY`, `INSUFFICIENT_PERMISSIONS` | Pause and resume need a read & write key created by a member, admin or owner |
+| 409 `RUN_DONE` | The run ended; start a new one in the app |
+| 409 `AUTOPILOT_PAUSED_ALL` | Pause all is on for the company: an owner or admin clicks Resume all in the app |
+| 409 `LEAD_NOT_ACTIVE` / `LEAD_STOPPED` | The lead is not active (pause) or stopped because it replied, opted out or ended (resume) |
+| 409 `RUN_CHANGED`, `AUTOPILOT_LEAD_CHANGED` | Read the run again with `runs get`, then try again |
+| LinkedIn counters `not shown` | Another member's run, or the LinkedIn account could not be read |

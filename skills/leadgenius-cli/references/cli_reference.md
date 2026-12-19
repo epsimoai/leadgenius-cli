@@ -3751,3 +3751,49 @@ Stores the LinkedIn provider ids written in a client's lead notes as lead identi
 4. `POST /sell/linkedin/identities` with `{ items: [{ leadId, providerId }] }`, 100 items per request (`dryRun: true` with `--dry-run`).
 
 Output: totals only, never a provider id. stderr prints the leads read, the leads with an id, the two skip counts, then created (or would create), unchanged, conflict, invalid and not found. `--format json` prints `{ clientId, dryRun, leadsRead, withProviderId, skippedDuplicate, skippedNoProviderId, requests, counts }`. An identity is never overwritten: a lead with another provider id counts as `conflict`. A lead you cannot see, of another company or deleted counts as `notFound`. A failed request stops the batches with the totals so far (exit 1); running the command again is safe, because rows already created answer `unchanged`. Needs a write key; a viewer gets 403 `VIEWER_READ_ONLY`.
+
+## Sell Engagement autopilot (lgp 3.12.0)
+
+Free; nothing is sent and no message text is printed. Autopilot design decision 26: the CLI reads runs, their sheet and Your actions, and pauses or resumes one run or one lead. Server: `docs/automation-api/29_Sell_Autopilot.md` of the LeadGenius repo. A key acts as its creator (role and client access): a run they cannot see answers 404 `RUN_NOT_FOUND`. `--tz <IANA>` (for example `Europe/Paris`; default UTC on the server) sets the days of Today, the Agenda and the counters, and the times printed; an unknown zone exits 1 before any request. `--format json` prints the server's answer unchanged.
+
+### `sell autopilot runs list`
+
+```bash
+lgp sell autopilot runs list [--scope mine|company]
+```
+
+`GET /sell/autopilot/runs` (read key), 200 runs at most. `mine` (default): the runs the key's creator started; `company`: every run of the company they can see (their own runs only when they see only their own leads; the runs of their clients when they have access to some clients only). The table shows Run id, Name, Client (the client name from `GET /clients`, or the client id when it cannot be read), Mode (`simulation` or `live`), State (`running`, `paused (by a person)`, `paused (Pause all)`, `done`), Leads, Active and Started. stderr counts the runs per state and says when autopilot is off for the company (`enabled: false`), when Pause all is on (`pausedAll`) and when the creator's next run must be a simulation (`simulationRequired`). Without runs it says to start one in the app. A bad `--scope` exits 1 before any request.
+
+### `sell autopilot runs get <runId>`
+
+```bash
+lgp sell autopilot runs get <runId> [--tz <IANA>]
+```
+
+`GET /sell/autopilot/runs/{id}` (read key). Prints the run (name and id, client, mode, state and since when it is paused, playbook name and version, started), the sheet counters (all leads and active, your turn, replied, an action today), the status bar (LinkedIn invitations, messages and profile lookups today against the caps, `not shown` when `status.linkedin` is null: another member's run or an unreadable account; emails sent today by the run against the mailbox's cap; the credits of the company's autopilot today against the daily cap; the next action with its lead and time), the number of Your actions, the automatic messages still to review (`reviewLeft`), Pause all, and the first 10 agenda items as a table (When, Lead, Step, State, Planned by: `a person` or `playbook`). stderr gives the pause or resume command, or says the creator may not change the run (`canEdit: false`). The JSON answer also has `columns`, `today` and `log` (events without text; an upcoming send has `id: null`) and the whole `agenda` (500 at most).
+
+### `sell autopilot leads list <runId>`
+
+```bash
+lgp sell autopilot leads list <runId> [--filter all|turn|replied|today] [-p <n>] [--tz <IANA>]
+```
+
+`GET /sell/autopilot/runs/{id}/leads` (read key), one page of 50 sheet rows (a page past the end gives the last page). The table shows Lead id (the lead's id, for `leads pause|resume` and the Engagement commands), Lead, Company, Next step (`next.label`), Next date and State (the Status column: `Active`, `Nurture`, `Opted out`, `Paused`, `Stopped: replied`, `Meeting booked`...). stderr prints the page, the filter, the four counters and `Next page: --page <n>`. No step cell, title, country, score, email address, phone number, profile link or message text is printed; the JSON answer has the cells (`state`, `at`, `code`, `plannedBy`, `editable`, `hasDraft`), `next`, `yourTurn`, `stop` and `counts`. A bad `--filter` or `--page` (1 to 10000) exits 1 before any request.
+
+### `sell autopilot actions`
+
+```bash
+lgp sell autopilot actions [--tz <IANA>]
+```
+
+`GET /sell/autopilot/actions` (read key): what waits for the key's creator across their own runs (400 leads checked at most), due first. The table shows Lead (with the company), Action (`(draft waiting)` when `hasDraft`), Why, Due and Run. Kinds: `reply`, `book_meeting`, `add_colleague`, `review`, `call`, `approve`, `find_email`, `step`. No draft text is returned. Approve, Mark as done and Skip are in the app.
+
+### `sell autopilot runs pause <runId>` and `runs resume <runId>`
+
+`POST /sell/autopilot/runs/{id}/pause` or `/resume` (read & write key, no body). Pause cancels the run's queued LinkedIn and email sends (stderr: `Paused run "CTO France": 3 queued sends cancelled.`); replies are still recorded. Resume plans the run's active leads again at the next sweep (`replanned`). A run already paused or running comes back with `unchanged: true` (`Not changed: ...`). Only the member who started the run, or an owner or admin: 403 `NOT_RUN_OWNER` otherwise, 403 `VIEWER_READ_ONLY` for a viewer, 403 `INSUFFICIENT_PERMISSIONS` for a read key. 409 `RUN_DONE` (ended run), 409 `AUTOPILOT_PAUSED_ALL` (resume while Pause all is on: an owner or admin clicks Resume all in the app), 409 `RUN_CHANGED` (read the run again).
+
+### `sell autopilot leads pause <runId> <leadId>` and `leads resume <runId> <leadId>`
+
+`POST /sell/autopilot/runs/{id}/leads/{leadId}/pause` or `/resume` (read & write key, no body), with the lead id of `leads list`. Pause stops one active lead and cancels its queued sends; resume lets autopilot plan its next step at the next sweep. Same rights as the run. 409 `LEAD_NOT_ACTIVE` (pause of a lead that is not active), 409 `LEAD_STOPPED` (resume of a lead that replied, opted out or ended), 409 `AUTOPILOT_LEAD_CHANGED`, 404 `LEAD_NOT_FOUND` (not a lead of this run).
+
+Web only: starting a run (simulation or live) with its preview, exclusions and estimate; the settings of Playbook and autonomy (Turn on autopilot, pacing, caps, automatic reply intents, booking link, daily credit cap); Pause all and Resume all; the playbook builder and the company default playbook; step assistants, the Epsimo AI Autopilot instructions and the task prompts (versions, rollback, reset, Improve with Epsimo AI); Test on one lead; Your actions' Approve, Mark as done and Skip; the lead panel with its message texts, Change date and removing a lead from a run; the mailbox for the Engagement autopilot (Settings > LinkedIn automation).

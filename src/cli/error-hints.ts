@@ -6,7 +6,7 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
 // Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
 // 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync; 3.6.0: 26 Sell Responses,
-// 27 Sell Engagement; 3.7.0: 28 Sell LinkedIn) of the LeadGenius repo.
+// 27 Sell Engagement; 3.7.0: 28 Sell LinkedIn; 3.12.0: 29 Sell Autopilot) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -191,6 +191,27 @@ export function errorHint(res: ApiResponse): string | undefined {
       return 'The action changed while cancelling (the queue moved it). Read the queue again with: lgp sell linkedin queue list';
     case 'LINKEDIN_QUEUE_NOT_FOUND':
       return 'The CLI reads only the LinkedIn queue of the person who created the API key; there is no option for a teammate\'s queue.';
+    // --- lgp 3.12.0: Sell Engagement autopilot (docs/automation-api/29_Sell_Autopilot.md) ---
+    case 'RUN_NOT_FOUND':
+      return 'No such autopilot run that the creator of this API key can see (another company, a client they cannot use, or another member\'s run when they see only their own leads).';
+    case 'NOT_RUN_OWNER':
+      return 'Only the member who started this run, or a company owner or admin, can pause or resume it or its leads. Use a key created by one of them.';
+    case 'RUN_DONE':
+      return 'This run has ended: it can no longer be paused or resumed. Start a new run in the app (Sell > Engagement autopilot).';
+    case 'RUN_CHANGED':
+    case 'AUTOPILOT_LEAD_CHANGED':
+      return 'The run or the lead changed during the call. Read it again with `lgp sell autopilot runs get <runId>`, then try again.';
+    case 'AUTOPILOT_PAUSED_ALL':
+      return 'Pause all is on for your company, so no run can be resumed. A company owner or admin clicks Resume all in the app (Sell > Engagement autopilot).';
+    case 'LEAD_NOT_ACTIVE':
+      return 'Only an active lead can be paused. Check its state with `lgp sell autopilot leads list <runId>`.';
+    case 'LEAD_STOPPED':
+      return 'This lead stopped (it replied, opted out or ended), so it cannot be resumed. Its timeline: `lgp sell engagement timeline <leadId>`.';
+    case 'RUN_PLAYBOOK_INVALID':
+      return "The run's copy of its playbook cannot be read. Open the run in the app (Sell > Engagement autopilot).";
+    case 'AUTOPILOT_UNAVAILABLE':
+    case 'AUTOPILOT_SAVE_FAILED':
+      return 'Autopilot could not be read or saved just now. Read the run again with `lgp sell autopilot runs get <runId>` and try again in a minute.';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;

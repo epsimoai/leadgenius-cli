@@ -154,6 +154,34 @@ test('3.8.0 adds no operation: the 3 Sell LinkedIn operations stay, and choosing
   assert.match(notExposed.get('sell.linkedin.setup').webRoute, /\/api\/unipile\/linkedin\/setup/);
 });
 
+test('3.12.0 adds the 8 Engagement autopilot operations: 4 reads, pause and resume of a run or a lead (free); the rest is web only', () => {
+  // Autopilot design decision 26 (LeadGenius PR #456): read runs, the sheet and Your actions; pause or resume a run or one lead.
+  const new3120 = contract.operations.filter((op) => op.cliSince === '3.12.0');
+  const rows = new3120.map((op) => [op.id, op.method, op.path, op.permission, !!op.paid, op.cli, op.mcp]).sort((a, b) => a[0].localeCompare(b[0]));
+  assert.deepEqual(rows, [
+    ['sell.autopilot.actions.list', 'GET', '/sell/autopilot/actions', 'read', false, 'sell autopilot actions', 'list_autopilot_actions'],
+    ['sell.autopilot.leads.list', 'GET', '/sell/autopilot/runs/{id}/leads', 'read', false, 'sell autopilot leads list', 'list_autopilot_leads'],
+    ['sell.autopilot.leads.pause', 'POST', '/sell/autopilot/runs/{id}/leads/{leadId}/pause', 'write', false, 'sell autopilot leads pause', 'pause_autopilot_lead'],
+    ['sell.autopilot.leads.resume', 'POST', '/sell/autopilot/runs/{id}/leads/{leadId}/resume', 'write', false, 'sell autopilot leads resume', 'resume_autopilot_lead'],
+    ['sell.autopilot.runs.get', 'GET', '/sell/autopilot/runs/{id}', 'read', false, 'sell autopilot runs get', 'get_autopilot_run'],
+    ['sell.autopilot.runs.list', 'GET', '/sell/autopilot/runs', 'read', false, 'sell autopilot runs list', 'list_autopilot_runs'],
+    ['sell.autopilot.runs.pause', 'POST', '/sell/autopilot/runs/{id}/pause', 'write', false, 'sell autopilot runs pause', 'pause_autopilot_run'],
+    ['sell.autopilot.runs.resume', 'POST', '/sell/autopilot/runs/{id}/resume', 'write', false, 'sell autopilot runs resume', 'resume_autopilot_run'],
+  ]);
+  const byPath = new Map(commands.map((c) => [c.path, c]));
+  for (const op of new3120) assert.ok(byPath.has(op.cli), `lgp ${op.cli}`);
+  // Arguments: <runId>, and <runId> <leadId> for one lead.
+  const args = (cli) => byPath.get(cli).args.map((a) => [a.name, a.required]);
+  for (const cli of ['sell autopilot runs get', 'sell autopilot runs pause', 'sell autopilot runs resume', 'sell autopilot leads list']) assert.deepEqual(args(cli), [['runId', true]], cli);
+  for (const cli of ['sell autopilot leads pause', 'sell autopilot leads resume']) assert.deepEqual(args(cli), [['runId', true], ['leadId', true]], cli);
+  // Starting runs, settings, Pause all, playbooks, step assistants, prompts, tests, approvals, the lead panel and the mailbox are web only.
+  const notExposed = new Set((contract.notExposed ?? []).map((e) => e.id));
+  for (const id of ['sell.autopilot.runs.start', 'sell.autopilot.settings', 'sell.autopilot.pause_all', 'sell.autopilot.playbooks', 'sell.autopilot.agents',
+    'sell.autopilot.prompts', 'sell.autopilot.tests', 'sell.autopilot.approvals', 'sell.autopilot.leads.edit', 'sell.autopilot.mailbox']) assert.ok(notExposed.has(id), id);
+  const autopilotLeaves = commands.filter((c) => c.leaf && c.path.startsWith('sell autopilot ')).map((c) => c.path).sort();
+  assert.deepEqual(autopilotLeaves, new3120.map((op) => op.cli).sort());
+});
+
 test('the 3.7.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new370 = contract.operations.filter((op) => op.cliSince === '3.7.0');
@@ -307,7 +335,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0 and 3.9.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0, 3.9.0, 3.11.0 and 3.12.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -331,7 +359,11 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'POST /sell/responses/price', 'POST /sell/responses/classify', 'GET /sell/responses/classify', 'POST /sell/responses/1/draft',
     'GET /sell/responses/1/draft',
     // 3.11.0 (identities import reads GET /leads here; its POST is covered by v3110.test.mjs)
-    'GET /sell/linkedin/accounts']) {
+    'GET /sell/linkedin/accounts',
+    // 3.12.0
+    'GET /sell/autopilot/runs', 'GET /sell/autopilot/runs/1', 'GET /sell/autopilot/runs/1/leads', 'GET /sell/autopilot/actions',
+    'POST /sell/autopilot/runs/1/pause', 'POST /sell/autopilot/runs/1/resume', 'POST /sell/autopilot/runs/1/leads/1/pause',
+    'POST /sell/autopilot/runs/1/leads/1/resume']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

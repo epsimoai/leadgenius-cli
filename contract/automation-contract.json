@@ -1044,6 +1044,86 @@
       "docs": "docs/automation-api/20_Prompts.md"
     },
     {
+      "id": "sell.autopilot.actions.list",
+      "method": "GET",
+      "path": "/sell/autopilot/actions",
+      "permission": "read",
+      "cli": "sell autopilot actions",
+      "cliSince": "3.12.0",
+      "mcp": "list_autopilot_actions",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.runs.list",
+      "method": "GET",
+      "path": "/sell/autopilot/runs",
+      "permission": "read",
+      "cli": "sell autopilot runs list",
+      "cliSince": "3.12.0",
+      "mcp": "list_autopilot_runs",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.runs.get",
+      "method": "GET",
+      "path": "/sell/autopilot/runs/{id}",
+      "permission": "read",
+      "cli": "sell autopilot runs get",
+      "cliSince": "3.12.0",
+      "mcp": "get_autopilot_run",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.leads.list",
+      "method": "GET",
+      "path": "/sell/autopilot/runs/{id}/leads",
+      "permission": "read",
+      "cli": "sell autopilot leads list",
+      "cliSince": "3.12.0",
+      "mcp": "list_autopilot_leads",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.leads.pause",
+      "method": "POST",
+      "path": "/sell/autopilot/runs/{id}/leads/{leadId}/pause",
+      "permission": "write",
+      "cli": "sell autopilot leads pause",
+      "cliSince": "3.12.0",
+      "mcp": "pause_autopilot_lead",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.leads.resume",
+      "method": "POST",
+      "path": "/sell/autopilot/runs/{id}/leads/{leadId}/resume",
+      "permission": "write",
+      "cli": "sell autopilot leads resume",
+      "cliSince": "3.12.0",
+      "mcp": "resume_autopilot_lead",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.runs.pause",
+      "method": "POST",
+      "path": "/sell/autopilot/runs/{id}/pause",
+      "permission": "write",
+      "cli": "sell autopilot runs pause",
+      "cliSince": "3.12.0",
+      "mcp": "pause_autopilot_run",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
+      "id": "sell.autopilot.runs.resume",
+      "method": "POST",
+      "path": "/sell/autopilot/runs/{id}/resume",
+      "permission": "write",
+      "cli": "sell autopilot runs resume",
+      "cliSince": "3.12.0",
+      "mcp": "resume_autopilot_run",
+      "docs": "docs/automation-api/29_Sell_Autopilot.md"
+    },
+    {
       "id": "sell.campaigns.assistant",
       "method": "GET",
       "path": "/sell/campaigns/assistant",
@@ -1292,6 +1372,94 @@
       "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
+      "id": "sell.responses.ai.prompts.list",
+      "method": "GET",
+      "path": "/sell/responses/ai/prompts",
+      "permission": "read",
+      "cli": "sell responses ai prompts",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.prompts.create",
+      "method": "POST",
+      "path": "/sell/responses/ai/prompts",
+      "permission": "write",
+      "cli": "sell responses ai prompt-save",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.prompts.activate",
+      "method": "POST",
+      "path": "/sell/responses/ai/prompts/activate",
+      "permission": "write",
+      "cli": "sell responses ai prompt-activate",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.prompts.reset",
+      "method": "POST",
+      "path": "/sell/responses/ai/prompts/reset",
+      "permission": "write",
+      "cli": "sell responses ai prompt-reset",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.settings.get",
+      "method": "GET",
+      "path": "/sell/responses/ai/settings",
+      "permission": "read",
+      "cli": "sell responses ai settings",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.settings.update",
+      "method": "PATCH",
+      "path": "/sell/responses/ai/settings",
+      "permission": "write",
+      "cli": "sell responses ai set",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.test",
+      "method": "POST",
+      "path": "/sell/responses/ai/test",
+      "permission": "write",
+      "cli": "sell responses ai test",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.ai.usage",
+      "method": "GET",
+      "path": "/sell/responses/ai/usage",
+      "permission": "read",
+      "cli": "sell responses ai usage",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
       "id": "sell.responses.classify.status",
       "method": "GET",
       "path": "/sell/responses/classify",
@@ -1352,6 +1520,39 @@
       "cliSince": "3.6.0",
       "mcp": "update_response",
       "docs": "docs/automation-api/26_Sell_Responses.md"
+    },
+    {
+      "id": "sell.responses.actions.apply",
+      "method": "POST",
+      "path": "/sell/responses/{id}/actions/{actionId}/apply",
+      "permission": "write",
+      "cli": "sell responses action",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.actions.dismiss",
+      "method": "POST",
+      "path": "/sell/responses/{id}/actions/{actionId}/dismiss",
+      "permission": "write",
+      "cli": "sell responses action-dismiss",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+    },
+    {
+      "id": "sell.responses.actions.undo",
+      "method": "POST",
+      "path": "/sell/responses/{id}/actions/{actionId}/undo",
+      "permission": "write",
+      "cli": "sell responses action-undo",
+      "cliSince": "3.13.0",
+      "mcp": null,
+      "docs": "docs/automation-api/26_Sell_Responses.md",
+      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
     },
     {
       "id": "sell.responses.draft.get",
@@ -2056,6 +2257,66 @@
       "webRoute": "GET|POST /api/linkedin/switch",
       "plannedPath": "(none)",
       "reason": "Web only (gtm-api design, decisions 16 and 18): switching between Unipile and gtm-api cancels the queued actions, removes the old webhooks and changes where LinkedIn sends go, behind a typed confirmation in the danger zone of Settings > LinkedIn automation. A leaked key must not cancel a queue or move it to another provider. The active provider is in GET /api/automation/sell/linkedin/status (provider)."
+    },
+    {
+      "id": "sell.autopilot.runs.start",
+      "webRoute": "POST /api/sell/autopilot/runs (start a simulation or live run, enrolment, the preview with exclusions and the estimate)",
+      "plannedPath": "(none)",
+      "reason": "web-only (autopilot design decision 26): starting a run enrols leads and, for a live run, sends from the person's own LinkedIn and mailbox after they tick the LinkedIn risk notice, the own-accounts notice and the AI-written line warning on the Start screen; the first run of each user must be a simulation. A leaked key must not start sending. Read the runs with GET /api/automation/sell/autopilot/runs."
+    },
+    {
+      "id": "sell.autopilot.settings",
+      "webRoute": "GET|PUT /api/sell/autopilot/settings (Turn on autopilot, pacing, caps, automatic reply intents, booking link, daily credit cap)",
+      "plannedPath": "/sell/autopilot/settings",
+      "reason": "web-only (autopilot design decision 26): the company switch, pacing, caps, automatic reply intents (with the AI-written line warning to tick) and the daily credit cap are owner/admin settings of Playbook and autonomy. Whether autopilot is on and paused for the company comes back in GET /api/automation/sell/autopilot/runs (enabled, pausedAll)."
+    },
+    {
+      "id": "sell.autopilot.pause_all",
+      "webRoute": "POST /api/sell/autopilot/pause-all",
+      "plannedPath": "/sell/autopilot/pause-all",
+      "reason": "web-only (autopilot design decision 26): Pause all and Resume all are the red button of the page (company scope for owners and admins, own runs for members). Through the API, pause or resume each run with POST /api/automation/sell/autopilot/runs/{id}/pause or /resume."
+    },
+    {
+      "id": "sell.autopilot.playbooks",
+      "webRoute": "GET|POST|PUT /api/sell/autopilot/playbooks, POST /api/sell/autopilot/playbooks/archive, POST /api/sell/autopilot/playbooks/default",
+      "plannedPath": "/sell/autopilot/playbooks",
+      "reason": "web-only (autopilot design decision 26): the playbook builder (steps, delays, autonomy with the AI-written line warning, step assistants per step) and the company default are owner/admin screens. A run keeps a copy of its playbook: its name and version are in GET /api/automation/sell/autopilot/runs, its steps are the columns of GET .../runs/{id}."
+    },
+    {
+      "id": "sell.autopilot.agents",
+      "webRoute": "GET|POST /api/sell/autopilot/agents, GET /api/sell/autopilot/agents/prices, PUT /api/sell/autopilot/agents/[id], POST /api/sell/autopilot/agents/[id]/archive, POST /api/sell/autopilot/agents/[id]/unarchive",
+      "plannedPath": "/sell/autopilot/agents",
+      "reason": "web-only (autopilot design decision 26): step assistants (name, purpose, model and price) are created and changed by owners and admins on the Step assistants tab; a model change changes the price of new lead threads."
+    },
+    {
+      "id": "sell.autopilot.prompts",
+      "webRoute": "GET|PUT /api/sell/autopilot/instructions, POST /api/sell/autopilot/instructions/activate|rollback|reset, GET|PUT /api/sell/autopilot/agents/[id]/prompt, POST /api/sell/autopilot/agents/[id]/prompt/activate|rollback|reset|coach-accept",
+      "plannedPath": "/sell/autopilot/instructions",
+      "reason": "web-only (autopilot design decision 26): the company instructions of Epsimo AI Autopilot and the task prompts of the step assistants (versions, rollback, reset, Improve with Epsimo AI) shape every message sent on the company's behalf; owners and admins change them in the app."
+    },
+    {
+      "id": "sell.autopilot.tests",
+      "webRoute": "POST /api/sell/autopilot/agents/test (Test on one lead)",
+      "plannedPath": "/sell/autopilot/agents/test",
+      "reason": "web-only (autopilot design decision 26): Test on one lead runs the prompt side by side with the default assistant in the Step assistants tab, from the company's 30 free prompt tests a day."
+    },
+    {
+      "id": "sell.autopilot.approvals",
+      "webRoute": "POST /api/sell/autopilot/actions/[autopilotLeadId]/approve, POST .../done, POST .../skip",
+      "plannedPath": "/sell/autopilot/actions/{autopilotLeadId}",
+      "reason": "web-only (autopilot design decision 26): Approve sends the message a person reviewed in the dialog; Mark as done and Skip move the sequence on. Read the list with GET /api/automation/sell/autopilot/actions (without draft texts)."
+    },
+    {
+      "id": "sell.autopilot.leads.edit",
+      "webRoute": "GET /api/sell/autopilot/runs/[id]/leads/[leadId] (lead panel with message texts), PUT /api/sell/autopilot/runs/[id]/leads/[leadId]/plan (Change date), POST /api/sell/autopilot/runs/[id]/leads/[leadId]/remove",
+      "plannedPath": "(none)",
+      "reason": "web-only (autopilot design decision 26): the lead panel shows the drafts and the queued texts, Change date moves a planned send and Remove takes the lead out of the run. Through the API, read the planned dates in GET .../runs/{id}/leads, pause or resume one lead, and read what was sent or received with GET /api/automation/sell/engagement/leads/{id}/activities."
+    },
+    {
+      "id": "sell.autopilot.mailbox",
+      "webRoute": "GET /api/autopilot/mailbox/status, GET /api/autopilot/mailbox/accounts, POST /api/autopilot/mailbox/connect, POST /api/autopilot/mailbox/bind, POST /api/autopilot/mailbox/unbind, POST /api/autopilot/mailbox/pause",
+      "plannedPath": "/autopilot/mailbox",
+      "reason": "web-only (autopilot design decision 26): the Mailbox for Engagement autopilot card (Settings > LinkedIn automation) connects Gmail or Outlook through Unipile hosted auth in the person's browser, makes a new webhook secret, and pauses or disconnects the mailbox. Whether a run has a mailbox is in GET /api/automation/sell/autopilot/runs (hasMailbox)."
     }
   ]
 }
