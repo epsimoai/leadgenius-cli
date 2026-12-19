@@ -81,34 +81,12 @@ test('the contract copy is a LeadGenius automation contract', () => {
   }
 });
 
-// Contract operations dated to an lgp release that did not ship their command. The LeadGenius
-// contract (commit f6fa03e2, "Epsimo AI analysis commands planned for lgp 3.11.0") gives the
-// Responses Epsimo AI analysis commands cliSince 3.11.0, but lgp 3.11.0 shipped the LinkedIn
-// identities import instead and no release has them yet. Remove an id when lgp gets its command
-// or when the LeadGenius contract moves its cliSince past this package's version.
-const NOT_SHIPPED_YET = new Set([
-  'sell.responses.ai.prompts.list', 'sell.responses.ai.prompts.create', 'sell.responses.ai.prompts.activate', 'sell.responses.ai.prompts.reset',
-  'sell.responses.ai.settings.get', 'sell.responses.ai.settings.update', 'sell.responses.ai.test', 'sell.responses.ai.usage',
-  'sell.responses.actions.apply', 'sell.responses.actions.dismiss', 'sell.responses.actions.undo',
-]);
-
 test(`every contract command with cliSince <= ${version} exists in lgp`, () => {
   const paths = new Set(commands.map((c) => c.path));
   const due = contract.operations.filter((op) => op.cli && (!op.cliSince || compareVersions(op.cliSince, version) <= 0));
   assert.ok(due.length > 0);
-  const missing = due.filter((op) => !paths.has(op.cli) && !NOT_SHIPPED_YET.has(op.id)).map((op) => `${op.method} ${op.path} -> lgp ${op.cli}`);
+  const missing = due.filter((op) => !paths.has(op.cli)).map((op) => `${op.method} ${op.path} -> lgp ${op.cli}`);
   assert.deepEqual(missing, [], `contract commands missing from lgp:\n${missing.join('\n')}`);
-});
-
-test('the not-shipped-yet list holds only contract commands that are due and still missing from lgp', () => {
-  const paths = new Set(commands.map((c) => c.path));
-  const byId = new Map(contract.operations.map((op) => [op.id, op]));
-  for (const id of NOT_SHIPPED_YET) {
-    const op = byId.get(id);
-    assert.ok(op, `${id} is no longer in the contract: remove it from NOT_SHIPPED_YET`);
-    assert.ok(op.cli && op.cliSince && compareVersions(op.cliSince, version) <= 0, `${id} is no longer due (cliSince ${op.cliSince}): remove it from NOT_SHIPPED_YET`);
-    assert.ok(!paths.has(op.cli), `lgp ${op.cli} exists now: remove ${id} from NOT_SHIPPED_YET`);
-  }
 });
 
 test('3.9.0 adds the Responses Epsimo AI operations: price (read, free), classify and draft (write, paid) and their two reads', () => {
@@ -143,10 +121,7 @@ test('3.9.0 adds the Responses Epsimo AI operations: price (read, free), classif
 
 test('3.11.0 adds the LinkedIn identities import (write) and the Unipile accounts list (read), free, without MCP tools', () => {
   // LeadGenius maintenance 15dfc27e, gap analysis PRs 2 and 4.
-  // The other 3.11.0 operations of the contract are the Responses Epsimo AI commands lgp has not shipped (NOT_SHIPPED_YET).
-  const all3110 = contract.operations.filter((op) => op.cliSince === '3.11.0');
-  assert.deepEqual(all3110.filter((op) => !op.id.startsWith('sell.linkedin.')).map((op) => op.id).sort(), [...NOT_SHIPPED_YET].sort());
-  const new3110 = all3110.filter((op) => op.id.startsWith('sell.linkedin.'));
+  const new3110 = contract.operations.filter((op) => op.cliSince === '3.11.0');
   const byId = new Map(new3110.map((op) => [op.id, op]));
   assert.deepEqual([...byId.keys()].sort(), ['sell.linkedin.accounts', 'sell.linkedin.identities.import']);
   assert.deepEqual(

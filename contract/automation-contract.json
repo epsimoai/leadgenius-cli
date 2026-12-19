@@ -1377,7 +1377,7 @@
       "path": "/sell/responses/ai/prompts",
       "permission": "read",
       "cli": "sell responses ai prompts",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1388,7 +1388,7 @@
       "path": "/sell/responses/ai/prompts",
       "permission": "write",
       "cli": "sell responses ai prompt-save",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1399,7 +1399,7 @@
       "path": "/sell/responses/ai/prompts/activate",
       "permission": "write",
       "cli": "sell responses ai prompt-activate",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1410,7 +1410,7 @@
       "path": "/sell/responses/ai/prompts/reset",
       "permission": "write",
       "cli": "sell responses ai prompt-reset",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1421,7 +1421,7 @@
       "path": "/sell/responses/ai/settings",
       "permission": "read",
       "cli": "sell responses ai settings",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1432,7 +1432,7 @@
       "path": "/sell/responses/ai/settings",
       "permission": "write",
       "cli": "sell responses ai set",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1443,7 +1443,7 @@
       "path": "/sell/responses/ai/test",
       "permission": "write",
       "cli": "sell responses ai test",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1454,7 +1454,7 @@
       "path": "/sell/responses/ai/usage",
       "permission": "read",
       "cli": "sell responses ai usage",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1527,7 +1527,7 @@
       "path": "/sell/responses/{id}/actions/{actionId}/apply",
       "permission": "write",
       "cli": "sell responses action",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1538,7 +1538,7 @@
       "path": "/sell/responses/{id}/actions/{actionId}/dismiss",
       "permission": "write",
       "cli": "sell responses action-dismiss",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
@@ -1549,7 +1549,7 @@
       "path": "/sell/responses/{id}/actions/{actionId}/undo",
       "permission": "write",
       "cli": "sell responses action-undo",
-      "cliSince": "3.11.0",
+      "cliSince": "3.13.0",
       "mcp": null,
       "docs": "docs/automation-api/26_Sell_Responses.md",
       "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
