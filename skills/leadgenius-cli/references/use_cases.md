@@ -1176,6 +1176,23 @@ lgp sell autopilot runs pause RUN_ID                       # after the user's ye
 
 **Expected outcome:** the user sees the run's progress and the leads waiting for them, without any message text (read a lead's messages with `lgp sell engagement timeline LEAD_ID`). Approving a draft, marking an action done or skipping it, starting runs, the playbook, step assistants and the autopilot settings stay in the app.
 
+**Step 9 - Tune how Epsimo AI reads the client's replies (lgp 3.13.0, free; owner or admin)**
+
+Epsimo AI follows instructions per company (or per client) and suggests actions for each analysed reply. Write the client's own instructions in a file, try them for free on a real reply, then activate them. **Stop here and ask** before `prompt-activate` (every later analysis uses it) and before `ai set --model` or `--mode auto` (they set what the owner's credits pay).
+
+**CLI:**
+
+```bash
+lgp sell responses ai settings                                       # mode, cap, model, action modes, usage
+lgp sell responses ai prompts -c CLIENT_ID                           # the instructions in force for the client
+lgp sell responses ai prompt-save -c CLIENT_ID --file instructions.txt --notes "Offer: audit"   # a draft, 4,000 characters at most
+lgp sell responses ai test -c CLIENT_ID --conversation CONVERSATION_ID --version-id VERSION_ID --compare   # free, writes nothing
+lgp sell responses ai prompt-activate VERSION_ID -c CLIENT_ID --yes  # after the user's yes
+lgp sell responses action CONVERSATION_ID a1                         # apply a suggestion of the last analysis (free)
+```
+
+**Expected outcome:** the client's replies are analysed with its own instructions; the test showed what Epsimo AI would read and apply before anything changed. Suggested replies stay paid (`lgp sell responses draft`), and an opt-out is undone only in the app.
+
 ### Expected Outcomes
 
 After completing the multi-channel outreach workflow:

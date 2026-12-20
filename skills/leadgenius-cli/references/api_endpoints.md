@@ -5325,6 +5325,36 @@ Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handle
 
 ---
 
+## Sell Responses: Epsimo AI analysis settings, instructions, test and actions (lgp 3.13.0)
+
+Server: `src/lib/automation/sellRoutes.server.ts`, which runs the web-app handlers of `src/lib/signals/responsesAiSettings.server.ts` and `responsesAiActions.server.ts` as the key's creator. Docs: `docs/automation-api/26_Sell_Responses.md` in the LeadGenius repo. All free (contract: none is paid); nothing is sent to a prospect. Settings changes, instructions and tests need an owner or admin as the key's creator (403 `ADMIN_ROLE_REQUIRED`); members act on the actions of clients they can open; viewers read. No MCP tool (REST and lgp only).
+
+| Method | Path (under `/api/automation`) | Key | lgp |
+|--------|------|-----|-----|
+| GET | `/sell/responses/ai/settings` | read | `sell responses ai settings` |
+| PATCH | `/sell/responses/ai/settings` | read & write | `sell responses ai set` |
+| GET | `/sell/responses/ai/usage` | read | `sell responses ai usage` |
+| GET | `/sell/responses/ai/prompts?clientId=` | read | `sell responses ai prompts` |
+| POST | `/sell/responses/ai/prompts` | read & write | `sell responses ai prompt-save` |
+| POST | `/sell/responses/ai/prompts/activate` | read & write | `sell responses ai prompt-activate` |
+| POST | `/sell/responses/ai/prompts/reset` | read & write | `sell responses ai prompt-reset` |
+| POST | `/sell/responses/ai/test` | read & write | `sell responses ai test` |
+| POST | `/sell/responses/{id}/actions/{actionId}/apply` | read & write | `sell responses action` |
+| POST | `/sell/responses/{id}/actions/{actionId}/dismiss` | read & write | `sell responses action-dismiss` |
+| POST | `/sell/responses/{id}/actions/{actionId}/undo` | read & write | `sell responses action-undo` |
+
+- **Settings answer:** `settings { mode (click, auto, off), window (10m, hourly, twice_daily), dailyCapCredits (0.5 to 100), model, replacePlatformLabels, actionModes { set_status, snooze, assign, alert, follow_up, lead_status, stage, crm, draft_reply: off | suggest | auto }, timeZone }`, `canManage`, `automaticAvailable`, `automaticNote` (when not available), `options { modes, windows, models, cap, actions[] { key, label, automaticAllowed, paid } }`, `usage`, `changes[]` (owners and admins: the last 50, version labels only for instructions), `paidBy: "owner"`.
+- **Settings PATCH:** any of the settings fields; unknown fields answer 400 `UNKNOWN_FIELD`, invalid values 400 `INVALID_SETTING` (`details.field`), an unknown model 400 `MODEL_NOT_ALLOWED`, `stage: auto` 400 `ACTION_MODE_NOT_ALLOWED`. A model change answers 409 `MODEL_PRICE_CONFIRMATION_REQUIRED` `{ model, creditsPerThread }` until `confirmCredits` equals the live price; switching to `auto` answers 403 `AUTOMATIC_NOT_AVAILABLE` while it is not open to the company, else 409 `AUTO_CONFIRMATION_REQUIRED` `{ model, creditsPerThread, dailyCapCredits, estimate { repliesPerDay, creditsPerDay, text }, paidBy }` until `confirmAutomatic: true`. 409 `SETTINGS_CHANGED`; 503 `PRICE_UNAVAILABLE`, `AI_SETTINGS_NOT_SAVED`, `PROJECTS_UNVERIFIED`, `AI_UNAVAILABLE`; 409 `PROJECT_NOT_CONNECTED`.
+- **Usage answer:** `mode`, `usage { day, spentCredits, capCredits, text, capReached, message, resetAt (00:00 UTC), threads, testsUsed, testsLimit (30) }`.
+- **Prompts answer:** `scope` (company, client), `clientId`, `kind`, `active { scope (client, company, default), label, version, versionId, text }`, `pointer`, `versions[] { id, version, status, text, notes, createdBy, createdAt, basedOnVersion, activatedAt }` (20 latest), `defaultText`, `maxChars` (4,000), `overrides[] { clientId, version }` (company scope), `canManage`.
+- **Prompt create:** body `{ clientId?, text (4,000 characters at most after normalising line ends and trimming), notes? (first 500 kept), basedOnVersion? }`; 201 `{ version { id, version, status: "draft", createdAt } }`. 400 `PROMPT_TEXT_REQUIRED`, `PROMPT_TEXT_TOO_LONG`; 409 `PROMPT_VERSION_CONFLICT`.
+- **Activate and reset:** body `{ clientId?, versionId }` (8 to 64 letters, digits or hyphens; `null` resets) and `{ clientId? }`; answer `{ changed, active { versionId, version, label } }`. 404 `PROMPT_VERSION_NOT_FOUND`; 409 `PROMPT_ACTIVE_CONFLICT`.
+- **Test:** body `{ text (4,000 characters at most) | conversationId, subject?, instructions? | versionId?, clientId?, compare? }`; answer `{ model, results[] { prompt (label), item { intent, confidence, summary, sentiment, language, objections, meeting, referral, returnDate, unsubscribe, nextStep, followUpDate, actions }, wouldApply[], wouldSuggest[], optOut, dropped { items, fields, actions }, readable }, written: false, limit }`. 30 tests per company per UTC day, shared with the autopilot step tests (429 `PROMPT_TEST_LIMIT` `{ limit, resetAt }`); `compare: true` uses 2. 400 `SAMPLE_REQUIRED`, `SAMPLE_TOO_LONG`; 404 `CONVERSATION_NOT_FOUND`, `PROMPT_VERSION_NOT_FOUND`; 409 `NO_REPLY_TEXT`, `PROMPT_TEST_BUSY`; 503 `PROMPT_TEST_UNAVAILABLE`.
+- **Actions:** `actionId` is `a1` to `a99` from `ai.actions` of `GET /sell/responses/{id}`. Apply body `{ completed?: true, assigneeSub? }`; dismiss and undo take no body. Answer `{ action { id, type, params, state (applied, dismissed, undone), by, at } }`; each decision writes an `ai_action` activity on the lead's timeline. 404 `ACTION_NOT_FOUND`, `CONVERSATION_NOT_FOUND`; 409 `PAID_FLOW_REQUIRED` (`details.action`: draft_reply, crm_note, crm_task), `ALERT_AUTOMATIC_ONLY`, `ACTION_NOT_PENDING`, `ACTION_NOT_APPLIED`, `ACTION_NOT_UNDOABLE`, `USE_OPT_OUT_UNDO`, `CONVERSATION_OPTED_OUT`, `CONVERSATION_CHANGED`, `MEMBER_NOT_FOUND`, `NO_LEAD`, `LEAD_OPTED_OUT`, `DATE_INVALID`, `LEAD_WRITE_CONFLICT`; 403 `OPT_OUT_UNDO_ADMIN_ONLY`, `VIEWER_READ_ONLY`; 503 `AI_ACTION_NOT_SAVED`, `LEAD_NOT_SAVED`.
+- Web only: the Undo of an opt-out (`sell.responses.opt_out.undo`), the inbound sources and their secrets (`sell.responses.sources.manage`), Try again of a failed classification batch (`sell.responses.classify.retry`), and the CRM note or task of a suggestion (added from the conversation in the app).
+
+---
+
 ## Error Codes
 
 All Automation API errors return a consistent JSON envelope with `success: false`, a human-readable `error` message, an optional `details` field, and a machine-readable `code`. Use the `code` field for programmatic error handling.

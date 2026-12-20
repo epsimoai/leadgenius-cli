@@ -521,14 +521,15 @@ test('help: the routes, the rights and what stays in the app (starting runs, set
   assert.match(r.stdout, /autopilot/);
 });
 
-test('package version is 3.12.0, in package.json, package-lock.json, the plugin and the skill', async () => {
+test('package version is 3.12.0 or later (3.13.0 keeps the 3.12.0 autopilot commands), the same in package-lock.json, the plugin and the skill', async () => {
   const r = await run(['--version']);
   assert.equal(r.code, 0);
-  assert.equal(r.stdout.trim(), '3.12.0');
-  assert.equal(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8')).version, '3.12.0');
+  assert.match(r.stdout, /^3\.(1[2-9]|[2-9]\d|\d{3,})\.\d+\s*$/);
+  const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8')).version;
+  assert.equal(r.stdout.trim(), version);
   const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf-8'));
-  assert.equal(lock.version, '3.12.0');
-  assert.equal(lock.packages[''].version, '3.12.0');
-  assert.equal(JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf-8')).version, '3.12.0');
-  assert.match(readFileSync(join(ROOT, 'skills', 'leadgenius-cli', 'SKILL.md'), 'utf-8'), /version: "3\.12\.0"/);
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
+  assert.equal(JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf-8')).version, version);
+  assert.match(readFileSync(join(ROOT, 'skills', 'leadgenius-cli', 'SKILL.md'), 'utf-8'), new RegExp(`version: "${version.replace(/\./g, '\\.')}"`));
 });

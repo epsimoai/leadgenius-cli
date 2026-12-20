@@ -6,7 +6,8 @@ import { BUY_CREDITS_MESSAGE } from './utils.js';
 // acts as") and the per-route pages (19 Workbench, 20 Prompts, 21 Company
 // Workbench, 22 Credits, 03 Tasks, 08 Tables; 3.3.0: 17 Enrichment Services,
 // 23 Source Leads, 24 Sell, 04 Territory Companies; 3.4.0: 25 CRM Sync; 3.6.0: 26 Sell Responses,
-// 27 Sell Engagement; 3.7.0: 28 Sell LinkedIn; 3.12.0: 29 Sell Autopilot) of the LeadGenius repo.
+// 27 Sell Engagement; 3.7.0: 28 Sell LinkedIn; 3.12.0: 29 Sell Autopilot; 3.13.0: 26 Sell Responses,
+// Epsimo AI analysis) of the LeadGenius repo.
 
 export const API_KEYS_PAGE = 'https://app.leadgenius.app/settings-api-keys';
 
@@ -212,6 +213,62 @@ export function errorHint(res: ApiResponse): string | undefined {
     case 'AUTOPILOT_UNAVAILABLE':
     case 'AUTOPILOT_SAVE_FAILED':
       return 'Autopilot could not be read or saved just now. Read the run again with `lgp sell autopilot runs get <runId>` and try again in a minute.';
+    // --- lgp 3.13.0: Responses Epsimo AI analysis settings, instructions, test, actions (docs/automation-api/26_Sell_Responses.md) ---
+    case 'MODEL_PRICE_CONFIRMATION_REQUIRED':
+      return `A model change needs its live price confirmed${typeof d.creditsPerThread === 'number' ? ` (${d.model ?? 'the new model'}: ${d.creditsPerThread} credits per thread)` : ''}. Nothing was saved. Run \`lgp sell responses ai set --model <model>\` on a terminal to confirm, or add --yes.`;
+    case 'AUTO_CONFIRMATION_REQUIRED':
+      return 'Automatic mode needs its price and estimate confirmed. Nothing was saved. Run `lgp sell responses ai set --mode auto` on a terminal to confirm, or add --yes.';
+    case 'AUTOMATIC_NOT_AVAILABLE':
+      return 'Automatic mode is not open to your company yet; nothing was priced or saved. On click (--mode click) works as usual.';
+    case 'MODEL_NOT_ALLOWED':
+      return 'The models Epsimo AI Responses can use are in options.models of: lgp --format json sell responses ai settings';
+    case 'ACTION_MODE_NOT_ALLOWED':
+      return 'Stage Meeting booked can never run automatically: use --action stage=suggest or stage=off.';
+    case 'UNKNOWN_FIELD':
+    case 'INVALID_SETTING':
+      return d.field ? `The setting ${d.field} was refused. Current settings and choices: lgp sell responses ai settings` : undefined;
+    case 'SETTINGS_CHANGED':
+      return 'Someone changed the Epsimo AI settings at the same time; nothing was saved. Read them again (lgp sell responses ai settings) and run the command again.';
+    case 'PRICE_UNAVAILABLE':
+    case 'AI_SETTINGS_NOT_SAVED':
+      return 'Nothing was saved. Try again in a minute.';
+    case 'PROMPT_TEXT_REQUIRED':
+      return 'Give the instructions with --text <text> or --file <path>.';
+    case 'PROMPT_TEXT_TOO_LONG':
+      return 'Epsimo AI instructions are limited to 4,000 characters.';
+    case 'PROMPT_VERSION_NOT_FOUND':
+      return 'No such instruction version in this scope (company, or the --client given). List them with: lgp sell responses ai prompts [--client <id>]';
+    case 'PROMPT_VERSION_CONFLICT':
+    case 'PROMPT_ACTIVE_CONFLICT':
+      return 'The instructions changed at the same time. Read them again with `lgp sell responses ai prompts` and run the command again.';
+    case 'PROMPT_TEST_LIMIT':
+      return `The free prompt tests of your company are used up for today (${d.limit ?? 30} a day, shared with the autopilot step tests)${typeof d.resetAt === 'string' ? `; they reset at ${d.resetAt}` : ''}.`;
+    case 'PROMPT_TEST_BUSY':
+      return 'Another prompt test is starting. Run the command again in a moment.';
+    case 'PROMPT_TEST_UNAVAILABLE':
+      return 'The free prompt test is not available right now. Try again later.';
+    case 'SAMPLE_TOO_LONG':
+      return 'A sample message is limited to 4,000 characters.';
+    case 'SAMPLE_REQUIRED':
+      return 'Give a sample message with --text or --file, or a stored reply with --conversation <id>.';
+    case 'PAID_FLOW_REQUIRED':
+      return 'This action is paid (suggested reply, CRM note or task): run it first with its price confirmation (a suggested reply: lgp sell responses draft <conversationId>), then mark it applied with --completed.';
+    case 'ALERT_AUTOMATIC_ONLY':
+      return 'Alerts are sent by the automatic Epsimo AI run only; they cannot be applied by hand. Dismiss it with `lgp sell responses action-dismiss`.';
+    case 'ACTION_NOT_PENDING':
+      return 'This Epsimo AI action is not waiting for a decision (it was already applied, dismissed or undone). See ai.actions in: lgp --format json sell responses get <conversationId>';
+    case 'ACTION_NOT_APPLIED':
+      return 'Only an applied Epsimo AI action can be undone. See ai.actions in: lgp --format json sell responses get <conversationId>';
+    case 'ACTION_NOT_UNDOABLE':
+      return 'This action cannot be undone: paid actions (suggested reply, CRM note or task) and Stage Meeting booked stay as they are.';
+    case 'USE_OPT_OUT_UNDO':
+      return 'An opt-out is undone in the app, from the conversation, by a company owner or admin (it also takes the contact off the platform blacklist).';
+    case 'CONVERSATION_OPTED_OUT':
+      return 'This contact opted out: Epsimo AI does not act on the conversation any more.';
+    case 'CONVERSATION_CHANGED':
+      return 'The conversation changed during the call. Read it again with `lgp sell responses get <conversationId>` and run the command again.';
+    case 'AI_ACTION_NOT_SAVED':
+      return 'The action could not be saved; nothing changed. Try again in a minute.';
     case 'ROUTE_NOT_FOUND':
     case 'NETWORK_ERROR':
       return undefined;
@@ -223,8 +280,9 @@ export function errorHint(res: ApiResponse): string | undefined {
   return undefined;
 }
 
-/** Print the hint of a failed response to stderr. */
-export function explainError(res: ApiResponse): void {
-  const hint = errorHint(res);
+/** Print the hint of a failed response to stderr. `hints`: a command's own hints, by code, in place of the shared ones. */
+export function explainError(res: ApiResponse, hints?: Record<string, string | undefined>): void {
+  const own = !!hints && typeof res?.code === 'string' && Object.prototype.hasOwnProperty.call(hints, res.code);
+  const hint = own ? hints![res.code as string] : errorHint(res);
   if (hint) console.error(hint);
 }
