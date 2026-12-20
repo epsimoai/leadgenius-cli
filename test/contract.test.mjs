@@ -182,22 +182,22 @@ test('3.12.0 adds the 8 Engagement autopilot operations: 4 reads, pause and resu
   assert.deepEqual(autopilotLeaves, new3120.map((op) => op.cli).sort());
 });
 
-test('3.13.0 adds the 11 Responses Epsimo AI analysis operations: settings, usage, instructions, free test and actions, all free, without MCP tools', () => {
+test('3.13.0 adds the 11 Responses Epsimo AI analysis operations: settings, usage, instructions, free test and actions, all free, with their MCP tools', () => {
   // Inbound analysis design section 5 (LeadGenius contract: cliSince moved from 3.11.0 to 3.13.0).
   const new3130 = contract.operations.filter((op) => op.cliSince === '3.13.0');
   const rows = new3130.map((op) => [op.id, op.method, op.path, op.permission, !!op.paid, op.cli, op.mcp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   assert.deepEqual(rows, [
-    ['sell.responses.actions.apply', 'POST', '/sell/responses/{id}/actions/{actionId}/apply', 'write', false, 'sell responses action', null],
-    ['sell.responses.actions.dismiss', 'POST', '/sell/responses/{id}/actions/{actionId}/dismiss', 'write', false, 'sell responses action-dismiss', null],
-    ['sell.responses.actions.undo', 'POST', '/sell/responses/{id}/actions/{actionId}/undo', 'write', false, 'sell responses action-undo', null],
-    ['sell.responses.ai.prompts.activate', 'POST', '/sell/responses/ai/prompts/activate', 'write', false, 'sell responses ai prompt-activate', null],
-    ['sell.responses.ai.prompts.create', 'POST', '/sell/responses/ai/prompts', 'write', false, 'sell responses ai prompt-save', null],
-    ['sell.responses.ai.prompts.list', 'GET', '/sell/responses/ai/prompts', 'read', false, 'sell responses ai prompts', null],
-    ['sell.responses.ai.prompts.reset', 'POST', '/sell/responses/ai/prompts/reset', 'write', false, 'sell responses ai prompt-reset', null],
-    ['sell.responses.ai.settings.get', 'GET', '/sell/responses/ai/settings', 'read', false, 'sell responses ai settings', null],
-    ['sell.responses.ai.settings.update', 'PATCH', '/sell/responses/ai/settings', 'write', false, 'sell responses ai set', null],
-    ['sell.responses.ai.test', 'POST', '/sell/responses/ai/test', 'write', false, 'sell responses ai test', null],
-    ['sell.responses.ai.usage', 'GET', '/sell/responses/ai/usage', 'read', false, 'sell responses ai usage', null],
+    ['sell.responses.actions.apply', 'POST', '/sell/responses/{id}/actions/{actionId}/apply', 'write', false, 'sell responses action', 'apply_response_action'],
+    ['sell.responses.actions.dismiss', 'POST', '/sell/responses/{id}/actions/{actionId}/dismiss', 'write', false, 'sell responses action-dismiss', 'dismiss_response_action'],
+    ['sell.responses.actions.undo', 'POST', '/sell/responses/{id}/actions/{actionId}/undo', 'write', false, 'sell responses action-undo', 'undo_response_action'],
+    ['sell.responses.ai.prompts.activate', 'POST', '/sell/responses/ai/prompts/activate', 'write', false, 'sell responses ai prompt-activate', 'activate_responses_prompt'],
+    ['sell.responses.ai.prompts.create', 'POST', '/sell/responses/ai/prompts', 'write', false, 'sell responses ai prompt-save', 'save_responses_prompt'],
+    ['sell.responses.ai.prompts.list', 'GET', '/sell/responses/ai/prompts', 'read', false, 'sell responses ai prompts', 'list_responses_prompts'],
+    ['sell.responses.ai.prompts.reset', 'POST', '/sell/responses/ai/prompts/reset', 'write', false, 'sell responses ai prompt-reset', 'reset_responses_prompt'],
+    ['sell.responses.ai.settings.get', 'GET', '/sell/responses/ai/settings', 'read', false, 'sell responses ai settings', 'get_responses_ai_settings'],
+    ['sell.responses.ai.settings.update', 'PATCH', '/sell/responses/ai/settings', 'write', false, 'sell responses ai set', 'update_responses_ai_settings'],
+    ['sell.responses.ai.test', 'POST', '/sell/responses/ai/test', 'write', false, 'sell responses ai test', 'test_responses_prompt'],
+    ['sell.responses.ai.usage', 'GET', '/sell/responses/ai/usage', 'read', false, 'sell responses ai usage', 'get_responses_ai_usage'],
   ]);
   const byPath = new Map(commands.map((c) => [c.path, c]));
   for (const op of new3130) assert.ok(byPath.has(op.cli), `lgp ${op.cli}`);

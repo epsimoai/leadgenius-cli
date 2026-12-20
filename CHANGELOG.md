@@ -28,7 +28,7 @@ Web only (contract `notExposed`): the Undo of an opt-out, the inbound sources an
 ### Tests
 
 - `test/v3130.test.mjs` (mock server): methods, paths, query and bodies of the 11 commands (only the fields given, no body on dismiss and undo, URL-encoded ids), the settings and usage output, the model price and Automatic confirmations (refusal without a terminal after one request, `--yes` with `confirmCredits` and `confirmAutomatic`, a price that went up or down in between, the refused 409 in JSON), instructions inline and from files (BOM, CRLF, exactly 4,000 and 4,001 characters), confirmations of activate and reset, the test output, the action hints (`PAID_FLOW_REQUIRED`, `ACTION_NOT_FOUND` without the LinkedIn hint), flag checks before any request, JSON passthrough, the help texts and the version in the four files.
-- `test/contract.test.mjs`: the 11 3.13.0 operations (method, path, permission, free, command, no MCP tool, arguments), the web-only entries, and the 4 routes the commands send with placeholder arguments.
+- `test/contract.test.mjs`: the 11 3.13.0 operations (method, path, permission, free, command, MCP tool, arguments), the web-only entries, and the 4 routes the commands send with placeholder arguments.
 - `test/v3120.test.mjs` accepts 3.12.0 or a later version.
 
 ## 3.12.0
