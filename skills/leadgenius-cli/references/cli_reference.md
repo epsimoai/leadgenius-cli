@@ -3797,3 +3797,65 @@ lgp sell autopilot actions [--tz <IANA>]
 `POST /sell/autopilot/runs/{id}/leads/{leadId}/pause` or `/resume` (read & write key, no body), with the lead id of `leads list`. Pause stops one active lead and cancels its queued sends; resume lets autopilot plan its next step at the next sweep. Same rights as the run. 409 `LEAD_NOT_ACTIVE` (pause of a lead that is not active), 409 `LEAD_STOPPED` (resume of a lead that replied, opted out or ended), 409 `AUTOPILOT_LEAD_CHANGED`, 404 `LEAD_NOT_FOUND` (not a lead of this run).
 
 Web only: starting a run (simulation or live) with its preview, exclusions and estimate; the settings of Playbook and autonomy (Turn on autopilot, pacing, caps, automatic reply intents, booking link, daily credit cap); Pause all and Resume all; the playbook builder and the company default playbook; step assistants, the Epsimo AI Autopilot instructions and the task prompts (versions, rollback, reset, Improve with Epsimo AI); Test on one lead; Your actions' Approve, Mark as done and Skip; the lead panel with its message texts, Change date and removing a lead from a run; the mailbox for the Engagement autopilot (Settings > LinkedIn automation).
+
+## Sell Responses: Epsimo AI analysis settings, instructions and actions (lgp 3.13.0)
+
+Free; nothing is sent to a prospect. Server: `docs/automation-api/26_Sell_Responses.md` ("Epsimo AI analysis: settings, instructions, test and actions") of the LeadGenius repo. A key acts as its creator: settings changes, instructions and tests need an owner or admin (403 `ADMIN_ROLE_REQUIRED`); members apply, dismiss and undo actions on the clients they can open; viewers read (403 `VIEWER_READ_ONLY` on a change). Every flag is checked before any request. `--format json` prints the server's answer unchanged.
+
+### `sell responses ai settings`
+
+`GET /sell/responses/ai/settings` (read key). Prints the mode (`On click`, `Automatic`, `Off`), the batch window of Automatic (`10m`, `hourly`, `twice_daily`), the daily cap of Automatic (0.5 to 100 credits, paid by the company owner), the model, whether Epsimo AI may replace platform labels, the time zone, today's usage (credits spent by Automatic against the cap, free tests used of 30) and whether Automatic is open to the company (`automaticAvailable`, `automaticNote`), then a table of the action types (Action, Label, Mode `off`/`suggest`/`auto`, May be automatic, Paid). stderr counts the entries of the change log (owners and admins) and says who can change the settings. The JSON answer also has `options` (modes, windows, models, cap, actions) and `changes` (the last 50).
+
+### `sell responses ai set`
+
+```bash
+lgp sell responses ai set [--mode click|auto|off] [--window 10m|hourly|twice_daily] [--daily-cap <credits>] [--model <model>]
+                          [--replace-platform-labels on|off] [--tz <IANA>] [--action <type>=<mode> ...] [-y]
+```
+
+`PATCH /sell/responses/ai/settings` (read & write key, owner or admin) with only the fields given: `mode`, `window`, `dailyCapCredits` (0.5 to 100, rounded to 2 decimals), `model`, `replacePlatformLabels`, `timeZone`, `actionModes` (`--action` is repeatable; types `set_status`, `snooze`, `assign`, `alert`, `follow_up`, `lead_status`, `stage`, `crm`, `draft_reply`; modes `off`, `suggest`, `auto`). `stage=auto` is refused before the request (Meeting booked is never automatic); no flag exits 1 (`Nothing to change`).
+
+A model change first answers 409 `MODEL_PRICE_CONFIRMATION_REQUIRED` with `details.creditsPerThread` (the live price per thread of 25 replies); switching to Automatic answers 409 `AUTO_CONFIRMATION_REQUIRED` with `details.model`, `creditsPerThread`, `dailyCapCredits` and `estimate` (from the last 7 days). Both set what the company owner's Epsimo AI credits pay later, so lgp follows the paid-start convention: it prints the price (and the estimate), asks "This uses the Epsimo AI credits of your company owner: ... Continue?", and sends the same body with `confirmCredits` (the price) and then `confirmAutomatic: true`. `--yes` confirms without asking; without a terminal and without `--yes` it refuses (exit 1; with `--format json` the refused 409 answer is printed). When the price changes after it was confirmed, the server asks again: with `--yes` lgp resends only a price that is not higher, otherwise it asks again on a terminal. 403 `AUTOMATIC_NOT_AVAILABLE`: Automatic is not open to the company (nothing is priced or saved). Other refusals: 400 `UNKNOWN_FIELD`, `INVALID_SETTING`, `MODEL_NOT_ALLOWED`, `ACTION_MODE_NOT_ALLOWED`; 409 `SETTINGS_CHANGED`; 503 `PRICE_UNAVAILABLE`, `AI_SETTINGS_NOT_SAVED`. The answer is the settings (as `ai settings`), plus `creditsPerThread` after a model change.
+
+### `sell responses ai usage`
+
+`GET /sell/responses/ai/usage` (read key): `mode` and `usage { day, spentCredits, capCredits, text, capReached, message, resetAt, threads, testsUsed, testsLimit }`. Prints the mode, Automatic's spend today against the cap (and the cap-reached message), the free prompt tests used (30 a day, shared with the autopilot step tests) and the reset time (00:00 UTC).
+
+### `sell responses ai prompts`
+
+```bash
+lgp sell responses ai prompts [-c <client-id>]
+```
+
+`GET /sell/responses/ai/prompts[?clientId=]` (read key). Prints the active instructions with their label (`client:v2`, `company:v4` or `default:3`, the code default, and where they come from for a client without its own), their text, a table of the last 20 versions (Version, Status, Id, Created, Based on, Notes) and, for the company, the clients with their own instructions. The JSON answer also has `pointer`, the version texts, `defaultText` and `maxChars` (4,000). `--client` must be a client id (not `__none__`).
+
+### `sell responses ai prompt-save`
+
+```bash
+lgp sell responses ai prompt-save (--text <text> | --file <path>) [-c <client-id>] [--notes <text>] [--based-on <n>]
+```
+
+`POST /sell/responses/ai/prompts` (read & write key, owner or admin), body `{ clientId?, text, notes?, basedOnVersion? }`: a draft version (201 `{ version: { id, version, status, createdAt } }`); nothing changes until it is activated. The text comes inline (`--text`) or from a UTF-8 file (`--file`, BOM removed); line ends are normalised to `\n` and the text is trimmed, as the server does, and the 4,000-character limit is checked on that text before any request. Both flags, neither, an empty text, `--notes` over 500 characters or `--based-on` below 1 exit 1 before any request. stderr prints the version, its length and the commands to test (`ai test --version-id`) and activate it. Refusals: 400 `PROMPT_TEXT_REQUIRED`, `PROMPT_TEXT_TOO_LONG`; 409 `PROMPT_VERSION_CONFLICT`.
+
+### `sell responses ai prompt-activate <versionId>` and `sell responses ai prompt-reset`
+
+`POST /sell/responses/ai/prompts/activate` body `{ clientId?, versionId }`, and `POST /sell/responses/ai/prompts/reset` body `{ clientId? }` (read & write key, owner or admin). Activation makes a saved version the active instructions; reset brings the company back to the code default, or removes a client's own instructions (it then uses the company's). Every later analysis uses the result, so both ask for confirmation and refuse without a terminal unless `--yes` (as `prompts activate` and `prompts rollback`). The version id is 8 to 64 letters, digits or hyphens (checked before the request). The answer is `{ changed, active: { versionId, version, label } }`; `changed: false` prints `Not changed`. Saved versions are kept. Refusals: 404 `PROMPT_VERSION_NOT_FOUND`, 409 `PROMPT_ACTIVE_CONFLICT`.
+
+### `sell responses ai test`
+
+```bash
+lgp sell responses ai test (--text <text> | --file <path> | --conversation <id>) [--subject <text>]
+                           [--instructions <text> | --instructions-file <path> | --version-id <versionId>] [-c <client-id>] [--compare]
+```
+
+`POST /sell/responses/ai/test` (read & write key, owner or admin), body `{ text | conversationId, subject?, instructions? | versionId?, clientId?, compare? }`. Free for the company, 30 tests per UTC day (429 `PROMPT_TEST_LIMIT` with `resetAt`); `--compare` also runs the active instructions (2 tests) and needs other instructions to compare. One sample: pasted (`--text`, `--file`; 4,000 characters at most) or the latest reply of a stored conversation (`--conversation`, masked as in real runs). Instructions: inline, from a file (normalised and trimmed, 4,000 characters at most) or a saved version; default the active ones. All limits are checked before the request. For each result lgp prints the instructions label, whether the answer was readable, what Epsimo AI read (intent and confidence, sentiment, language, summary, objections, meeting request and proposed times, referral, return date, next step, follow-up date), whether the contact would be opted out, what it would apply and suggest under the current action modes, and the fields or actions dropped. Nothing is written to the conversation, lead, CRM or alerts. Refusals: 400 `SAMPLE_REQUIRED`, `SAMPLE_TOO_LONG`, `PROMPT_TEXT_TOO_LONG`; 404 `CONVERSATION_NOT_FOUND`, `PROMPT_VERSION_NOT_FOUND`; 409 `NO_REPLY_TEXT`, `PROMPT_TEST_BUSY`; 503 `PROMPT_TEST_UNAVAILABLE`.
+
+### `sell responses action <conversationId> <actionId>`, `action-dismiss` and `action-undo`
+
+```bash
+lgp sell responses action <conversationId> <actionId> [--completed] [--assignee <sub>]
+lgp sell responses action-dismiss <conversationId> <actionId>
+lgp sell responses action-undo <conversationId> <actionId>
+```
+
+`POST /sell/responses/{id}/actions/{actionId}/apply`, `/dismiss` and `/undo` (read & write key). `<actionId>` is `a1`, `a2`, ... from `ai.actions` of `lgp --format json sell responses get <conversationId>` (checked before the request). Apply sends a body only with `--completed` (`{ completed: true }`: the paid flow of a suggested reply, CRM note or task was run) or `--assignee` (`{ assigneeSub }` for an assign action; default the key's creator); dismiss and undo send no body. The answer is `{ action: { id, type, params, state, by, at } }`; lgp prints the type, state and parameters and, after an apply that can be undone, the undo command. Effects stay inside LeadGenius: conversation status, snooze, assignee, the lead's follow-up date, lead status (Nurture, Not interested) or the stage Meeting booked (on a click only). Refusals: 409 `PAID_FLOW_REQUIRED` (`details.action`; run `lgp sell responses draft <conversationId>` with its price confirmation, or the CRM note in the app, then apply with `--completed`), `ALERT_AUTOMATIC_ONLY`, `ACTION_NOT_PENDING`, `ACTION_NOT_APPLIED`, `ACTION_NOT_UNDOABLE` (paid actions and Meeting booked), `USE_OPT_OUT_UNDO` (an opt-out is undone in the app by an owner or admin; 403 `OPT_OUT_UNDO_ADMIN_ONLY` for a member), `CONVERSATION_OPTED_OUT`, `CONVERSATION_CHANGED`, `MEMBER_NOT_FOUND`, `NO_LEAD`, `LEAD_OPTED_OUT`, `DATE_INVALID`; 404 `ACTION_NOT_FOUND`, `CONVERSATION_NOT_FOUND`; 503 `AI_ACTION_NOT_SAVED`.

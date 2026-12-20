@@ -182,6 +182,39 @@ test('3.12.0 adds the 8 Engagement autopilot operations: 4 reads, pause and resu
   assert.deepEqual(autopilotLeaves, new3120.map((op) => op.cli).sort());
 });
 
+test('3.13.0 adds the 11 Responses Epsimo AI analysis operations: settings, usage, instructions, free test and actions, all free, with their MCP tools', () => {
+  // Inbound analysis design section 5 (LeadGenius contract: cliSince moved from 3.11.0 to 3.13.0).
+  const new3130 = contract.operations.filter((op) => op.cliSince === '3.13.0');
+  const rows = new3130.map((op) => [op.id, op.method, op.path, op.permission, !!op.paid, op.cli, op.mcp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  assert.deepEqual(rows, [
+    ['sell.responses.actions.apply', 'POST', '/sell/responses/{id}/actions/{actionId}/apply', 'write', false, 'sell responses action', 'apply_response_action'],
+    ['sell.responses.actions.dismiss', 'POST', '/sell/responses/{id}/actions/{actionId}/dismiss', 'write', false, 'sell responses action-dismiss', 'dismiss_response_action'],
+    ['sell.responses.actions.undo', 'POST', '/sell/responses/{id}/actions/{actionId}/undo', 'write', false, 'sell responses action-undo', 'undo_response_action'],
+    ['sell.responses.ai.prompts.activate', 'POST', '/sell/responses/ai/prompts/activate', 'write', false, 'sell responses ai prompt-activate', 'activate_responses_prompt'],
+    ['sell.responses.ai.prompts.create', 'POST', '/sell/responses/ai/prompts', 'write', false, 'sell responses ai prompt-save', 'save_responses_prompt'],
+    ['sell.responses.ai.prompts.list', 'GET', '/sell/responses/ai/prompts', 'read', false, 'sell responses ai prompts', 'list_responses_prompts'],
+    ['sell.responses.ai.prompts.reset', 'POST', '/sell/responses/ai/prompts/reset', 'write', false, 'sell responses ai prompt-reset', 'reset_responses_prompt'],
+    ['sell.responses.ai.settings.get', 'GET', '/sell/responses/ai/settings', 'read', false, 'sell responses ai settings', 'get_responses_ai_settings'],
+    ['sell.responses.ai.settings.update', 'PATCH', '/sell/responses/ai/settings', 'write', false, 'sell responses ai set', 'update_responses_ai_settings'],
+    ['sell.responses.ai.test', 'POST', '/sell/responses/ai/test', 'write', false, 'sell responses ai test', 'test_responses_prompt'],
+    ['sell.responses.ai.usage', 'GET', '/sell/responses/ai/usage', 'read', false, 'sell responses ai usage', 'get_responses_ai_usage'],
+  ]);
+  const byPath = new Map(commands.map((c) => [c.path, c]));
+  for (const op of new3130) assert.ok(byPath.has(op.cli), `lgp ${op.cli}`);
+  const args = (cli) => byPath.get(cli).args.map((a) => [a.name, a.required]);
+  for (const cli of ['sell responses action', 'sell responses action-dismiss', 'sell responses action-undo']) assert.deepEqual(args(cli), [['conversationId', true], ['actionId', true]], cli);
+  assert.deepEqual(args('sell responses ai prompt-activate'), [['versionId', true]]);
+  for (const cli of ['sell responses ai prompts', 'sell responses ai prompt-save', 'sell responses ai prompt-reset', 'sell responses ai settings', 'sell responses ai set', 'sell responses ai test', 'sell responses ai usage']) {
+    assert.deepEqual(args(cli), [], cli);
+  }
+  const aiLeaves = commands.filter((c) => c.leaf && c.path.startsWith('sell responses ai ')).map((c) => c.path).sort();
+  assert.deepEqual(aiLeaves, new3130.map((op) => op.cli).filter((cli) => cli.startsWith('sell responses ai ')).sort());
+  // The opt-out Undo, sources and Try again of a failed classification stay in the app; nothing sends.
+  const notExposed = new Set((contract.notExposed ?? []).map((e) => e.id));
+  for (const id of ['sell.responses.opt_out.undo', 'sell.responses.sources.manage', 'sell.responses.classify.retry']) assert.ok(notExposed.has(id), id);
+  for (const c of commands) assert.doesNotMatch(c.path, /^sell responses (ai )?(send|reply|opt-out|rollback)/, c.path);
+});
+
 test('the 3.7.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new370 = contract.operations.filter((op) => op.cliSince === '3.7.0');
@@ -335,7 +368,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0, 3.9.0, 3.11.0 and 3.12.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0, 3.9.0, 3.11.0, 3.12.0 and 3.13.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -363,7 +396,9 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     // 3.12.0
     'GET /sell/autopilot/runs', 'GET /sell/autopilot/runs/1', 'GET /sell/autopilot/runs/1/leads', 'GET /sell/autopilot/actions',
     'POST /sell/autopilot/runs/1/pause', 'POST /sell/autopilot/runs/1/resume', 'POST /sell/autopilot/runs/1/leads/1/pause',
-    'POST /sell/autopilot/runs/1/leads/1/resume']) {
+    'POST /sell/autopilot/runs/1/leads/1/resume',
+    // 3.13.0 (action ids, version ids, samples and settings need valid values: covered by v3130.test.mjs)
+    'GET /sell/responses/ai/settings', 'GET /sell/responses/ai/usage', 'GET /sell/responses/ai/prompts', 'POST /sell/responses/ai/prompts/reset']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

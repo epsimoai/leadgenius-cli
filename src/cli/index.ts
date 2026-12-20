@@ -95,8 +95,11 @@ export function jsonOutput(): boolean {
   return program.opts().format === 'json';
 }
 
-/** Print an API response. A failed response (success: false) sets exit code 1 and prints a hint when there is one. */
-export function formatOutput(data: any) {
+/**
+ * Print an API response. A failed response (success: false) sets exit code 1 and prints a hint when there is one.
+ * `hints` replaces the shared hint of an error code for one command (an undefined value prints none).
+ */
+export function formatOutput(data: any, hints?: Record<string, string | undefined>) {
   const failed = !!data && typeof data === 'object' && data.success === false;
   if (failed) process.exitCode = 1;
   if (jsonOutput()) {
@@ -104,7 +107,7 @@ export function formatOutput(data: any) {
   } else {
     smartFormat(data);
   }
-  if (failed) explainError(data);
+  if (failed) explainError(data, hints);
 }
 
 import { registerAuthCommands } from './commands/auth.js';

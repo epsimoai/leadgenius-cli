@@ -1378,9 +1378,8 @@
       "permission": "read",
       "cli": "sell responses ai prompts",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "list_responses_prompts",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.prompts.create",
@@ -1389,9 +1388,8 @@
       "permission": "write",
       "cli": "sell responses ai prompt-save",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "save_responses_prompt",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.prompts.activate",
@@ -1400,9 +1398,8 @@
       "permission": "write",
       "cli": "sell responses ai prompt-activate",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "activate_responses_prompt",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.prompts.reset",
@@ -1411,9 +1408,8 @@
       "permission": "write",
       "cli": "sell responses ai prompt-reset",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "reset_responses_prompt",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.settings.get",
@@ -1422,9 +1418,8 @@
       "permission": "read",
       "cli": "sell responses ai settings",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "get_responses_ai_settings",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.settings.update",
@@ -1433,9 +1428,8 @@
       "permission": "write",
       "cli": "sell responses ai set",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "update_responses_ai_settings",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.test",
@@ -1444,9 +1438,8 @@
       "permission": "write",
       "cli": "sell responses ai test",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "test_responses_prompt",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.ai.usage",
@@ -1455,9 +1448,8 @@
       "permission": "read",
       "cli": "sell responses ai usage",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "get_responses_ai_usage",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.classify.status",
@@ -1528,9 +1520,8 @@
       "permission": "write",
       "cli": "sell responses action",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "apply_response_action",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.actions.dismiss",
@@ -1539,9 +1530,8 @@
       "permission": "write",
       "cli": "sell responses action-dismiss",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "dismiss_response_action",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.actions.undo",
@@ -1550,9 +1540,8 @@
       "permission": "write",
       "cli": "sell responses action-undo",
       "cliSince": "3.13.0",
-      "mcp": null,
-      "docs": "docs/automation-api/26_Sell_Responses.md",
-      "gap": "MCP: not in the tool list of design §4.4 (REST and lgp only)."
+      "mcp": "undo_response_action",
+      "docs": "docs/automation-api/26_Sell_Responses.md"
     },
     {
       "id": "sell.responses.draft.get",
