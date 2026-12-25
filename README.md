@@ -239,6 +239,7 @@ lgp fsd status <pipelineId>
 
 ```bash
 lgp companies list -c <client>   # list territory companies (-t <nextToken> for the next page)
+lgp companies list -c <client> --territory <territoryId>   # 3.14.0: only the companies of a market territory
 lgp companies get <id>
 lgp companies leads <id>         # leads for a company
 lgp companies content-analysis <id>
@@ -254,6 +255,14 @@ lgp companies events radar -c <client>
 ```
 
 `run-pipeline` groups all of the client's leads by company and creates or updates one territory company per company (at most the 20,000 most recent leads per run). The server stops a call after about 20 seconds and answers `done: false` with a `cursor` when companies are left. From 3.11.1 the command sends the cursor back until `done` is true, prints `Saving companies: N of M` after each call, and adds up the created and updated counts. It stops with an error after 3 calls in a row that save no new company, or on a failed call, and prints how many companies were done and the `--cursor` to continue with. An answer without `done` (older LeadGenius servers) is a finished run. `--batch-size` is the number of leads read per page, not a total.
+
+### territories — Market Territories (3.14.0)
+
+```bash
+lgp territories list -c <client>   # the client's market territories: id, name, country, level, areas, counts
+```
+
+Read only and free. These are the territories that Market Intelligence's **Create territory** hands off to a client (the ones the Territory Workbench lists), with the ICP filters of the session and aggregate counts (accounts, contacts, with email, with phone). A count under 10 shows as `<10` (`null` in `--format json`, named in `counts.suppressed`); there is no person or company data. `lgp companies list -c <client> --territory <id>` lists the territory companies of one territory. Market Intelligence itself (sessions, sizing, scenarios, the market ICP agent) stays in the app.
 
 ### users — User Management
 
@@ -342,6 +351,15 @@ Cost and Epsimo AI token depend on how the site runs lead generation (`lgp gener
 | Trigger.dev | Needs an Epsimo AI token (`lgp epsimo activate`): 1 credit per saved lead, charged to that account. Without a token: 402 `EPSIMO_TOKEN_REQUIRED`. | Same as `from-icp` |
 
 `lgp` sends the saved Epsimo AI token when there is one, and prints a readable hint for the 409, 402 and `INSUFFICIENT_CREDITS` errors.
+
+### leads agent-search — Find leads with Epsimo AI (3.14.0)
+
+```bash
+lgp leads agent-search start --icp <id> [-c <client>] [--target 10|25|50|100] [--wait] [--yes]   # paid: asks first
+lgp leads agent-search status <searchId> [--wait]                                               # free
+```
+
+An Epsimo AI sourcing assistant searches for people matching the ICP and saves them to Enriched leads. The search opens one Epsimo AI thread billed to the company owner at the assistant's model price (runs 1-20 of the thread are included); Apollo, Hunter or API Bridge calls use your own provider plans. `start` asks first (`--yes` skips the question; without a terminal it refuses). Without `-c` the newest "Lead Search" client is used. `status` prints the status, the counters, the stop reason, the results link and the leads (at most 200). `awaiting_criteria` and `waiting_user` need an answer in the app's chat tab. The ICP must have a country and a job title or seniority level (409 `ICP_NOT_READY`), and the Epsimo AI project owner sets up the sourcing assistant once in the app (409 `AGENT_TARGET_REQUIRED` until then). The chat tab, "Find 25 more" and Stop stay in the app.
 
 ### campaigns - ABM Campaigns
 
@@ -841,9 +859,11 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - The Undo of an opt-out and of a logged action, the Signal radar weights and thresholds, and Try again on a failed Epsimo AI classification batch (`lgp sell responses classify-status` shows the failure)
 - Opening a mailbox, LinkedIn or WhatsApp from the Engagement workbench, and Chat with lead (Epsimo AI Engagement). LeadGenius sends no email itself: record what you sent elsewhere with `lgp sell engagement log`
 - Sending on LinkedIn through Unipile or gtm-api: planning and queueing invitations and messages (single, bulk, Reply on LinkedIn), choosing or switching the provider, connecting and setting up LinkedIn (Unipile hosted auth, the gtm-api key and account binding), pausing or resuming sending, and Load LinkedIn history. `lgp sell linkedin status` and `lgp sell linkedin queue list` read your own status and queue, and `lgp sell linkedin queue cancel` cancels one of your queued actions. Choosing the Unipile account Sell uses is also web only; `lgp sell linkedin accounts` lists the accounts under your own key
+- Market Intelligence: sessions, the market ICP agent, sizing, scenarios, drawing and handing off territories, and the ICP card. `lgp territories list` reads the handed-off territories; a saved ICP card is an ICP (`lgp tables list ICP`)
+- Find leads with Epsimo AI: the chat tab, "Find 25 more", Stop and the sourcing assistant setup. `lgp leads agent-search` starts a search from an ICP and reads it
 - Engagement autopilot: starting a run, the settings of Playbook and autonomy, Pause all and Resume all, playbooks, step assistants and their prompts, Test on one lead, Your actions' Approve, Mark as done and Skip, Change date, removing a lead from a run, and the mailbox. `lgp sell autopilot` reads the runs, their leads and Your actions, and pauses or resumes one run or one lead
 
-The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0, the Sell LinkedIn status, queue and cancel from lgp 3.7.0 (with the provider, Unipile or gtm-api, and gtm-api's daily budget from lgp 3.8.0), and the Responses Epsimo AI price, classification and suggested replies from lgp 3.9.0. The Unipile accounts list and the LinkedIn identities import are available from lgp 3.11.0, and the Engagement autopilot runs, leads, Your actions and pause and resume from lgp 3.12.0. The Responses Epsimo AI analysis settings, instructions, free test, usage and the apply, dismiss and undo of its actions are available from lgp 3.13.0.
+The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0 (`lgp workbench`, `lgp company-workbench`, `lgp prompts`). Source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline are available from lgp 3.3.0. CRM sync (Sell, Workbench runs, Company Workbench) and the CRM sync settings are available from lgp 3.4.0, and their free retry, chosen-leads and company estimates from lgp 3.5.0. Sell Responses, Signal radar, the opt-out list and the Engagement workbench are available from lgp 3.6.0, the Sell LinkedIn status, queue and cancel from lgp 3.7.0 (with the provider, Unipile or gtm-api, and gtm-api's daily budget from lgp 3.8.0), and the Responses Epsimo AI price, classification and suggested replies from lgp 3.9.0. The Unipile accounts list and the LinkedIn identities import are available from lgp 3.11.0, and the Engagement autopilot runs, leads, Your actions and pause and resume from lgp 3.12.0. The Responses Epsimo AI analysis settings, instructions, free test, usage and the apply, dismiss and undo of its actions are available from lgp 3.13.0, and Find leads with Epsimo AI from an ICP and the market territories from lgp 3.14.0.
 
 ## Changelog
 

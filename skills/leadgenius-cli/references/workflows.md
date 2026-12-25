@@ -2426,3 +2426,33 @@ lgp sell responses action <conversationId> a1                    # apply; action
 | 409 `ACTION_NOT_PENDING` / `ACTION_NOT_APPLIED` | Already decided, or not applied: read `ai.actions` again |
 | 409 `ACTION_NOT_UNDOABLE` / `USE_OPT_OUT_UNDO` | Paid actions and Meeting booked stay; an opt-out is undone in the app by an owner or admin |
 | 404 `ACTION_NOT_FOUND` | Not an action of the conversation's last analysis |
+
+## 22. Find Leads with Epsimo AI from an ICP, and Work a Market Territory (lgp 3.14.0)
+
+### When to Use
+
+The user has a ready ICP (for example the ICP card saved from Market Intelligence) and wants Epsimo AI to find people for it, or wants the companies of a territory handed off from Market Intelligence.
+
+### Steps
+
+```bash
+lgp tables list ICP                                                    # pick the ICP
+lgp leads agent-search start --icp <icpId> -c <clientId> --target 25   # paid: show ICP, client and target, then --yes after a yes
+lgp leads agent-search status <searchId> --wait                        # free: until it is no longer queued or running
+lgp territories list -c <clientId>                                     # the handed-off territories (aggregates only)
+lgp companies list -c <clientId> --territory <territoryId>             # the territory companies of one territory
+```
+
+1. The search spends the company owner's Epsimo AI credits (one thread at the sourcing assistant's price): show the ICP, the client and the target and wait for a yes (Safety rule 2).
+2. `awaiting_criteria` or `waiting_user` means the search waits for an answer in the app's chat tab: give the user the link. "Find 25 more", Stop and the chat are web only.
+3. Territory counts under 10 are hidden (`<10`); never try to work them out from other queries.
+
+### Common Failure Points and Recovery
+
+| Failure | Recovery |
+|---------|----------|
+| 409 `AGENT_TARGET_REQUIRED` | The Epsimo AI project owner sets up the sourcing assistant once on the Find leads with Epsimo AI page |
+| 409 `ICP_NOT_READY` | The ICP needs a country and a job title or seniority level (`details.missing`) |
+| 403 `CLIENT_NOT_ACCESSIBLE` | Use a client the key's creator can open (`lgp clients list`), or leave out `-c` |
+| 404 `SEARCH_NOT_FOUND` | Not a search of this company, or of a client the key's creator cannot use |
+| 404 `TERRITORY_NOT_FOUND` | Not a territory of this client: `lgp territories list -c <clientId>` |

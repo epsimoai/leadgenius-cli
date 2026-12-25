@@ -5,6 +5,7 @@ import { smartSearch } from '../smart-search.js';
 import { readFileSync } from 'fs';
 import { fail } from '../utils.js';
 import { ApiClient, ApiResponse } from '../../core/api.js';
+import { registerAgentSearchCommands } from './agent-search.js';
 
 /** PUT /api/automation/leads accepts at most 25 leads per request. */
 export const UPDATE_BATCH_SIZE = 25;
@@ -290,4 +291,6 @@ export function registerLeadsCommands(program: Command) {
         'POST /leads/purge only removes leads that are already soft-deleted, and needs an admin key. Use the LeadGenius web app.',
       );
     });
+  // lgp 3.14.0: Find leads with Epsimo AI (commands/agent-search.ts).
+  registerAgentSearchCommands(leads);
 }

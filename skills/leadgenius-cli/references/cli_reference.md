@@ -484,6 +484,52 @@ lgp leads update-batch \
 lgp leads prune-blanks --client-id <id> [--dry-run] [--yes]   # exits 1: not available
 ```
 
+### `leads agent-search start` (lgp 3.14.0)
+
+> **Warning: spends credits.** Show the ICP, the client and the target and wait for a yes. See [Safety rules](../SKILL.md#safety-rules).
+
+Start a Find leads with Epsimo AI search from an ICP: an Epsimo AI sourcing assistant searches for people matching the ICP and saves them to Enriched leads. `POST /api/automation/lead-generation/agent` (read & write key), body `{ icpId, clientId?, target? }`. The search opens one Epsimo AI thread billed to the company owner at the assistant's model price (runs 1-20 of the thread are included); Apollo, Hunter or API Bridge calls use the user's own provider plans.
+
+**Syntax:**
+
+```bash
+lgp leads agent-search start --icp <id> [-c <client>] [--target 10|25|50|100] [--wait] [--interval <s>] [--timeout <s>] [-y]
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `--icp <id>` | string | Yes | — | ICP ID (sent as `icpId`). The ICP must have a country and a job title or seniority level |
+| `-c, --client <id>` | string | No | newest "Lead Search" client | Client ID (sent as `clientId`); without it the server uses the newest "Lead Search" client, created when there is none |
+| `--target <n>` | integer | No | `25` (server) | Leads to find: 10, 25, 50 or 100, checked before any request |
+| `-w, --wait` | boolean | No | `false` | After the start, read the search until it is no longer `queued` or `running`, then print it |
+| `--interval <seconds>` | number | No | `10` | Seconds between reads with `--wait` |
+| `--timeout <seconds>` | integer | No | `1800` | Stop waiting after this many seconds (exit 1; the search goes on) |
+| `-y, --yes` | boolean | No | `false` | Start without asking. Without a terminal and without `--yes` the command refuses (exit 1) before any request |
+
+**Behavior:** asks "This uses the Epsimo AI credits of your company owner: search N leads for ICP ... with Epsimo AI. Continue?", then prints `searchId`, `jobId`, `clientId`, `status` (`queued`) and `resultsLink`, and on stderr the `status` command that follows it. With `--wait` and `--format json`, only the final read is printed.
+
+**Refusals (with a hint):** 400 `INVALID_ICP_ID`, `INVALID_TARGET`, `INVALID_MODE`; 403 `CLIENT_NOT_ACCESSIBLE`, `COMPANY_MISMATCH`; 404 `ICP_NOT_FOUND`; 409 `AGENT_TARGET_REQUIRED` (no sourcing assistant yet: the Epsimo AI project owner sets it up once in the app), `ICP_NOT_READY` (with `missing`); 503 `AGENT_SEARCH_UNAVAILABLE`; 502 `ENQUEUE_FAILED`.
+
+**Example:**
+
+```bash
+lgp leads agent-search start --icp icp_4b2e -c cl_9f3a2b7e --target 50 --wait
+```
+
+### `leads agent-search status` (lgp 3.14.0)
+
+Read a search: `GET /api/automation/lead-generation/agent/{searchId}` (read key, free).
+
+**Syntax:**
+
+```bash
+lgp leads agent-search status <searchId> [--wait] [--interval <s>] [--timeout <s>]
+```
+
+Prints the status (`queued`, `running`, `awaiting_criteria`, `waiting_user`, `completed`, `stopped`, `failed`), the ICP, client and target, the counters (saved, merged, rejected, failed, outside the countries), the stop reason, the results link, and a table of the leads (at most 200, newest first: name, title, company, country, email and its status, LinkedIn URL, source tool). `awaiting_criteria` and `waiting_user` need an answer in the app's chat tab: stderr prints the link. `--wait` reads again until the search is no longer `queued` or `running`. 404 `SEARCH_NOT_FOUND` for a search of another company or of a client the key's creator cannot use. Web only: the chat tab, "Find 25 more", Stop and the sourcing assistant setup.
+
 ---
 
 ## tasks
@@ -740,6 +786,7 @@ lgp companies list --client <id> [options]
 | `--sort <field>` | string | No | — | Sort field (sent as `sortBy`): `totalLeads`, `qualifiedLeads`, `averageLeadScore`, `lastActivityDate`, `companyName` |
 | `-l, --limit <n>` | integer | No | `50` | Maximum number of companies to return (max 500) |
 | `-t, --next-token <token>` | string | No | — | Pagination token from a previous response |
+| `--territory <id>` | string | No | — | Only the companies of this market territory of the client (`lgp territories list`), sent as `territoryId`: the companies of its country whose area is one of its areas (lgp 3.14.0). 404 `TERRITORY_NOT_FOUND` for a territory of another client |
 
 **Example:**
 
@@ -748,6 +795,7 @@ lgp companies list \
   --client cl_9f3a2b7e \
   --sort averageLeadScore \
   --limit 25
+lgp companies list -c cl_9f3a2b7e --territory mt_7a1c
 ```
 
 ### `companies get`
@@ -872,6 +920,28 @@ lgp companies events radar -c <client>                        # GET /companies/e
 ```
 
 `create` sends `{territoryCompanyId, eventType, eventTitle, eventDescription?}`. `eventTitle` defaults to the event type. The server rejects unknown event types and lists the valid ones.
+
+## territories
+
+Market territories (lgp 3.14.0, read only): the `MarketTerritory` records that Market Intelligence's **Create territory** hands off to a client, as the Territory Workbench lists them.
+
+### `territories list`
+
+`GET /api/automation/territories?client_id=` (read key, free). A client's territories, newest first (at most 100).
+
+**Syntax:**
+
+```bash
+lgp territories list [-c <client>]
+```
+
+**Flags:**
+
+| Flag | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `-c, --client <id>` | string | Yes without a terminal | picker | Client whose territories are listed |
+
+Prints a table: ID, Name, Country, Level (`admin1` or `admin2`), Areas (the first 4 and `+N`), Accounts, Contacts, With email, With phone, Created. Aggregates only: a count under 10 is `<10` (in `--format json` it is `null` and named in `counts.suppressed`). The JSON answer also has `filters` (the ICP criteria of the session at hand-off time) and the other fields of `counts` (`moneyPerMonth`, `moneyPerYear`, `moneyOneTime`, `currency`, `approximate`, `dataBuild`, `computedAt`). No person or company data. Refusals: 400 `CLIENT_ID_REQUIRED`, 404 `CLIENT_NOT_FOUND`, 503 `TERRITORIES_UNAVAILABLE`. The companies of a territory: `lgp companies list -c <client> --territory <id>`. Market Intelligence itself (sessions, sizing, scenarios, the market ICP agent) is web only.
 
 ---
 

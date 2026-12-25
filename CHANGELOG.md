@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.14.0
+
+Find leads with Epsimo AI and the market territories from the command line (the 3 operations the LeadGenius contract dates `cliSince: "3.14.0"`, and the `territoryId` filter of `GET /companies`). A search started from an ICP is paid (one Epsimo AI thread billed to the company owner); reading it and the territories is free. Server routes: LeadGenius repo, `src/app/api/automation/lead-generation/agent` (running `src/lib/leadgen/agent/agentLeadSearch.server.ts`), `src/app/api/automation/territories/route.ts` and `src/lib/automation/marketTerritoryRoutes.server.ts`; docs: `docs/automation-api/13_Lead_Generation.md` ("Find leads with Epsimo AI (agent search)") and `docs/automation-api/04_Territory_Companies.md` ("List Market Territories").
+
+### Added
+
+- `lgp leads agent-search start --icp <id> [-c <client>] [--target 10|25|50|100] [--wait] [--interval <s>] [--timeout <s>] [--yes]`: `POST /lead-generation/agent` (read & write key) with `{ icpId, clientId?, target? }`, only the fields given. The search is paid, so lgp asks "This uses the Epsimo AI credits of your company owner: search N leads for ICP ... with Epsimo AI. Continue?"; `--yes` starts without asking, and without a terminal it refuses before any request (exit 1). Prints `searchId`, `jobId`, `clientId`, `status` and `resultsLink`, and the `status` command to follow it. `--wait` reads the search until it is no longer queued or running (only the final read is printed with `--format json`).
+- `lgp leads agent-search status <searchId> [--wait] [--interval <s>] [--timeout <s>]`: `GET /lead-generation/agent/{searchId}`: the status, ICP, client, target, counters (saved, merged, rejected, failed, outside the countries), stop reason, error, results link and a table of the leads (name, title, company, country, email and its status, LinkedIn URL, source tool). `awaiting_criteria` and `waiting_user` print the link of the app's chat tab, where the search waits for an answer. `--wait` stops at the timeout with exit 1.
+- `lgp territories list [-c <client>]`: `GET /territories?client_id=` (read key): a client's market territories (the Market Intelligence "Create territory" hand-off) as a table: id, name, country, level, areas, accounts, contacts, with email, with phone, created. A count under 10 is printed `<10` (null and named in `counts.suppressed` in `--format json`).
+- `lgp companies list --territory <id>`: sends `territoryId`, so only the territory companies of the market territory's country and areas are listed.
+- `--target`, `--interval` and `--timeout` are checked before any request. `--format json` prints every answer unchanged.
+- Error hints for `AGENT_TARGET_REQUIRED`, `ICP_NOT_READY`, `ICP_NOT_FOUND`, `INVALID_TARGET`, `CLIENT_NOT_ACCESSIBLE`, `SEARCH_NOT_FOUND`, `AGENT_SEARCH_UNAVAILABLE` and `ENQUEUE_FAILED` (agent search), and `CLIENT_ID_REQUIRED`, `TERRITORY_NOT_FOUND` and `TERRITORIES_UNAVAILABLE` (territories, companies list).
+
+Web only (contract `notExposed`): the chat tab, "Find 25 more", Stop and the sourcing assistant setup of Find leads with Epsimo AI; Market Intelligence (`market_intelligence.workbench`, `market_intelligence.agent.setup`) and the session routes of the Territory Workbench (`territory_workbench.session`).
+
+### Changed
+
+- `contract/automation-contract.json` synced from the LeadGenius repo (216 operations): `lead_generation.agent.start` and `lead_generation.agent.get` now carry `cliSince: "3.14.0"` (the LeadGenius contract had dated them 3.13.0, a release without them) and their MCP tools `start_agent_lead_search` and `get_agent_lead_search`; the new `territories.list` with `cliSince: "3.14.0"` and the MCP tool `list_market_territories`; 5 new web-only entries.
+- `lgp leads --help` lists `agent-search`; the top-level help lists `territories`.
+- Docs: README.md, skills/leadgenius-cli/SKILL.md and the references `cli_reference.md`, `api_endpoints.md` and `workflows.md`.
+
+### Tests
+
+- `test/v3140.test.mjs` (mock server): method, path and body of the agent search start (only the fields given), the confirmation (refusal without a terminal and no request, `--yes`), `--target` and `--timeout` checks before any request, the start and status output, `--wait` until the search is done (and only the final read in JSON), the waiting-for-the-app link, the hints of the refusals, the territories table with `<10` for suppressed counts, `companies list --territory`, the territory hints, JSON passthrough, the help texts and the version in the four files.
+- `test/contract.test.mjs`: the 3 operations of 3.14.0 (method, path, permission, paid, command, MCP tool, arguments), the web-only entries, and the agent search routes sent by the commands.
+- `test/v3130.test.mjs` accepts 3.13.0 or a later version.
+
 ## 3.13.0
 
 Sell > Responses: the Epsimo AI analysis from the command line (LeadGenius inbound analysis design, section 5; the 11 operations the LeadGenius contract lists for lgp). How Epsimo AI reads replies (On click, Automatic or Off, the batch window, the daily cap, the model, platform labels, the time zone and the mode of each action type), the instructions it follows per company or per client, a free test on one sample message, today's usage, and the apply, dismiss and undo of the actions it suggested for a conversation. All free; nothing is sent to a prospect. Server routes: LeadGenius repo, `src/lib/automation/sellRoutes.server.ts` (running the web handlers of `src/lib/signals/responsesAiSettings.server.ts` and `responsesAiActions.server.ts`); docs: `docs/automation-api/26_Sell_Responses.md`, "Epsimo AI analysis: settings, instructions, test and actions".

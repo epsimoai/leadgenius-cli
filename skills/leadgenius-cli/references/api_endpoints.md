@@ -1081,6 +1081,7 @@ List TerritoryCompany records by `client_id` with optional filtering and sorting
 | `maxLeads` | integer | No | — | Maximum total leads |
 | `minScore` | number | No | — | Minimum average lead score |
 | `maxScore` | number | No | — | Maximum average lead score |
+| `territoryId` | string | No | — | A market territory of the same client (`GET /api/automation/territories`): only the companies of its country whose area is one of its areas. 404 `CLIENT_NOT_FOUND`, 404 `TERRITORY_NOT_FOUND` (lgp 3.14.0: `--territory`) |
 | `limit` | integer | No | 50 | Max records (capped at 500) |
 | `nextToken` | string | No | — | Pagination token |
 
@@ -1123,6 +1124,53 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
 lgp companies list --client YOUR_CLIENT
 lgp companies list --client YOUR_CLIENT --sort totalLeads
 ```
+
+---
+
+### `GET /api/automation/territories`
+
+A client's market territories (read key): the `MarketTerritory` records of Market Intelligence's **Create territory**, as the Territory Workbench lists them. Newest first, at most 100. Aggregates only.
+
+**Query Parameters:** `client_id` (required).
+
+**Response:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "mt_7a1c",
+      "name": "Ile-de-France mid-market",
+      "country": "FR",
+      "level": "admin1",
+      "areas": ["FR-IDF"],
+      "filters": { "country": "FR", "level": "admin1", "areas": ["FR-IDF"], "companySizes": ["101-1000"] },
+      "counts": { "accounts": 1240, "contacts": 8800, "contactsWithEmail": 5100, "contactsWithPhone": null, "suppressed": ["contactsWithPhone"], "approximate": false },
+      "createdAt": "2026-12-22T10:00:00.000Z"
+    }
+  ],
+  "totalCount": 1
+}
+```
+
+A count under 10 is `null` and named in `counts.suppressed`. No person or company data. Errors: 400 `CLIENT_ID_REQUIRED`, 404 `CLIENT_NOT_FOUND`, 503 `TERRITORIES_UNAVAILABLE`.
+
+**curl:**
+
+```bash
+curl -s -H "X-API-Key: $LGP_API_KEY" \
+  "https://app.leadgenius.app/api/automation/territories?client_id=YOUR_CLIENT" | jq
+```
+
+**CLI equivalent (lgp 3.14.0):**
+
+```bash
+lgp territories list -c YOUR_CLIENT
+lgp companies list -c YOUR_CLIENT --territory TERRITORY_ID
+```
+
+**MCP:** `list_market_territories`.
 
 ---
 
@@ -4117,6 +4165,40 @@ curl -s -H "X-API-Key: $LGP_API_KEY" \
 ```bash
 lgp generate history --client CLIENT_ID --limit 10
 ```
+
+---
+
+### `POST /api/automation/lead-generation/agent`
+
+Find leads with Epsimo AI (read & write key, paid): an Epsimo AI sourcing assistant searches for people matching an ICP and saves them to Enriched leads. One Epsimo AI thread billed to the company owner at the assistant's model price (runs 1-20 included); Apollo, Hunter or API Bridge calls use the user's own provider plans.
+
+| Field | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `icpId` | Yes | — | ICP record (ready: a country and a job title or seniority level) |
+| `clientId` | No | "Lead Search" client | The client's `client_id`; without it the newest "Lead Search" client is used (created when there is none) |
+| `target` | No | 25 | Leads to find: 10, 25, 50 or 100 |
+
+Response `data`: `searchId`, `jobId`, `clientId`, `status` (`queued`), `resultsLink`. Errors: 400 `INVALID_ICP_ID`, `INVALID_TARGET`, `INVALID_MODE`; 403 `CLIENT_NOT_ACCESSIBLE`, `COMPANY_MISMATCH`; 404 `ICP_NOT_FOUND`; 409 `AGENT_TARGET_REQUIRED`, `ICP_NOT_READY`; 503 `AGENT_SEARCH_UNAVAILABLE`; 502 `ENQUEUE_FAILED`.
+
+```bash
+curl -s -X POST -H "X-API-Key: $LGP_API_KEY" -H "Content-Type: application/json" \
+  -d '{"icpId":"ICP_ID","clientId":"CLIENT_ID","target":25}' \
+  https://app.leadgenius.app/api/automation/lead-generation/agent | jq
+```
+
+**CLI equivalent (lgp 3.14.0):** `lgp leads agent-search start --icp ICP_ID -c CLIENT_ID --target 25`. **MCP:** `start_agent_lead_search`.
+
+---
+
+### `GET /api/automation/lead-generation/agent/{searchId}`
+
+The search (read key, free): `status` (`queued`, `running`, `awaiting_criteria`, `waiting_user`, `completed`, `stopped`, `failed`), `busy`, `stopReason` and `stopText`, `counters` (`saved`, `merged`, `rejected`, `failed`, `outsideCountries`), `target`, `criteria`, `messages`, `resultsLink` and `leads` (at most 200, newest first: name, title, company, country, email and its status, LinkedIn URL, `sourceTool`, `outsideCountries`). 404 `SEARCH_NOT_FOUND` for a search of another company.
+
+```bash
+curl -s -H "X-API-Key: $LGP_API_KEY" https://app.leadgenius.app/api/automation/lead-generation/agent/SEARCH_ID | jq
+```
+
+**CLI equivalent (lgp 3.14.0):** `lgp leads agent-search status SEARCH_ID [--wait]`. **MCP:** `get_agent_lead_search`. Web only: the chat tab, "Find 25 more", Stop and the sourcing assistant setup.
 
 ---
 

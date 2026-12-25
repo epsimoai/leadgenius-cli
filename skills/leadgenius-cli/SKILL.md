@@ -1,11 +1,11 @@
 ---
 name: leadgenius-cli
-description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius platform. Use when the user asks to find leads, enrich contacts, score prospects, manage FSD campaigns, import CSV leads, provision users, run FSD pipelines, check Epsimo AI credits, manage territory companies, run Workbench workflows, score accounts in the Company Workbench, manage and test scoring and cold email prompt versions, copy source leads, install enrichment services, enrich a client's leads, sync leads or companies to a CRM, read Sell replies (Responses inbox), label them and draft suggested replies with Epsimo AI, read the Signal radar, manage the opt-out list, track leads in the Engagement workbench (stages, statuses, logged calls and emails, notes), check their own LinkedIn sending status and queue or cancel a queued LinkedIn action, list the Unipile accounts under their own key, import LinkedIn provider ids from lead notes as lead identities, read Engagement autopilot runs, their leads and Your actions or pause and resume a run or one lead, read or change how Epsimo AI analyses replies (settings, instructions, free prompt tests, usage) and apply, dismiss or undo the actions it suggested, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", "Workbench", "Company Workbench", "ABM", "CRM sync", "Responses", "Signal radar", "Engagement workbench", "Engagement autopilot", "autopilot run", "Epsimo AI analysis", "Responses instructions", "opt-out", "LinkedIn queue", "Unipile accounts", "LinkedIn provider id", or "Epsimo AI".
+description: Manage B2B leads, enrichment, AI scoring, and sales automation via the LeadGenius platform. Use when the user asks to find leads, enrich contacts, score prospects, manage FSD campaigns, import CSV leads, provision users, run FSD pipelines, check Epsimo AI credits, manage territory companies, run Workbench workflows, score accounts in the Company Workbench, manage and test scoring and cold email prompt versions, copy source leads, install enrichment services, enrich a client's leads, sync leads or companies to a CRM, read Sell replies (Responses inbox), label them and draft suggested replies with Epsimo AI, read the Signal radar, manage the opt-out list, track leads in the Engagement workbench (stages, statuses, logged calls and emails, notes), check their own LinkedIn sending status and queue or cancel a queued LinkedIn action, list the Unipile accounts under their own key, import LinkedIn provider ids from lead notes as lead identities, read Engagement autopilot runs, their leads and Your actions or pause and resume a run or one lead, read or change how Epsimo AI analyses replies (settings, instructions, free prompt tests, usage) and apply, dismiss or undo the actions it suggested, find leads for an ICP with Epsimo AI (agent lead search), list the market territories handed off from Market Intelligence and the territory companies of one, or interact with the LeadGenius API. Also use when the user mentions "lgp", "LeadGenius", "lead enrichment", "lead scoring", "ICP", "FSD pipeline", "territory companies", "Workbench", "Company Workbench", "ABM", "CRM sync", "Responses", "Signal radar", "Engagement workbench", "Engagement autopilot", "autopilot run", "Epsimo AI analysis", "Responses instructions", "opt-out", "LinkedIn queue", "Unipile accounts", "LinkedIn provider id", "agent lead search", "Find leads with Epsimo AI", "market territories", or "Epsimo AI".
 license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.13.0"
+  version: "3.14.0"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)
@@ -46,7 +46,7 @@ These commands delete data, change access, or change platform settings:
 | Platform admin | `admin backup create`, `admin backup restore`, `admin pitr enable`, `admin pitr disable` |
 | Company-wide settings | `prompts activate`, `prompts rollback`, `company-workbench settings set` (every later run of the company uses them), `company-workbench crm settings set`, `company-workbench crm lead-settings set` (every later CRM sync uses them), `enrichment-services catalog install`, `enrichment-services provider create`/`update` (company-wide services), `sell responses ai set` (every later Epsimo AI analysis; a model change or Automatic sets what the owner's credits pay), `sell responses ai prompt-activate`, `sell responses ai prompt-reset` (every later analysis uses them) |
 | Bulk changes | `leads update-batch`, `leads transfer`, `leads dedup-resolve`, `tasks score --overwrite`, `tasks copyright --overwrite`, `workbench definitions update`, `sell linkedin identities import` (without `--dry-run`), `sell autopilot runs pause` (cancels the run's queued sends) |
-| Outbound or paid | `shares create` (creates a shareable link), `fsd run --send-to`, `sell autopilot runs resume` and `sell autopilot leads resume` (autopilot sends again from the user's own LinkedIn and mailbox), `workbench runs approve` (sends the run's leads to Woodpecker), the CRM syncs (they write leads and companies into the user's CRM and spend credits): `sell crm-sync start`, `sell crm-sync next`, `sell crm-sync retry`, `workbench runs crm-sync start`, `company-workbench crm sync`, the Responses Epsimo AI commands (they spend credits; nothing is sent): `sell responses classify` and `sell responses draft`, and the commands that can spend credits: `generate from-icp`, `generate direct`, `generate schedule create`/`resume`, `fsd run`, `tasks enrich`, `tasks score`, `tasks copyright`, `workbench runs start`, `workbench runs resume`, `workbench runs retry`, `company-workbench run`, `tasks enrich-client`, `prompts test` |
+| Outbound or paid | `shares create` (creates a shareable link), `fsd run --send-to`, `sell autopilot runs resume` and `sell autopilot leads resume` (autopilot sends again from the user's own LinkedIn and mailbox), `workbench runs approve` (sends the run's leads to Woodpecker), the CRM syncs (they write leads and companies into the user's CRM and spend credits): `sell crm-sync start`, `sell crm-sync next`, `sell crm-sync retry`, `workbench runs crm-sync start`, `company-workbench crm sync`, the Responses Epsimo AI commands (they spend credits; nothing is sent): `sell responses classify` and `sell responses draft`, and the commands that can spend credits: `leads agent-search start`, `generate from-icp`, `generate direct`, `generate schedule create`/`resume`, `fsd run`, `tasks enrich`, `tasks score`, `tasks copyright`, `workbench runs start`, `workbench runs resume`, `workbench runs retry`, `company-workbench run`, `tasks enrich-client`, `prompts test` |
 
 For each of them:
 
@@ -54,7 +54,7 @@ For each of them:
 2. Start read-only: run the matching `list` or `get`, or `--dry-run` when the command has one.
 3. Show the user the exact command, the target (IDs, names, client, table) and the number of records it affects. Wait for a clear yes.
 4. Run one such command at a time. Never chain them with `&&`, a loop or a script, and never run a multi-step workflow that contains them without stopping for a yes at each one.
-5. These CLI commands ask for confirmation and refuse to run without a terminal: `users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete`, `admin backup restore`, `admin pitr disable`, `workbench definitions delete`, `workbench runs start`, `workbench runs cancel`, `workbench runs approve`, `workbench runs reject`, `prompts activate`, `prompts rollback`, `company-workbench settings set`, `company-workbench run`, `tasks enrich-client`, `prompts test`, `enrichment-services provider delete`, and from 3.4.0 `sell crm-sync start`/`next`/`retry`, `workbench runs crm-sync start`, `company-workbench crm sync`, `company-workbench crm settings set`, `company-workbench crm lead-settings set`, from 3.6.0 `sell engagement set --status opted_out` and `sell engagement bulk --status opted_out`, and from 3.9.0 `sell responses classify` and `sell responses draft` (when it opens the thread or starts a paid block of 20), and from 3.13.0 `sell responses ai set` (a model change or Automatic), `sell responses ai prompt-activate` and `sell responses ai prompt-reset`. Add `--yes` only after the user said yes in step 3.
+5. These CLI commands ask for confirmation and refuse to run without a terminal: `users delete`, `org delete`, `org remove-user`, `tables delete`, `generate schedule delete`, `companies aggregate --force-refresh`, `admin backup delete`, `admin backup restore`, `admin pitr disable`, `workbench definitions delete`, `workbench runs start`, `workbench runs cancel`, `workbench runs approve`, `workbench runs reject`, `prompts activate`, `prompts rollback`, `company-workbench settings set`, `company-workbench run`, `tasks enrich-client`, `prompts test`, `enrichment-services provider delete`, and from 3.4.0 `sell crm-sync start`/`next`/`retry`, `workbench runs crm-sync start`, `company-workbench crm sync`, `company-workbench crm settings set`, `company-workbench crm lead-settings set`, from 3.6.0 `sell engagement set --status opted_out` and `sell engagement bulk --status opted_out`, and from 3.9.0 `sell responses classify` and `sell responses draft` (when it opens the thread or starts a paid block of 20), and from 3.13.0 `sell responses ai set` (a model change or Automatic), `sell responses ai prompt-activate` and `sell responses ai prompt-reset`, and from 3.14.0 `leads agent-search start`. Add `--yes` only after the user said yes in step 3.
 6. Before a paid Workbench or Company Workbench run, check the balance with `lgp credits` and, for the Company Workbench, the cost with `lgp company-workbench estimate`. Before `tasks enrich-client`, `prompts test`, the CRM syncs and the Responses Epsimo AI commands (`sell responses classify`, `sell responses draft`), run them with `--estimate-only` (free) first, or use `lgp sell responses price`; for a CRM sync retry, a run sync of chosen leads or a company sync you can also use the free estimates `sell crm-sync retry-estimate`, `workbench runs crm-sync estimate-leads` and `company-workbench crm estimate` (lgp 3.5.0). Show the balance, the estimate and any blocker to the user.
 
 ### 3. User accounts get the least privilege that does the job
@@ -181,6 +181,23 @@ lgp generate status <runId>
 lgp generate history -c <client-id>
 ```
 
+### Find leads with Epsimo AI: agent lead search (lgp 3.14.0)
+
+An Epsimo AI sourcing assistant searches for people matching a ready ICP (a country and a job title or seniority level) and saves them to Enriched leads. The search opens one Epsimo AI thread billed to the company owner at the assistant's model price (runs 1-20 of the thread are included); Apollo, Hunter or API Bridge calls use the user's own provider plans. Show the user the ICP, the client and the target first (Safety rule 2).
+
+```bash
+lgp leads agent-search start --icp <icp-id> -c <client-id> --target 25   # paid: asks first (refuses without a terminal) unless --yes
+lgp leads agent-search start --icp <icp-id> --wait                       # without -c: the newest "Lead Search" client
+lgp leads agent-search status <searchId>                                 # free: status, counters, results link, leads (at most 200)
+lgp leads agent-search status <searchId> --wait                          # until it is no longer queued or running
+```
+
+- `--target` is 10, 25, 50 or 100 (default 25), checked before any request. `--format json` prints the answer unchanged.
+- Statuses: `queued`, `running`, `awaiting_criteria`, `waiting_user`, `completed`, `stopped`, `failed`. `awaiting_criteria` and `waiting_user` need an answer in the app's chat tab; the command prints the link.
+- Refusals with a hint: 409 `AGENT_TARGET_REQUIRED` (the Epsimo AI project owner has not set up the sourcing assistant), 409 `ICP_NOT_READY`, 404 `ICP_NOT_FOUND`, 403 `CLIENT_NOT_ACCESSIBLE`, 404 `SEARCH_NOT_FOUND`, 503 `AGENT_SEARCH_UNAVAILABLE`.
+- Web only: the chat tab, "Find 25 more", Stop and the sourcing assistant setup.
+- MCP: `start_agent_lead_search` (paid) and `get_agent_lead_search`.
+
 ### Run FSD pipeline (full automation)
 
 ```bash
@@ -223,6 +240,17 @@ lgp companies content-analysis <companyId>
 lgp companies aggregate -c <client>
 lgp companies events radar -c <client>
 ```
+
+### Market territories (lgp 3.14.0, read only)
+
+The territories that Market Intelligence's **Create territory** hands off to a client, as the Territory Workbench lists them. Aggregates only: a count under 10 shows as `<10` (null in JSON, named in `counts.suppressed`). No person or company data; free.
+
+```bash
+lgp territories list -c <client>                          # id, name, country, level, areas, accounts, contacts, with email, with phone
+lgp companies list -c <client> --territory <territoryId>  # the territory companies of its country and areas
+```
+
+404 `TERRITORY_NOT_FOUND` is a territory of another client. MCP: `list_market_territories`. Market Intelligence itself (sessions, sizing, scenarios, the market ICP agent, the ICP card) is web only; a saved ICP card is an ordinary ICP (`lgp tables list ICP`, `lgp generate from-icp`, `lgp leads agent-search start`).
 
 ### Webhook events (only when the user asks)
 
@@ -519,10 +547,11 @@ Groups marked with † contain destructive or admin commands. Follow Safety rule
 | Group | Description | Key Commands |
 |-------|-------------|-------------|
 | `auth` | Test connection | `auth test` |
-| `leads` † | List, search, import, dedup, transfer, update, batch update | `list`, `search -q`, `import --file`, `dedup`, `transfer`, `update <id>`, `update-batch` |
+| `leads` † | List, search, import, dedup, transfer, update, batch update; Find leads with Epsimo AI (paid) | `list`, `search -q`, `import --file`, `dedup`, `transfer`, `update <id>`, `update-batch`, `agent-search start/status` |
 | `tasks` † | Background jobs, enrichment estimate, client-wide enrichment, job results | `enrich`, `enrich-client`, `score`, `copyright`, `estimate`, `items`, `updated-fields`, `failures` |
 | `fsd` † | Full-Stack Demand pipeline | `run`, `campaigns`, `status` |
-| `companies` | Territory intelligence | `list`, `leads`, `aggregate`, `run-pipeline`, `events` |
+| `companies` | Territory intelligence | `list` (`--territory`), `leads`, `aggregate`, `run-pipeline`, `events` |
+| `territories` | Market territories handed off from Market Intelligence (read only, aggregates) | `list` |
 | `users` † | User management | `list`, `create`, `provision`, `menu-config` |
 | `org` † | Company management | `list`, `create`, `rename`, `add-user` |
 | `cognito` † | Cognito user pool (admin) | `list`, `get`, `create`, `set-attributes` |
@@ -574,10 +603,12 @@ These LeadGenius features have no API-key routes, so `lgp` cannot reach them. Us
 - Sell > Responses sources (inbound endpoints and their secrets), Try again on a failed Epsimo AI classification batch, the Undo of an opt-out or of a logged action, the Signal radar weights, opening a mailbox, LinkedIn or WhatsApp, and Chat with lead. `lgp sell signals sources` lists the endpoints without secrets; `lgp sell engagement log` records what was sent elsewhere
 - Sending on LinkedIn: planning and queueing invitations and messages (single, bulk, Reply on LinkedIn), choosing or switching the provider (Unipile or gtm-api), connecting and setting up LinkedIn (Unipile hosted auth, the gtm-api key and account binding, webhooks), pausing or resuming sending, and Load LinkedIn history. `lgp sell linkedin status` and `lgp sell linkedin queue list` read the user's own status and queue; `lgp sell linkedin queue cancel` cancels one of their queued actions. Choosing which Unipile account Sell uses is also web only (Run setup shows a picker); `lgp sell linkedin accounts` lists the accounts under the user's own key
 - Engagement autopilot: starting a run (simulation or live), the settings of Playbook and autonomy, Pause all and Resume all, playbooks, step assistants and their prompts, Test on one lead, Your actions' Approve, Mark as done and Skip, Change date, removing a lead from a run, and the mailbox. `lgp sell autopilot` reads runs, their leads and Your actions, and pauses or resumes one run or one lead
+- Market Intelligence: sessions, the market ICP agent, sizing (TAM, SAM, SOM), scenarios, drawing and handing off territories, and the ICP card. `lgp territories list` reads the handed-off territories; a saved ICP card is an ICP
+- Find leads with Epsimo AI: the chat tab, "Find 25 more", Stop and the sourcing assistant setup. `lgp leads agent-search` starts a search from an ICP and reads it
 - Setting up the Sell > Campaigns campaign assistant (`lgp sell campaigns assistant` reads its status)
 - Setting up the CRM assistant (CRM token, assistant, connection test) and listing a project's assistants (`lgp sell crm-sync context` reads the saved target)
 
-Do not look for `lgp` commands or `/api/automation` routes for them. The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0; source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline from 3.3.0; CRM sync and the CRM sync settings from 3.4.0; the CRM sync retry, chosen-leads and company estimates from 3.5.0; the Responses Epsimo AI price, classification and suggested replies from 3.9.0; the Engagement autopilot reads, pause and resume from 3.12.0; the Responses Epsimo AI analysis settings, instructions, free test, usage and actions from 3.13.0.
+Do not look for `lgp` commands or `/api/automation` routes for them. The Workbench, the Company Workbench and prompt versions are available from lgp 3.2.0; source-lead copy, enrichment catalog and provider services, client-wide enrichment, prompt tests and the territory pipeline from 3.3.0; CRM sync and the CRM sync settings from 3.4.0; the CRM sync retry, chosen-leads and company estimates from 3.5.0; the Responses Epsimo AI price, classification and suggested replies from 3.9.0; the Engagement autopilot reads, pause and resume from 3.12.0; the Responses Epsimo AI analysis settings, instructions, free test, usage and actions from 3.13.0; Find leads with Epsimo AI from an ICP and the market territories from 3.14.0.
 
 ## MCP server
 

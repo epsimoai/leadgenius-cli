@@ -137,6 +137,7 @@ import { registerCompanyWorkbenchCommands } from './commands/company-workbench.j
 import { registerSourceLeadsCommands } from './commands/source-leads.js';
 import { registerEnrichmentServicesCommands } from './commands/enrichment-services.js';
 import { registerSellCommands } from './commands/sell.js';
+import { registerTerritoriesCommands } from './commands/territories.js';
 import { startTui } from './tui/index.js';
 
 registerAuthCommands(program);
@@ -166,6 +167,7 @@ registerCompanyWorkbenchCommands(program);
 registerSourceLeadsCommands(program);
 registerEnrichmentServicesCommands(program);
 registerSellCommands(program);
+registerTerritoriesCommands(program);
 
 program
   .command('tui')

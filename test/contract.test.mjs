@@ -215,6 +215,38 @@ test('3.13.0 adds the 11 Responses Epsimo AI analysis operations: settings, usag
   for (const c of commands) assert.doesNotMatch(c.path, /^sell responses (ai )?(send|reply|opt-out|rollback)/, c.path);
 });
 
+test('3.14.0 adds Find leads with Epsimo AI (start paid, read free) and the market territories list (read, free), with their MCP tools', () => {
+  // LeadGenius contract: the agent lead search moved from 3.13.0 (a release without it) to 3.14.0; territories.list is new.
+  const new3140 = contract.operations.filter((op) => op.cliSince === '3.14.0');
+  const rows = new3140.map((op) => [op.id, op.method, op.path, op.permission, !!op.paid, op.cli, op.mcp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  assert.deepEqual(rows, [
+    ['lead_generation.agent.get', 'GET', '/lead-generation/agent/{searchId}', 'read', false, 'leads agent-search status', 'get_agent_lead_search'],
+    ['lead_generation.agent.start', 'POST', '/lead-generation/agent', 'write', true, 'leads agent-search start', 'start_agent_lead_search'],
+    ['territories.list', 'GET', '/territories', 'read', false, 'territories list', 'list_market_territories'],
+  ]);
+  const byPath = new Map(commands.map((c) => [c.path, c]));
+  for (const op of new3140) assert.ok(byPath.has(op.cli), `lgp ${op.cli}`);
+  const args = (cli) => byPath.get(cli).args.map((a) => [a.name, a.required]);
+  assert.deepEqual(args('leads agent-search status'), [['searchId', true]]);
+  assert.deepEqual(args('leads agent-search start'), []);
+  assert.deepEqual(args('territories list'), []);
+  const longs = (cli) => byPath.get(cli).options.map((o) => o.long);
+  for (const flag of ['--icp', '--client', '--target', '--wait', '--yes']) assert.ok(longs('leads agent-search start').includes(flag), flag);
+  assert.ok(byPath.get('leads agent-search start').options.find((o) => o.long === '--icp').mandatory, '--icp is required');
+  assert.ok(longs('territories list').includes('--client'));
+  // The territory filter is a query parameter of the shipped companies.list operation, not a new operation.
+  const companiesList = contract.operations.find((op) => op.id === 'companies.list');
+  assert.deepEqual([companiesList.method, companiesList.path, companiesList.cli], ['GET', '/companies', 'companies list']);
+  assert.ok(longs('companies list').includes('--territory'));
+  const agentLeaves = commands.filter((c) => c.leaf && c.path.startsWith('leads agent-search ')).map((c) => c.path).sort();
+  assert.deepEqual(agentLeaves, ['leads agent-search start', 'leads agent-search status']);
+  const territoryLeaves = commands.filter((c) => c.leaf && c.path.startsWith('territories ')).map((c) => c.path);
+  assert.deepEqual(territoryLeaves, ['territories list']);
+  // The chat, "Find 25 more", Stop, the assistant setups, Market Intelligence and the Territory Workbench session routes stay in the app.
+  const notExposed = new Set((contract.notExposed ?? []).map((e) => e.id));
+  for (const id of ['lead_generation.agent.chat', 'lead_generation.agent.setup', 'market_intelligence.workbench', 'market_intelligence.agent.setup', 'territory_workbench.session']) assert.ok(notExposed.has(id), id);
+  for (const c of commands) assert.doesNotMatch(c.path, /^(leads agent-search (chat|more|stop|setup)|market( |$)|territories (create|update|delete|handoff))/, c.path);
+});
 test('the 3.7.0 commands of the contract are all present', () => {
   const paths = new Set(commands.map((c) => c.path));
   const new370 = contract.operations.filter((op) => op.cliSince === '3.7.0');
@@ -368,7 +400,7 @@ test('every /api/automation request sent by an lgp command is in the contract', 
   }
   assert.deepEqual([...new Set(offending)], [], `requests not in the contract:\n${[...new Set(offending)].join('\n')}`);
 
-  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0, 3.9.0, 3.11.0, 3.12.0 and 3.13.0 routes were actually exercised.
+  // The new 3.2.0, 3.3.0, 3.4.0, 3.5.0, 3.6.0, 3.7.0, 3.9.0, 3.11.0, 3.12.0, 3.13.0 and 3.14.0 routes were actually exercised.
   for (const expected of ['POST /workbench/runs', 'POST /company-workbench/run', 'GET /credits', 'POST /clients', 'POST /tasks/enrich/estimate',
     // 3.3.0
     'POST /source-leads/copy', 'POST /tasks/enrich/client', 'POST /prompts/1/tests', 'GET /prompts/tests/1', 'GET /enrichment-credentials',
@@ -398,7 +430,9 @@ test('every /api/automation request sent by an lgp command is in the contract', 
     'POST /sell/autopilot/runs/1/pause', 'POST /sell/autopilot/runs/1/resume', 'POST /sell/autopilot/runs/1/leads/1/pause',
     'POST /sell/autopilot/runs/1/leads/1/resume',
     // 3.13.0 (action ids, version ids, samples and settings need valid values: covered by v3130.test.mjs)
-    'GET /sell/responses/ai/settings', 'GET /sell/responses/ai/usage', 'GET /sell/responses/ai/prompts', 'POST /sell/responses/ai/prompts/reset']) {
+    'GET /sell/responses/ai/settings', 'GET /sell/responses/ai/usage', 'GET /sell/responses/ai/prompts', 'POST /sell/responses/ai/prompts/reset',
+    // 3.14.0 (territories list and companies list --territory need a client list: covered by v3140.test.mjs)
+    'POST /lead-generation/agent', 'GET /lead-generation/agent/1']) {
     const [m, p] = expected.split(' ');
     assert.ok(automation.some((r) => r.method === m && r.path === `${BASE}${p}`), `${expected} was not sent by any command`);
   }

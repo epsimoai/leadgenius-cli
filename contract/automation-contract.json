@@ -767,6 +767,27 @@
       "docs": "docs/automation-api/13_Lead_Generation.md"
     },
     {
+      "id": "lead_generation.agent.start",
+      "method": "POST",
+      "path": "/lead-generation/agent",
+      "permission": "write",
+      "paid": true,
+      "cli": "leads agent-search start",
+      "cliSince": "3.14.0",
+      "mcp": "start_agent_lead_search",
+      "docs": "docs/automation-api/13_Lead_Generation.md"
+    },
+    {
+      "id": "lead_generation.agent.get",
+      "method": "GET",
+      "path": "/lead-generation/agent/{searchId}",
+      "permission": "read",
+      "cli": "leads agent-search status",
+      "cliSince": "3.14.0",
+      "mcp": "get_agent_lead_search",
+      "docs": "docs/automation-api/13_Lead_Generation.md"
+    },
+    {
       "id": "lead_generation.history",
       "method": "GET",
       "path": "/lead-generation/history",
@@ -1828,6 +1849,16 @@
       "docs": "docs/automation-api/03_Tasks.md"
     },
     {
+      "id": "territories.list",
+      "method": "GET",
+      "path": "/territories",
+      "permission": "read",
+      "cli": "territories list",
+      "cliSince": "3.14.0",
+      "mcp": "list_market_territories",
+      "docs": "docs/automation-api/04_Territory_Companies.md"
+    },
+    {
       "id": "users.list",
       "method": "GET",
       "path": "/users",
@@ -2170,6 +2201,18 @@
       "reason": "Web only (Chat with lead, decision 8): the Epsimo AI Engagement chat is an interactive panel next to the Engagement workbench list, with a paid confirmation in the browser and suggestions that open the browser action windows (LinkedIn, mailbox, phone, WhatsApp). There is no API, CLI or MCP surface."
     },
     {
+      "id": "lead_generation.agent.setup",
+      "webRoute": "GET /api/agent-lead-search/assistant, POST /api/agent-lead-search/assistant/setup, POST /api/agent-lead-search/assistant/test, GET /api/agent-lead-search/assistant/assistants",
+      "plannedPath": "(none)",
+      "reason": "Web only (agent lead search design, section 4): setting up the sourcing assistant saves third-party tool keys (Apollo, Hunter, ...) in Epsimo AI Agents and creates or updates the assistant, which needs the Epsimo AI project owner signed in (backend2 accepts only their own user token; lgp_ keys cannot get one)."
+    },
+    {
+      "id": "lead_generation.agent.chat",
+      "webRoute": "POST /api/agent-lead-search (mode chat), POST /api/agent-lead-search/{searchId}/messages, POST /api/agent-lead-search/{searchId}/approve, POST /api/agent-lead-search/{searchId}/more, POST /api/agent-lead-search/{searchId}/stop",
+      "plannedPath": "(none)",
+      "reason": "Web only in v1 (agent lead search design, decision 11): the chat tab, where the assistant proposes a criteria card the user approves, \"Find 25 more\" and Stop are interactive steps of the Find leads with Epsimo AI page. The API starts searches from an ICP (POST /api/automation/lead-generation/agent) and reads them."
+    },
+    {
       "id": "sell.crm_assistant.setup",
       "webRoute": "GET /api/sell/crm-assistant, POST /api/sell/crm-assistant/setup, POST /api/sell/crm-assistant/test, GET /api/sell/crm-assistant/assistants",
       "plannedPath": "(none)",
@@ -2306,6 +2349,24 @@
       "webRoute": "GET /api/autopilot/mailbox/status, GET /api/autopilot/mailbox/accounts, POST /api/autopilot/mailbox/connect, POST /api/autopilot/mailbox/bind, POST /api/autopilot/mailbox/unbind, POST /api/autopilot/mailbox/pause",
       "plannedPath": "/autopilot/mailbox",
       "reason": "web-only (autopilot design decision 26): the Mailbox for Engagement autopilot card (Settings > LinkedIn automation) connects Gmail or Outlook through Unipile hosted auth in the person's browser, makes a new webhook secret, and pauses or disconnects the mailbox. Whether a run has a mailbox is in GET /api/automation/sell/autopilot/runs (hasMailbox)."
+    },
+    {
+      "id": "market_intelligence.workbench",
+      "webRoute": "GET|POST /api/market-intelligence/sessions, GET|PATCH /api/market-intelligence/sessions/[sessionId], POST /api/market-intelligence/sessions/[sessionId]/messages, GET /api/market-intelligence/sessions/[sessionId]/changes, POST /api/market-intelligence/sessions/[sessionId]/draft, PATCH /api/market-intelligence/sessions/[sessionId]/assumptions, POST /api/market-intelligence/sessions/[sessionId]/sizing, POST /api/market-intelligence/sessions/[sessionId]/scenarios, DELETE /api/market-intelligence/sessions/[sessionId]/scenarios/[rowId], DELETE /api/market-intelligence/sessions/[sessionId]/rows/[rowId], DELETE /api/market-intelligence/sessions/[sessionId]/tables/[tableId], POST /api/market-intelligence/sessions/[sessionId]/documents, POST /api/market-intelligence/sessions/[sessionId]/icp-card, GET|POST /api/market-intelligence/sessions/[sessionId]/territories, PATCH|DELETE /api/market-intelligence/sessions/[sessionId]/territories/[territoryId], POST /api/market-intelligence/sessions/[sessionId]/territories/[territoryId]/handoff",
+      "plannedPath": "/market-intelligence",
+      "reason": "Web session only: the Market Intelligence routes read the Cognito cookie session (marketRoutes.server.ts resolveContext), behind NEXT_PUBLIC_MARKET_INTELLIGENCE_ENABLED. The market ICP agent is interactive and billed, and the aggregates-only, minimum group size and daily quota rules are not yet designed for keys. What a key can read: the saved ICP card (an ICP row: GET /api/automation/tables/ICP) and the territories of the \"Create territory\" hand-off (GET /api/automation/territories)."
+    },
+    {
+      "id": "market_intelligence.agent.setup",
+      "webRoute": "GET|POST /api/market-intelligence/agent",
+      "plannedPath": "(none)",
+      "reason": "Web session only: reading and provisioning the market ICP assistant needs the Epsimo AI project owner signed in (backend2 accepts only their own user token for assistant writes; lgp_ keys cannot get one), like the other assistant setups."
+    },
+    {
+      "id": "territory_workbench.session",
+      "webRoute": "GET|POST /api/territory-workbench/companies, GET /api/territory-workbench/territories, GET /api/territory-workbench/company-leads, GET|POST /api/territory-workbench/content-analysis, GET|POST /api/territory-workbench/events, POST /api/territory-workbench/aggregate, POST /api/territory-workbench/run-pipeline, GET /api/territory-workbench/run-pipeline/test",
+      "plannedPath": "/territory-workbench",
+      "reason": "Web session only: the Territory Workbench routes take a Cognito session or Bearer token (requireCompanyContext), not an lgp_ key. Keys use the automation routes over the same data: GET /api/automation/companies (with territoryId), GET /api/automation/territories, GET /api/automation/companies/{id}/leads, POST /api/automation/companies/{id}/content-analysis, GET|POST /api/automation/companies/events, POST /api/automation/companies/aggregate and POST /api/automation/companies/run-pipeline. Creating or editing territory companies directly (POST /api/territory-workbench/companies) stays in the app. Schedules: companies.schedules."
     }
   ]
 }

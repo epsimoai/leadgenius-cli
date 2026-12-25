@@ -4,6 +4,7 @@ import { resolveClient } from '../client-picker.js';
 import { confirmDestructive } from '../secrets.js';
 import { intFlag } from '../cmd-helpers.js';
 import { fail } from '../utils.js';
+import { TERRITORY_HINTS } from './territories.js';
 
 /** Most calls in one followed pipeline run (guard against a server that never ends). */
 export const PIPELINE_MAX_CALLS = 500;
@@ -20,6 +21,7 @@ export function registerCompaniesCommands(program: Command) {
     .option('--sort <field>', 'Sort field')
     .option('-l, --limit <n>', 'Maximum records (default 50, max 500)')
     .option('-t, --next-token <token>', 'Pagination token')
+    .option('--territory <id>', 'Only the companies of this market territory of the client (lgp territories list): its country and areas')
     .action(async (options) => {
       const c = getClient();
       const clientId = await resolveClient(c, options.client);
@@ -28,7 +30,8 @@ export function registerCompaniesCommands(program: Command) {
       if (options.sort) params.append('sortBy', options.sort);
       if (options.limit) params.append('limit', options.limit);
       if (options.nextToken) params.append('nextToken', options.nextToken);
-      formatOutput(await c.get(`/companies?${params}`));
+      if (options.territory) params.append('territoryId', options.territory);
+      formatOutput(await c.get(`/companies?${params}`), TERRITORY_HINTS);
     });
 
   companies.command('get <id>').description('Get company detail').action(async (id) => {
