@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import { fail } from '../utils.js';
 import { ApiClient, ApiResponse } from '../../core/api.js';
 import { registerAgentSearchCommands } from './agent-search.js';
+import { importLeads } from '../import-batches.js';
 
 /** PUT /api/automation/leads accepts at most 25 leads per request. */
 export const UPDATE_BATCH_SIZE = 25;
@@ -141,7 +142,7 @@ export function registerLeadsCommands(program: Command) {
 
   leads
     .command('import')
-    .description('Import leads from CSV, JSON file, or inline JSON')
+    .description('Import leads from CSV, JSON file, or inline JSON (large lists are sent in batches)')
     .option('--file <path>', 'CSV or JSON file path')
     .option('--data <json>', 'Inline JSON data')
     .option('-c, --client <id>', 'Client ID (prompts if omitted, required for CSV)')
@@ -167,7 +168,7 @@ export function registerLeadsCommands(program: Command) {
       } else if (options.data) {
         try { body = JSON.parse(options.data); } catch (e: any) { fail('Invalid JSON. ' + e.message); return; }
       } else { fail('--file or --data required.'); return; }
-      formatOutput(await c.post('/leads/import', body));
+      formatOutput(await importLeads(c, body, (m) => console.error(m)));
     });
 
   leads

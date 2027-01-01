@@ -18,7 +18,7 @@ npm install -g leadgenius-cli
 |----------|-------------|---------|
 | `LGP_API_KEY` | API key with `lgp_` prefix. The user creates it at https://app.leadgenius.app/settings-api-keys and sets it. Takes precedence over a saved session. | — (required) |
 | `LGP_ADMIN_KEY` | Admin key. Needed for the `admin` and `cognito` commands; optional for `users provision` (with it, the new user's email is marked verified). Set by the user. | — (optional) |
-| `LGP_URL` | Base URL of the LeadGenius API | `https://app.leadgenius.app` |
+| `LGP_URL` | Base URL of the LeadGenius API. Without a scheme, `https://` is added (`http://` for localhost) | `https://app.leadgenius.app` |
 | `LGP_EPSIMO_TOKEN` | Epsimo AI token for the `epsimo` commands and for lead generation on the Trigger.dev runtime. Usually not needed: `lgp epsimo activate` saves it to the session. | — (optional) |
 
 **Setup (done by the user, not the agent):** the user puts `LGP_API_KEY` in their shell profile or loads it from a secret manager, or runs `lgp config set api-key` in their own terminal, which asks for the key with hidden input and saves it to `~/.leadgenius-cli/session.json` (file mode 0600, folder mode 0700). A key that comes from the environment is never written to disk.
@@ -217,6 +217,8 @@ lgp leads import --data '{
 ```bash
 lgp leads import --file ./leads-batch.json
 ```
+
+**Large lists.** A `leads` array or a CSV is sent 50 rows per request, and rows the server did not start (`notProcessedIndexes`) are sent again, so there is no need to split the file. Progress goes to stderr; the result is one summary whose indexes are row numbers in your list. With `--strict` (or `"strictMode": true`) the first request holds the whole list, so a duplicate rejects it before anything is written. A failed request is not resent, because its rows may already be written: lgp exits 1 and lists the rows it could not confirm in `notProcessedIndexes`.
 
 ### `leads search`
 
@@ -2039,7 +2041,7 @@ Manage maintenance items: bug reports and enhancement requests. These commands u
 
 ### `maintenance bugs list`
 
-List all bug reports.
+List all bug reports, newest first. Every page is read, and records typed `bug` or `BUG` both count. The table view shows the newest 50; `--format json` prints them all.
 
 **Syntax:**
 
@@ -2083,7 +2085,7 @@ lgp maintenance bugs report \
 
 ### `maintenance enhancements list`
 
-List all enhancement requests.
+List all enhancement requests, newest first. Every page is read, and records typed `enhancement` or `ENHANCEMENT` both count. The table view shows the newest 50; `--format json` prints them all.
 
 **Syntax:**
 

@@ -34,6 +34,14 @@ export const DEFAULT_BASE_URL = 'https://app.leadgenius.app';
 /** Host that is being retired in favour of DEFAULT_BASE_URL. */
 export const RETIRED_BASE_URL = 'https://api.leadgenius.app';
 
+/** `app.leadgenius.app` becomes `https://app.leadgenius.app`; a bare local host gets http. */
+export function normalizeBaseUrl(url: string): string {
+  const value = url.trim().replace(/\/+$/, '');
+  if (!value || /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value;
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(value);
+  return `${local ? 'http' : 'https'}://${value}`;
+}
+
 // Connection errors after which a GET is retried.
 const RETRYABLE_CODES = new Set([
   'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED',
@@ -64,7 +72,7 @@ export class ApiClient {
   }
 
   get baseUrl(): string {
-    return this.config.baseUrl.replace(/\/$/, '');
+    return normalizeBaseUrl(this.config.baseUrl);
   }
 
   public async request<T = any>(

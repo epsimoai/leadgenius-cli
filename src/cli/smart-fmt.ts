@@ -108,7 +108,7 @@ function printTable(items: any[]) {
     }).join('  ');
     console.log(`  ${row}`);
   }
-  if (items.length > 50) console.log(`  \x1b[90m… and ${items.length - 50} more\x1b[0m`);
+  if (items.length > 50) console.log(`  \x1b[90m… and ${items.length - 50} more (--format json prints them all)\x1b[0m`);
 }
 
 function printRecord(obj: Record<string, any>) {
