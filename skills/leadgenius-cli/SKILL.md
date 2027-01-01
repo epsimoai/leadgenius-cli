@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Node.js 18 or later and the leadgenius-cli npm package
 metadata:
   author: Epsimo AI
-  version: "3.14.0"
+  version: "3.15.0"
   homepage: https://app.leadgenius.app
   repository: https://github.com/epsimoai/leadgenius-cli
 allowed-tools: Bash(lgp:*), Bash(npx:leadgenius-cli *)

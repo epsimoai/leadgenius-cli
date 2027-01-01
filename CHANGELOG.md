@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.15.0
 
 Fixes for the maintenance records of 1 January 2027.
 
