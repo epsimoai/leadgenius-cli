@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Fixes for the maintenance records of 1 January 2027.
+
+- `lgp leads import` sends a `leads` array or CSV 50 rows per request and sends the rows of `notProcessedIndexes` again, then prints one summary with the row numbers of the whole list (`complete` is true once every row was processed). A strict import keeps the whole list in the first request. A failed request is not resent: lgp exits 1 and lists the rows it could not confirm. An import that fits one request prints the response unchanged.
+- `lgp maintenance bugs list` and `enhancements list` read every page, match the type in any case (`bug`, `BUG`) and list the newest first.
+- A base URL without a scheme (`LGP_URL=app.leadgenius.app`) gets `https://`, or `http://` for localhost.
+- A table cut at 50 rows says that `--format json` prints them all.
+
 ## 3.14.0
 
 Find leads with Epsimo AI and the market territories from the command line (the 3 operations the LeadGenius contract dates `cliSince: "3.14.0"`, and the `territoryId` filter of `GET /companies`). A search started from an ICP is paid (one Epsimo AI thread billed to the company owner); reading it and the territories is free. Server routes: LeadGenius repo, `src/app/api/automation/lead-generation/agent` (running `src/lib/leadgen/agent/agentLeadSearch.server.ts`), `src/app/api/automation/territories/route.ts` and `src/lib/automation/marketTerritoryRoutes.server.ts`; docs: `docs/automation-api/13_Lead_Generation.md` ("Find leads with Epsimo AI (agent search)") and `docs/automation-api/04_Territory_Companies.md` ("List Market Territories").

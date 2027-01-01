@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import dotenv from 'dotenv';
-import { ApiClient, DEFAULT_BASE_URL, RETIRED_BASE_URL } from '../core/api.js';
+import { ApiClient, DEFAULT_BASE_URL, RETIRED_BASE_URL, normalizeBaseUrl } from '../core/api.js';
 import { loadSession, saveSession } from './session.js';
 import { resolveCredential, warnSecretOnCommandLine } from './secrets.js';
 import { packageVersion } from './utils.js';
@@ -13,7 +13,7 @@ const program = new Command();
 
 /** Saved base URL, with the retired api.leadgenius.app host moved to app.leadgenius.app. */
 function savedBaseUrl(): string | undefined {
-  const saved = session.baseUrl?.replace(/\/$/, '');
+  const saved = normalizeBaseUrl(session.baseUrl ?? '');
   return saved === RETIRED_BASE_URL ? DEFAULT_BASE_URL : session.baseUrl;
 }
 
